@@ -1,2 +1,14 @@
 .vercel
 .env*.local
+
+# Dependencies and generated files
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
