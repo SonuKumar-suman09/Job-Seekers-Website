@@ -1,4 +1,11 @@
 {
+  "name": "careerhub-job-seekers",
+  "version": "1.0.0",
+  "description": "CareerHub job discovery and application tracking web application",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
   "dependencies": {
     "express": "^5.2.1"
   }

@@ -584,8 +584,13 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      // Load job information into the info card
-      const lastApplyJob = JSON.parse(localStorage.getItem('lastApplyJob') || 'null');
+      // Load job information into the info card safely
+      let lastApplyJob = null;
+      try {
+        lastApplyJob = JSON.parse(localStorage.getItem('lastApplyJob') || 'null');
+      } catch {
+        lastApplyJob = null;
+      }
       if (lastApplyJob) {
         document.getElementById('jobTitleText').textContent = lastApplyJob.title || 'Position';
         document.getElementById('jobCompanyNameText').textContent = lastApplyJob.company || 'Company';

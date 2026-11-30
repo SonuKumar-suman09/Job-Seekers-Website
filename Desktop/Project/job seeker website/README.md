@@ -1,79 +1,91 @@
 # CareerHub — Job Seeker Website
 
-A browser-based job discovery and application-tracking website built as a frontend project. The application includes job search, filters, saved listings, application forms, profile/dashboard views, and browser-side persistence.
+A job discovery and application-tracking web application built with vanilla HTML, CSS, JavaScript, and a lightweight Node.js / Express backend for server-verified Google Sign-In and HttpOnly session cookies.
 
 ## Live demo
 
 [Open the deployed website](https://job-seeker-website-black.vercel.app/)
 
-## Features documented in the project
+## Features
 
-- Browse and search job listings by keywords and categories.
-- Filter listings and save jobs for later.
-- View job details and follow application links.
-- Use registration, login, profile, and dashboard interfaces.
-- Track saved jobs and application-related information in browser storage.
-- Use responsive layouts and interactive UI elements.
+- Browse, search, and filter curated job listings by title, company, location, job type, salary range, and category.
+- Clear static-listing snapshot dates (`Posted` / `Updated`) and external career-site links with safety attributes (`rel="noopener noreferrer"`).
+- Loading, empty, and error states for job search and filtering.
+- Server-verified Google Sign-In using Google Identity Services (GIS) with signed `HttpOnly`, `SameSite=Lax` session cookies.
+- Saved jobs, application tracking, and profile customization stored locally in browser storage with malformed/unavailable storage protection.
 
 ## Architecture
 
 ```text
-Browser
+Browser (Vanilla HTML/CSS/JS)
   |
-  +--> HTML pages and CSS styles
-  |
-  +--> JavaScript page modules
-          |
-          +--> DOM interactions and form validation
-          +--> Job search and filtering
-          +--> localStorage persistence
-          +--> External company career links
+  +--> /api/config        (fetches public GOOGLE_CLIENT_ID if configured)
+  +--> /api/auth/google   (verifies Google ID token against Google JWKS, sets HttpOnly cookie)
+  +--> /api/auth/me       (returns verified session user)
+  +--> /api/auth/logout   (clears session cookie)
+  +--> localStorage       (saved jobs, application tracking, profile preferences)
 ```
 
-This repository is a client-side application. The current documented implementation uses browser storage; it does not provide a server-backed user database or secure production authentication service. Do not enter real passwords, personal information, or sensitive resumes into a public demo.
+## Local setup
 
-## Technology stack
-
-- HTML5
-- CSS3
-- Vanilla JavaScript
-- Tailwind CSS utilities / CDN styling where used
-- Browser localStorage
-- Express dependency (see `package.json`)
-- Vercel deployment configuration
-
-## Run locally
-
-From the cloned repository root, enter the application directory:
+1. Enter the application directory:
 
 ```bash
 cd "Desktop/Project/job seeker website"
 ```
 
-Start a simple static server with Python:
+2. Install dependencies:
 
 ```bash
-python -m http.server 8000
+npm install
 ```
 
-Open [http://localhost:8000](http://localhost:8000) and navigate to the page files in the project.
+3. Create a `.env` file from `.env.example`:
 
-The repository contains an Express dependency but does not currently document a package start script. The Python static server is the simplest local preview option.
+```bash
+cp .env.example .env
+```
 
-## Screenshots
+4. Start the Express server:
 
-The repository does not currently include verified product screenshots. Add real captures of the homepage, job search, application form, and dashboard under a `screenshots/` directory, then embed them here. Placeholder images have intentionally not been used.
+```bash
+npm start
+```
 
-## Repository layout
+5. Open `http://localhost:8000` in your browser.
 
-The application is stored under `Desktop/Project/job seeker website/` rather than directly at the repository root. It contains the HTML pages, CSS stylesheets, JavaScript modules, assets, deployment configuration, and this README.
+> **Note:** Opening HTML files via `file://` or `python -m http.server` will not start the `/api/*` endpoints, so Google Sign-In will display a setup notice while the rest of the app remains usable.
 
-## Known limitations
+## Environment variables
 
-- User and application data are stored in the browser, so they are local to that browser/device and can be cleared.
-- Client-side login and registration interfaces should not be represented as secure server-side authentication.
-- Job listings and company links should be checked before being treated as current vacancies.
-- No verified screenshot gallery or public API integration is included in this README.
+See [`.env.example`](.env.example):
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID` | For Google Sign-In | Google OAuth 2.0 Web Client ID (`.apps.googleusercontent.com`) |
+| `SESSION_SECRET` | Recommended in production | Random 32+ character secret used to sign `HttpOnly` session cookies |
+| `PORT` | Optional | Server port (defaults to `8000`) |
+| `NODE_ENV` | Optional | Set to `production` when deployed behind HTTPS so `Secure` cookies are enforced |
+
+## Google OAuth configuration (Google Cloud Console)
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
+2. Configure the **OAuth consent screen** (External or Internal) and add your app name and support email.
+3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
+4. Choose **Web application**.
+5. Add **Authorized JavaScript origins**:
+   - Local development: `http://localhost:8000`
+   - Production (Vercel): `https://your-vercel-domain.vercel.app`
+6. Add **Authorized redirect URIs** (if using redirect-based flows alongside GIS):
+   - `http://localhost:8000`
+   - `https://your-vercel-domain.vercel.app`
+7. Copy the generated **Client ID** into `GOOGLE_CLIENT_ID` in `.env` (locally) and in your Vercel Project Settings → Environment Variables (for deployment).
+
+## Current limitations
+
+- **Static sample job catalog**: Job listings are curated static entries with snapshot dates (last reviewed Feb 1, 2026), not a live employer feed. Always verify active openings on the company's official career page.
+- **Password login disabled**: Email/password login and registration are intentionally disabled because no server-side user database is configured. Plaintext passwords are never stored in `localStorage`.
+- **Browser-side persistence**: Saved jobs, application history, and profile edits are stored in the user's browser `localStorage` and do not sync across devices.
 
 ## Author
 

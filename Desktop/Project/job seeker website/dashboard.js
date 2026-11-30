@@ -1,31 +1,68 @@
 // Dashboard Analytics and Statistics
 
+// Safe storage & escaping helpers for Dashboard
+function dashSafeReadJson(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed === null ? fallback : parsed;
+    } catch {
+        return fallback;
+    }
+}
+
+function dashSafeReadStr(key, fallback = '') {
+    try {
+        return localStorage.getItem(key) || fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function dashEscape(value) {
+    if (typeof escapeHtml === 'function') return escapeHtml(value);
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 class DashboardAnalytics {
     constructor() {
-        this.applications = JSON.parse(localStorage.getItem('jobApplications')) || [];
-        this.savedJobs = JSON.parse(localStorage.getItem('savedJobs')) || [];
-        this.savedJobsDetails = JSON.parse(localStorage.getItem('savedJobsDetails')) || [];
-        this.appliedJobs = JSON.parse(localStorage.getItem('appliedJobs')) || [];
-        this.applicationTracking = JSON.parse(localStorage.getItem('applicationTracking')) || [];
-        this.viewedJobs = JSON.parse(localStorage.getItem('viewedJobs')) || [];
+        const apps = dashSafeReadJson('jobApplications', []);
+        const saved = dashSafeReadJson('savedJobs', []);
+        const savedDetails = dashSafeReadJson('savedJobsDetails', []);
+        const applied = dashSafeReadJson('appliedJobs', []);
+        const tracking = dashSafeReadJson('applicationTracking', []);
+        const viewed = dashSafeReadJson('viewedJobs', []);
+
+        this.applications = Array.isArray(apps) ? apps : [];
+        this.savedJobs = Array.isArray(saved) ? saved : [];
+        this.savedJobsDetails = Array.isArray(savedDetails) ? savedDetails : [];
+        this.appliedJobs = Array.isArray(applied) ? applied : [];
+        this.applicationTracking = Array.isArray(tracking) ? tracking : [];
+        this.viewedJobs = Array.isArray(viewed) ? viewed : [];
         
         // Job Seeker Profile
         this.seekerProfile = {
-            name: localStorage.getItem('userName') || 'Sonu Kumar Suman',
-            email: localStorage.getItem('userEmail') || 'sonu@example.com',
-            phone: localStorage.getItem('userPhone') || '+91 98765-43210',
-            location: localStorage.getItem('userLocation') || 'Bengaluru, Karnataka',
-            accountType: localStorage.getItem('userAccountType') || 'job-seeker',
-            skills: JSON.parse(localStorage.getItem('userSkills')) || ['JavaScript', 'React', 'Web Development'],
-            experience: JSON.parse(localStorage.getItem('userExperience')) || [
+            name: dashSafeReadStr('userName', 'Guest User'),
+            email: dashSafeReadStr('userEmail', 'Sign in with Google to sync profile'),
+            phone: dashSafeReadStr('userPhone', 'Not provided'),
+            location: dashSafeReadStr('userLocation', 'Bengaluru, Karnataka'),
+            accountType: dashSafeReadStr('userAccountType', 'job-seeker'),
+            skills: dashSafeReadJson('userSkills', ['JavaScript', 'React', 'Web Development']),
+            experience: dashSafeReadJson('userExperience', [
                 { title: 'Junior Web Developer', company: 'TCS', duration: '1-2 Years' },
                 { title: 'B.Tech in Computer Science', company: 'University', duration: '2024 Passed Out' }
-            ],
-            education: JSON.parse(localStorage.getItem('userEducation')) || [],
-            resume: localStorage.getItem('userResume') || null,
-            profilePhoto: localStorage.getItem('userProfilePhoto') || null,
-            bio: localStorage.getItem('userBio') || 'Passionate job seeker looking for exciting opportunities',
-            loggedInAt: localStorage.getItem('loggedInAt') || new Date().toISOString()
+            ]),
+            education: dashSafeReadJson('userEducation', []),
+            resume: dashSafeReadStr('userResume', null),
+            profilePhoto: dashSafeReadStr('userProfilePhoto', null),
+            bio: dashSafeReadStr('userBio', 'Passionate job seeker looking for exciting opportunities'),
+            loggedInAt: new Date().toISOString()
         };
     }
 
@@ -119,6 +156,15 @@ class DashboardAnalytics {
 
 const analytics = new DashboardAnalytics();
 
+// Close any open Account Centre modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('editProfileModal') && typeof closeEditModal === 'function') closeEditModal();
+    if (document.getElementById('addSkillModal') && typeof closeAddSkillModal === 'function') closeAddSkillModal();
+    if (document.getElementById('addExperienceModal') && typeof closeAddExperienceModal === 'function') closeAddExperienceModal();
+    if (document.getElementById('cameraModal') && typeof closeCameraModal === 'function') closeCameraModal();
+});
+
 // Initialize Dashboard
 document.addEventListener('DOMContentLoaded', function() {
     loadSeekerProfile();
@@ -128,17 +174,55 @@ document.addEventListener('DOMContentLoaded', function() {
     displayActivityTimeline();
 });
 
+// Sync verified Google session user into dashboard profile when available
+document.addEventListener('careerhub:auth-changed', function(event) {
+    const user = event.detail && event.detail.user;
+    const banner = document.getElementById('dashboardAuthBanner');
+    const statusBadge = document.getElementById('accountStatusBadge');
+    const securityProviderText = document.getElementById('securityProviderText');
+
+    if (user) {
+        if (banner) banner.classList.add('hidden');
+        if (statusBadge) {
+            statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Verified Google Account';
+        }
+        if (securityProviderText) {
+            securityProviderText.textContent = 'Google OAuth (Verified)';
+        }
+        analytics.seekerProfile.name = user.name || analytics.seekerProfile.name;
+        analytics.seekerProfile.email = user.email || analytics.seekerProfile.email;
+        if (!analytics.seekerProfile.profilePhoto && user.picture) {
+            analytics.seekerProfile.profilePhoto = user.picture;
+        }
+        if (user.loggedInAt) {
+            analytics.seekerProfile.loggedInAt = user.loggedInAt;
+        }
+        loadSeekerProfile();
+        updateDashboard();
+    } else {
+        if (banner) banner.classList.remove('hidden');
+        if (statusBadge) {
+            statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+            statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Guest Mode';
+        }
+        if (securityProviderText) {
+            securityProviderText.textContent = 'Guest (Local)';
+        }
+    }
+});
+
 function loadSeekerProfile() {
     const profile = analytics.getSeekerProfile();
     
     // Update profile photo in dashboard header
     const profilePhotoElement = document.getElementById('profilePhoto');
+    const profilePhotoIcon = document.getElementById('profilePhotoIcon');
     if (profilePhotoElement && profile.profilePhoto) {
         profilePhotoElement.src = profile.profilePhoto;
         profilePhotoElement.classList.remove('hidden');
-        const placeholder = profilePhotoElement.parentElement.querySelector('[class*="fa-user"]');
-        if (placeholder) {
-            placeholder.parentElement?.classList.add('hidden');
+        if (profilePhotoIcon) {
+            profilePhotoIcon.classList.add('hidden');
         }
     }
     
@@ -153,60 +237,71 @@ function loadSeekerProfile() {
         }
     }
     
-    // Update profile display
-    document.getElementById('seekerName').textContent = profile.name;
-    document.getElementById('seekerEmail').textContent = profile.email;
-    document.getElementById('seekerPhone').textContent = profile.phone;
-    document.getElementById('seekerLocation').textContent = '📍 ' + profile.location;
-    document.getElementById('memberSince').textContent = new Date(profile.loggedInAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short' });
+    // Update profile display safely
+    const nameEl = document.getElementById('seekerName');
+    const emailTextEl = document.getElementById('seekerEmailText');
+    const bioTextEl = document.getElementById('seekerBioText');
+    const phoneEl = document.getElementById('seekerPhone');
+    const locationEl = document.getElementById('seekerLocation');
+    const memberSinceEl = document.getElementById('memberSince');
+
+    if (nameEl) nameEl.textContent = profile.name || 'Guest User';
+    if (emailTextEl) emailTextEl.textContent = profile.email || 'Not signed in';
+    if (bioTextEl && profile.bio) bioTextEl.textContent = profile.bio;
+    if (phoneEl) phoneEl.textContent = profile.phone || 'Not provided';
+    if (locationEl) locationEl.textContent = profile.location || 'Bengaluru, Karnataka';
+    if (memberSinceEl) memberSinceEl.textContent = new Date(profile.loggedInAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short' });
     
-    // Update skills
+    // Update skills safely (escaped)
     const skillsList = document.getElementById('skillsList');
-    if (profile.skills && profile.skills.length > 0) {
-        const skillsHTML = profile.skills.map(skill => `
+    if (skillsList && profile.skills && profile.skills.length > 0) {
+        const skillsHTML = profile.skills.map(skill => {
+            const safeSkill = dashEscape(skill);
+            return `
             <div class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-full border-2 border-blue-200 shadow-sm hover:shadow-md transition">
-                <i class="fas fa-star text-yellow-500 text-sm"></i>
-                <span class="font-semibold text-slate-900">${skill}</span>
-                <button type="button" onclick="removeSkill('${skill}')" class="text-slate-500 hover:text-red-600 text-lg transition">✕</button>
+                <i class="fas fa-star text-yellow-500 text-sm" aria-hidden="true"></i>
+                <span class="font-semibold text-slate-900">${safeSkill}</span>
+                <button type="button" data-skill="${safeSkill}" onclick="removeSkill(this.dataset.skill)" aria-label="Remove ${safeSkill}" class="text-slate-500 hover:text-red-600 text-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded">✕</button>
             </div>
-        `).join('') + `
-            <button onclick="addSkill()" class="inline-flex items-center gap-1 px-4 py-2 border-2 border-blue-300 text-blue-600 rounded-full font-semibold text-sm hover:bg-blue-50 transition">
-                <i class="fas fa-plus"></i> Add Skill
+        `;
+        }).join('') + `
+            <button type="button" onclick="addSkill()" class="inline-flex items-center gap-1 px-4 py-2 border-2 border-blue-300 text-blue-600 rounded-full font-semibold text-sm hover:bg-blue-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <i class="fas fa-plus" aria-hidden="true"></i> Add Skill
             </button>
         `;
         skillsList.innerHTML = skillsHTML;
     }
     
-    // Update experience
+    // Update experience safely (escaped)
     const expList = document.getElementById('experienceList');
-    if (profile.experience && profile.experience.length > 0) {
+    if (expList && profile.experience && profile.experience.length > 0) {
         const expHTML = profile.experience.map((exp, index) =>
             `<div class="pb-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-transparent p-4 rounded-lg hover:shadow-md transition">
                 <div class="flex items-start justify-between">
                     <div class="flex-1">
                         <div class="flex items-center gap-2 mb-1">
-                            <i class="fas fa-briefcase text-blue-600 text-lg"></i>
-                            <p class="font-bold text-slate-900 text-lg">${exp.title || 'Position'}</p>
+                            <i class="fas fa-briefcase text-blue-600 text-lg" aria-hidden="true"></i>
+                            <p class="font-bold text-slate-900 text-lg">${dashEscape(exp.title || 'Position')}</p>
                         </div>
                         <div class="flex items-center gap-2 text-slate-600 mb-1">
-                            <i class="fas fa-building text-green-600"></i>
-                            <p class="text-sm">${exp.company || 'Company'}</p>
+                            <i class="fas fa-building text-green-600" aria-hidden="true"></i>
+                            <p class="text-sm">${dashEscape(exp.company || 'Company')}</p>
                         </div>
                         <div class="flex items-center gap-2 text-slate-600">
-                            <i class="fas fa-calendar text-purple-600"></i>
-                            <p class="text-sm font-medium">${exp.duration || 'Duration'}</p>
+                            <i class="fas fa-calendar text-purple-600" aria-hidden="true"></i>
+                            <p class="text-sm font-medium">${dashEscape(exp.duration || 'Duration')}</p>
                         </div>
-                        ${exp.description ? `<p class="text-slate-600 text-sm mt-2 pl-6 border-l-2 border-slate-300 italic">"${exp.description}"</p>` : ''}
+                        ${exp.description ? `<p class="text-slate-600 text-sm mt-2 pl-6 border-l-2 border-slate-300 italic">"${dashEscape(exp.description)}"</p>` : ''}
                     </div>
-                    <button type="button" onclick="removeExperience(${index})" class="ml-2 px-3 py-1 text-red-600 hover:bg-red-50 rounded-lg transition font-semibold text-sm">
-                        <i class="fas fa-trash"></i> Remove
+                    <button type="button" onclick="removeExperience(${Number(index)})" aria-label="Remove experience ${dashEscape(exp.title || 'item')}" class="ml-2 px-3 py-1 text-red-600 hover:bg-red-50 rounded-lg transition font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400">
+                        <i class="fas fa-trash" aria-hidden="true"></i> Remove
                     </button>
                 </div>
             </div>`
         ).join('');
         expList.innerHTML = expHTML + `
-            <button onclick="addExperience()" class="w-full px-4 py-3 border-2 border-blue-300 text-blue-600 rounded-lg font-bold hover:bg-blue-50 transition flex items-center justify-center gap-2 mt-2">
-                <i class="fas fa-plus text-lg"></i> Add Experience
+            <button type="button" onclick="addExperience()" class="w-full px-4 py-3 border-2 border-blue-300 text-blue-600 rounded-lg font-bold hover:bg-blue-50 transition flex items-center justify-center gap-2 mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <i class="fas fa-plus text-lg" aria-hidden="true"></i> Add Experience
             </button>
         `;
     }
@@ -230,6 +325,7 @@ function updateDashboard() {
 function displayRecentApplications() {
     const apps = analytics.getRecentApplications();
     const container = document.getElementById('recentApps');
+    if (!container) return;
     
     if (apps.length === 0) {
         container.innerHTML = '<p class="text-slate-600 text-center py-8">No applications yet. Start applying to jobs!</p>';
@@ -280,6 +376,7 @@ function displayRecentApplications() {
 
 function displaySavedJobs() {
     const container = document.getElementById('savedJobsList');
+    if (!container) return;
 
     if (analytics.savedJobsDetails.length === 0) {
         container.innerHTML = '<p class="text-slate-600 text-center py-8">You haven\'t saved any jobs yet.</p>';
@@ -375,93 +472,73 @@ function displayActivityTimeline() {
 
 function editProfile() {
     const profile = analytics.getSeekerProfile();
-    
-    // Create WOW modal HTML with amazing design
+
     const modalHTML = `
-        <div id="editProfileModal" class="fixed inset-0 bg-gradient-to-br from-black/60 to-slate-900/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
-            <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[95vh] overflow-hidden relative">
-                <!-- Decorative Background Elements -->
-                <div class="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-blue-400/20 to-cyan-400/20 rounded-full blur-3xl -mr-48 -mt-48"></div>
-                <div class="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-purple-400/20 to-pink-400/20 rounded-full blur-3xl -ml-40 -mb-40"></div>
-                
-                <!-- Header Section -->
-                <div class="relative z-10 bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 p-8 sticky top-0">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-4">
-                            <div class="w-16 h-16 bg-white/20 backdrop-blur-xl rounded-2xl flex items-center justify-center shadow-lg">
-                                <i class="fas fa-user-edit text-3xl text-white"></i>
-                            </div>
-                            <div>
-                                <h2 class="text-3xl font-black text-white drop-shadow-lg">Edit Your Profile</h2>
-                                <p class="text-blue-100 text-sm font-medium mt-1">Update your professional information</p>
-                            </div>
+        <div id="editProfileModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+                <!-- Clean SaaS Modal Header -->
+                <div class="px-6 py-5 border-b border-slate-200 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i class="fas fa-user-cog text-lg" aria-hidden="true"></i>
                         </div>
-                        <button onclick="closeEditModal()" class="w-12 h-12 bg-white/20 backdrop-blur-xl rounded-xl flex items-center justify-center hover:bg-white/30 transition-all duration-300 text-white hover:rotate-90" type="button">
-                            <i class="fas fa-times text-2xl"></i>
-                        </button>
+                        <div>
+                            <h2 id="editProfileTitle" class="text-lg sm:text-xl font-bold text-slate-900">Account Settings</h2>
+                            <p class="text-xs text-slate-500">Update your profile photo, contact info, and bio</p>
+                        </div>
                     </div>
+                    <button onclick="closeEditModal()" aria-label="Close settings modal" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition" type="button">
+                        <i class="fas fa-times text-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
 
-                <!-- Content Section with Beautiful Scroll -->
-                <div class="p-8 overflow-y-auto max-h-[calc(95vh-140px)] relative z-10 custom-scrollbar">
-                    <!-- Profile Photo Section - Premium Design -->
-                    <div class="text-center mb-10">
-                        <div class="inline-block relative">
-                            <label class="cursor-pointer block">
-                                <div class="w-40 h-40 rounded-3xl bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center overflow-hidden border-4 border-white shadow-2xl hover:shadow-3xl transition-all duration-500 relative group hover:scale-105">
-                                    <img id="profilePhotoPreview" src="" alt="Profile" class="w-full h-full object-cover hidden">
-                                    <div id="profilePhotoPlaceholder" class="text-6xl text-blue-400">
-                                        <i class="fas fa-user-circle"></i>
-                                    </div>
-                                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-                                        <div class="text-center">
-                                            <i class="fas fa-camera text-4xl text-white mb-2"></i>
-                                            <p class="text-white text-sm font-bold">Change Photo</p>
-                                        </div>
-                                    </div>
+                <!-- Scrollable Form Body -->
+                <div class="p-6 overflow-y-auto space-y-6">
+                    <!-- Profile Photo Row -->
+                    <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <label class="cursor-pointer block flex-shrink-0">
+                            <div class="w-20 h-20 rounded-2xl bg-slate-200 flex items-center justify-center overflow-hidden border-2 border-white shadow-sm relative group">
+                                <img id="profilePhotoPreview" src="" alt="Profile preview" class="w-full h-full object-cover hidden">
+                                <div id="profilePhotoPlaceholder" class="text-3xl text-slate-400">
+                                    <i class="fas fa-user" aria-hidden="true"></i>
                                 </div>
-                                <input type="file" id="profilePhotoInput" accept="image/*" class="hidden" onchange="handleProfilePhotoChange(event)">
-                            </label>
-                            
-                            <!-- Floating Badge -->
-                            <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs font-bold rounded-full shadow-lg">
-                                Profile Photo
+                                <div class="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                                    <i class="fas fa-camera text-white text-sm" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <input type="file" id="profilePhotoInput" accept="image/*" class="hidden" onchange="handleProfilePhotoChange(event)">
+                        </label>
+
+                        <div class="flex-1 text-center sm:text-left">
+                            <p class="text-sm font-bold text-slate-900 mb-1">Profile Picture</p>
+                            <p class="text-xs text-slate-500 mb-3">Upload a photo, use your camera, or pick an avatar</p>
+                            <div class="flex flex-wrap justify-center sm:justify-start gap-2">
+                                <button type="button" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition" onclick="document.getElementById('profilePhotoInput').click()">
+                                    <i class="fas fa-upload mr-1" aria-hidden="true"></i> Upload
+                                </button>
+                                <button type="button" class="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition" onclick="captureCamera()">
+                                    <i class="fas fa-camera mr-1" aria-hidden="true"></i> Camera
+                                </button>
+                                <button type="button" class="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition" onclick="showAvatarSelector()">
+                                    <i class="fas fa-smile mr-1" aria-hidden="true"></i> Avatar
+                                </button>
+                                <button type="button" id="removePhotoBtn" class="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold hover:bg-red-100 transition hidden" onclick="removeProfilePhoto()">
+                                    <i class="fas fa-trash mr-1" aria-hidden="true"></i> Remove
+                                </button>
                             </div>
                         </div>
-                        
-                        <!-- Photo Action Buttons - Modern Design -->
-                        <div class="flex gap-3 justify-center mt-8">
-                            <button type="button" class="group flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl font-bold hover:from-blue-600 hover:to-blue-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105" onclick="document.getElementById('profilePhotoInput').click()">
-                                <i class="fas fa-cloud-upload-alt text-lg group-hover:scale-110 transition-transform"></i> 
-                                <span>Upload</span>
-                            </button>
-                            <button type="button" class="group flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105" onclick="captureCamera()">
-                                <i class="fas fa-camera text-lg group-hover:scale-110 transition-transform"></i> 
-                                <span>Camera</span>
-                            </button>
-                            <button type="button" class="group flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-bold hover:from-purple-600 hover:to-indigo-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105" onclick="showAvatarSelector()">
-                                <i class="fas fa-icons text-lg group-hover:scale-110 transition-transform"></i> 
-                                <span>Avatar</span>
-                            </button>
-                        </div>
-                        
-                        <button type="button" id="removePhotoBtn" class="mt-4 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg font-semibold text-sm transition-all duration-300 hidden hover:scale-105" onclick="removeProfilePhoto()">
-                            <i class="fas fa-trash-alt mr-1"></i> Remove Photo
-                        </button>
                     </div>
 
                     <!-- Avatar Selector Modal -->
-                    <div id="avatarSelectorModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-[60] p-4">
-                        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
-                            <div class="bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 p-6 flex justify-between items-center">
-                                <h3 class="text-2xl font-black text-white flex items-center gap-3">
-                                    <i class="fas fa-palette"></i> Choose Your Avatar
-                                </h3>
-                                <button type="button" class="w-10 h-10 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center hover:bg-white/30 transition text-white hover:rotate-90" onclick="closeAvatarSelector()">
-                                    <i class="fas fa-times text-xl"></i>
+                    <div id="avatarSelectorModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+                            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
+                                <h3 class="text-base font-bold text-slate-900">Choose an Avatar</h3>
+                                <button type="button" aria-label="Close avatar selector" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" onclick="closeAvatarSelector()">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
                                 </button>
                             </div>
-                            <div class="p-8 grid grid-cols-4 gap-4 max-h-96 overflow-y-auto custom-scrollbar">
+                            <div class="p-5 grid grid-cols-4 gap-3 max-h-80 overflow-y-auto">
                                 <button type="button" class="avatar-option p-4 rounded-2xl hover:bg-gradient-to-br hover:from-blue-50 hover:to-cyan-50 transition-all duration-300 hover:scale-110 hover:shadow-lg" onclick="selectAvatar('👨‍💼')">
                                     <span class="text-5xl">👨‍💼</span>
                                 </button>
@@ -502,84 +579,47 @@ function editProfile() {
                         </div>
                     </div>
 
-                    <!-- Form Section with Beautiful Input Fields -->
-                    <form id="editProfileForm" class="space-y-6" onsubmit="saveProfileChanges(event)">
-                        <!-- Two Column Layout -->
-                        <div class="grid md:grid-cols-2 gap-6">
-                            <!-- Full Name -->
-                            <div class="group">
-                                <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                                    <i class="fas fa-user text-blue-500"></i> Full Name *
-                                </label>
-                                <input type="text" id="editName" value="${profile.name}" class="w-full px-5 py-4 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all duration-300 font-medium hover:border-blue-300" placeholder="Sonu Kumar Suman" required>
+                    <!-- Form Section -->
+                    <form id="editProfileForm" class="space-y-4" onsubmit="saveProfileChanges(event)">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="editName" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
+                                <input type="text" id="editName" value="${dashEscape(profile.name)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" placeholder="Your full name" required>
                             </div>
 
-                            <!-- Email -->
-                            <div class="group">
-                                <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                                    <i class="fas fa-envelope text-purple-500"></i> Email Address *
-                                </label>
-                                <input type="email" id="editEmail" value="${profile.email}" class="w-full px-5 py-4 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-purple-500 focus:ring-4 focus:ring-purple-100 transition-all duration-300 font-medium hover:border-purple-300" placeholder="sonu@example.com" required>
+                            <div>
+                                <label for="editEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address *</label>
+                                <input type="email" id="editEmail" value="${dashEscape(profile.email)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" placeholder="you@example.com" required>
                             </div>
 
-                            <!-- Phone -->
-                            <div class="group">
-                                <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                                    <i class="fas fa-phone text-green-500"></i> Phone Number *
-                                </label>
-                                <input type="tel" id="editPhone" value="${profile.phone}" class="w-full px-5 py-4 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition-all duration-300 font-medium hover:border-green-300" placeholder="+91 98765-43210" required>
+                            <div>
+                                <label for="editPhone" class="block text-xs font-semibold text-slate-700 mb-1.5">Phone Number *</label>
+                                <input type="tel" id="editPhone" value="${dashEscape(profile.phone)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" placeholder="+91 98765-43210" required>
                             </div>
 
-                            <!-- Location -->
-                            <div class="group">
-                                <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                                    <i class="fas fa-map-marker-alt text-red-500"></i> Location
-                                </label>
-                                <input type="text" id="editLocation" value="${profile.location}" class="w-full px-5 py-4 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100 transition-all duration-300 font-medium hover:border-red-300" placeholder="Begusarai, Bihar">
+                            <div>
+                                <label for="editLocation" class="block text-xs font-semibold text-slate-700 mb-1.5">Location</label>
+                                <input type="text" id="editLocation" value="${dashEscape(profile.location)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" placeholder="Bengaluru, Karnataka">
                             </div>
                         </div>
 
-                        <!-- Bio - Full Width -->
-                        <div class="group">
-                            <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                                <i class="fas fa-pen-fancy text-cyan-500"></i> Bio / About Yourself
-                            </label>
-                            <textarea id="editBio" class="w-full px-5 py-4 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-100 transition-all duration-300 font-medium resize-none hover:border-cyan-300" rows="4" placeholder="Data Scientist | Passionate about AI and Machine Learning">${profile.bio || ''}</textarea>
-                            <p class="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                                <i class="fas fa-info-circle"></i> Tell employers about yourself
-                            </p>
+                        <div>
+                            <label for="editBio" class="block text-xs font-semibold text-slate-700 mb-1.5">Headline / Bio</label>
+                            <textarea id="editBio" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition resize-none" rows="3" placeholder="Tell employers about your role &amp; expertise">${dashEscape(profile.bio || '')}</textarea>
                         </div>
 
-                        <!-- Action Buttons - Premium Style -->
-                        <div class="flex gap-4 pt-6 border-t-2 border-slate-100">
-                            <button type="button" onclick="closeEditModal()" class="flex-1 px-6 py-4 border-2 border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-all duration-300 hover:scale-105 hover:shadow-lg">
-                                <i class="fas fa-times mr-2"></i> Cancel
+                        <div class="flex flex-wrap justify-end gap-3 pt-4 border-t border-slate-200">
+                            <button type="button" onclick="closeEditModal()" class="px-4 py-2.5 border border-slate-300 text-slate-700 text-sm font-semibold rounded-xl hover:bg-slate-50 transition">
+                                Cancel
                             </button>
-                            <button type="submit" class="flex-1 px-6 py-4 bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 text-white font-black rounded-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 bg-[length:200%] hover:bg-right">
-                                <i class="fas fa-check-circle mr-2"></i> Save Changes
+                            <button type="submit" class="px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 shadow-sm transition">
+                                <i class="fas fa-check mr-1.5" aria-hidden="true"></i>Save Changes
                             </button>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
-        
-        <style>
-            .custom-scrollbar::-webkit-scrollbar {
-                width: 8px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-track {
-                background: #f1f5f9;
-                border-radius: 10px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb {
-                background: linear-gradient(135deg, #0066cc, #00d4ff);
-                border-radius: 10px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-                background: linear-gradient(135deg, #0052a3, #00b8e6);
-            }
-        </style>
     `;
 
     // Add modal to page

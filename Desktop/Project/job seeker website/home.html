@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Explore Premium Job Opportunities on CareerHub">
-    <title>Explore Jobs - CareerHub | 50K+ Premium Opportunities</title>
+    <title>Explore Jobs - CareerHub | Curated Opportunities</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -45,67 +45,70 @@
     </style>
 </head>
 <body class="bg-gradient-to-br from-slate-50 to-slate-100">
-    <!-- Navigation - Modern Design -->
-    <nav class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-            <a href="index.html" class="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition">
-                <i class="fas fa-rocket text-2xl"></i>
-                <span class="text-xl font-bold">CareerHub</span>
+    <!-- Flagship SaaS Navigation -->
+    <nav class="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-sm sticky top-0 z-50" aria-label="Main navigation">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <a href="index.html" class="flex items-center gap-2.5 text-slate-900 font-bold text-xl hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl">
+                <div class="w-9 h-9 gradient-primary rounded-xl flex items-center justify-center text-white shadow-sm">
+                    <i class="fas fa-rocket text-sm" aria-hidden="true"></i>
+                </div>
+                <span class="tracking-tight">CareerHub</span>
             </a>
             
-            <div class="flex items-center gap-6">
-                <a href="index.html" class="text-slate-600 hover:text-blue-600 font-medium transition flex items-center gap-1.5 text-sm">
-                    <i class="fas fa-home"></i> Home
+            <div class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
+                <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+                    <i class="fas fa-home text-xs" aria-hidden="true"></i> Home
                 </a>
-                <a href="home.html" class="text-blue-600 font-semibold flex items-center gap-1.5 text-sm border-b-2 border-blue-600 pb-0.5">
-                    <i class="fas fa-briefcase"></i> Jobs
+                <a href="home.html" aria-current="page" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-50 text-blue-600 shadow-sm transition flex items-center gap-2">
+                    <i class="fas fa-briefcase text-xs" aria-hidden="true"></i> Live Jobs
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 </a>
-                <a href="dashboard.html" class="text-slate-600 hover:text-blue-600 font-medium transition flex items-center gap-1.5 text-sm">
-                    <i class="fas fa-chart-line"></i> Dashboard
+                <a href="dashboard.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+                    <i class="fas fa-chart-line text-xs" aria-hidden="true"></i> Account Centre
                 </a>
             </div>
             
             <div id="authContainer" class="flex items-center gap-2.5">
-                <a href="login.html" class="px-4 py-2 text-sm border border-slate-300 text-slate-700 font-semibold rounded-lg hover:border-slate-400 hover:bg-slate-50 transition flex items-center gap-1.5">
-                    <i class="fas fa-sign-in-alt"></i> Login
+                <a href="login.html" class="px-4 py-2 text-sm border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition flex items-center gap-1.5">
+                    <i class="fas fa-sign-in-alt" aria-hidden="true"></i> Login
                 </a>
-                <a href="create-account.html" class="px-4 py-2 text-sm bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg hover:shadow-md hover:from-blue-700 hover:to-blue-800 transition flex items-center gap-1.5">
-                    <i class="fas fa-user-plus"></i> Sign Up
+                <a href="create-account.html" class="px-4 py-2 text-sm bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:shadow-md transition flex items-center gap-1.5">
+                    <i class="fas fa-user-plus" aria-hidden="true"></i> Sign Up
                 </a>
             </div>
         </div>
     </nav>
 
     <!-- Search & Filter Section -->
-    <div class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-md">
+    <div class="bg-white border-b border-slate-200 relative z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 py-5">
             <div class="grid md:grid-cols-5 gap-3 mb-4">
                 <!-- Search by Title -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Job Title</label>
+                    <label for="titleSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Job Title</label>
                     <input type="text" id="titleSearch" list="jobTitleOptions" placeholder="e.g. Software Engineer" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
                     <datalist id="jobTitleOptions"></datalist>
                 </div>
                 
                 <!-- Search by Company -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Company</label>
+                    <label for="companySearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Company</label>
                     <input type="text" id="companySearch" list="companyOptions" placeholder="e.g. TCS, Amazon" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
                     <datalist id="companyOptions"></datalist>
                 </div>
                 
                 <!-- Search by Location -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Location</label>
+                    <label for="locationSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Location</label>
                     <input type="text" id="locationSearch" placeholder="e.g. Bengaluru" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
-                    <button type="button" id="detectLocationBtn" class="mt-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 transition flex items-center gap-1.5">
-                        <i class="fas fa-location-crosshairs text-sm"></i> Detect Location
+                    <button type="button" id="detectLocationBtn" class="mt-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded">
+                        <i class="fas fa-location-crosshairs text-sm" aria-hidden="true"></i> Detect Location
                     </button>
                 </div>
 
                 <!-- Job Type Filter -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Job Type</label>
+                    <label for="jobType" class="block text-xs font-semibold text-slate-600 mb-1.5">Job Type</label>
                     <select id="jobType" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition bg-white">
                         <option value="">All Types</option>
                         <option value="Full-Time">Full-Time</option>
@@ -116,7 +119,7 @@
                 
                 <!-- Salary Range Filter -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Salary (LPA)</label>
+                    <label for="salaryRange" class="block text-xs font-semibold text-slate-600 mb-1.5">Salary (LPA)</label>
                     <select id="salaryRange" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition bg-white">
                         <option value="">All Ranges</option>
                         <option value="0-8">₹0 - ₹8</option>
@@ -128,117 +131,239 @@
             </div>
 
             <!-- Action Buttons -->
-            <div class="flex gap-2.5">
-                <button onclick="searchJobs()" class="flex-1 md:flex-initial px-7 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all flex items-center justify-center gap-2 text-sm">
-                    <i class="fas fa-search"></i> Search Jobs
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" onclick="searchJobs()" class="flex-1 md:flex-initial px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fas fa-search" aria-hidden="true"></i> Search
                 </button>
-                <button id="loadLiveJobsBtn" class="px-5 py-2.5 border-2 border-blue-600 text-blue-600 font-semibold rounded-lg hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2 text-sm">
-                    <i class="fas fa-bolt"></i> Live Jobs
+                <button type="button" id="loadLiveJobsBtn" class="px-4 py-2.5 border-2 border-emerald-600 text-emerald-700 font-semibold rounded-lg hover:bg-emerald-600 hover:text-white transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                    <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Live Feed
                 </button>
-                <button onclick="resetFilters()" class="px-5 py-2.5 border-2 border-slate-300 text-slate-700 font-semibold rounded-lg hover:border-slate-400 hover:bg-slate-50 transition-all text-sm">
-                    <i class="fas fa-redo"></i> Reset
+                <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fas fa-bell text-amber-500" aria-hidden="true"></i> Save Alert
+                </button>
+                <button type="button" onclick="exportFilteredJobs()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export CSV
+                </button>
+                <button type="button" onclick="resetFilters()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fas fa-redo" aria-hidden="true"></i> Reset
                 </button>
             </div>
 
-            <!-- Search Suggestions -->
+            <!-- Search Suggestions & Saved Alerts -->
             <div id="searchSuggestions" class="mt-3 flex flex-wrap gap-2 text-sm"></div>
-            <div id="liveStatus" class="mt-2 text-xs text-slate-500 hidden"></div>
+            <div id="savedAlertsBar" class="mt-2.5 hidden flex flex-wrap items-center gap-2 text-xs"></div>
+            <div id="liveStatus" aria-live="polite" class="mt-2 text-xs text-slate-500 hidden"></div>
         </div>
     </div>
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-4 py-8">
         <div class="grid lg:grid-cols-4 gap-8">
-            <!-- Sidebar -->
-            <div class="lg:col-span-1">
+            <!-- Sidebar (Single Sticky Container - Zero Overlap) -->
+            <aside class="lg:col-span-1 space-y-6 lg:sticky lg:top-20 self-start" aria-label="Job filters and activity">
                 <!-- Categories -->
-                <div class="bg-white rounded-xl p-5 shadow-lg border border-slate-100 sticky top-40 mb-6">
-                    <h3 class="text-lg font-bold text-slate-900 mb-5 flex items-center gap-2.5 pb-3 border-b-2 border-slate-100">
-                        <i class="fas fa-filter text-blue-600"></i>
-                        <span>Categories</span>
-                    </h3>
-                    <div class="space-y-2.5">
-                        <button onclick="filterByCategory('Technology')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-blue-600 hover:to-blue-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-laptop-code text-blue-600 group-hover:text-white transition"></i>
-                            <span>Technology</span>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fas fa-layer-group text-blue-600" aria-hidden="true"></i>
+                            <span>Categories</span>
+                        </h3>
+                        <button type="button" onclick="filterByCategory('')" class="text-xs font-semibold text-blue-600 hover:underline">All</button>
+                    </div>
+                    <div class="space-y-1.5" id="categoryList">
+                        <button type="button" data-category="Technology" onclick="filterByCategory('Technology')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-laptop-code text-blue-600 w-4 text-center" aria-hidden="true"></i>Technology</span>
+                            <span data-cat-count="Technology" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
-                        <button onclick="filterByCategory('Finance')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-green-600 hover:to-green-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-chart-line text-green-600 group-hover:text-white transition"></i>
-                            <span>Finance</span>
+                        <button type="button" data-category="Finance" onclick="filterByCategory('Finance')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-chart-line text-emerald-600 w-4 text-center" aria-hidden="true"></i>Finance</span>
+                            <span data-cat-count="Finance" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
-                        <button onclick="filterByCategory('Design')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-purple-600 hover:to-purple-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-palette text-purple-600 group-hover:text-white transition"></i>
-                            <span>Design</span>
+                        <button type="button" data-category="Design" onclick="filterByCategory('Design')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-purple-50 hover:text-purple-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-palette text-purple-600 w-4 text-center" aria-hidden="true"></i>Design</span>
+                            <span data-cat-count="Design" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
-                        <button onclick="filterByCategory('Marketing')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-pink-600 hover:to-pink-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-bullhorn text-pink-600 group-hover:text-white transition"></i>
-                            <span>Marketing</span>
+                        <button type="button" data-category="Marketing" onclick="filterByCategory('Marketing')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-pink-50 hover:text-pink-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-bullhorn text-pink-600 w-4 text-center" aria-hidden="true"></i>Marketing</span>
+                            <span data-cat-count="Marketing" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
-                        <button onclick="filterByCategory('Healthcare')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-red-600 hover:to-red-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-heartbeat text-red-600 group-hover:text-white transition"></i>
-                            <span>Healthcare</span>
+                        <button type="button" data-category="Healthcare" onclick="filterByCategory('Healthcare')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-heartbeat text-rose-600 w-4 text-center" aria-hidden="true"></i>Healthcare</span>
+                            <span data-cat-count="Healthcare" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
-                        <button onclick="filterByCategory('Education')" class="w-full text-left px-4 py-3 text-slate-700 hover:bg-gradient-to-r hover:from-amber-600 hover:to-amber-700 hover:text-white rounded-lg transition-all font-semibold flex items-center gap-3 group shadow-sm hover:shadow-md transform hover:scale-[1.02]">
-                            <i class="fas fa-book text-amber-600 group-hover:text-white transition"></i>
-                            <span>Education</span>
+                        <button type="button" data-category="Education" onclick="filterByCategory('Education')" class="w-full text-left px-3.5 py-2.5 text-sm text-slate-700 hover:bg-amber-50 hover:text-amber-700 rounded-xl transition font-semibold flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
+                            <span class="flex items-center gap-2.5"><i class="fas fa-book text-amber-600 w-4 text-center" aria-hidden="true"></i>Education</span>
+                            <span data-cat-count="Education" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Saved & Applied Jobs Tabs -->
-                <div class="bg-white rounded-xl p-5 shadow-lg border border-slate-100 sticky top-96">
-                    <h3 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2 pb-3 border-b-2 border-slate-100">
-                        <i class="fas fa-chart-bar text-blue-600"></i>
+                <!-- Interactive My Activity -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 pb-3 border-b border-slate-100">
+                        <i class="fas fa-chart-pie text-blue-600" aria-hidden="true"></i>
                         <span>My Activity</span>
                     </h3>
-                    <div class="space-y-3">
-                        <div class="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border-l-4 border-blue-600 shadow-sm hover:shadow-md transition transform hover:scale-[1.02] cursor-pointer">
-                            <p class="text-sm font-bold text-slate-900 flex items-center gap-2.5">
-                                <i class="fas fa-bookmark text-blue-600 text-lg"></i>
-                                <span id="savedCount">0</span> Jobs Saved
-                            </p>
-                        </div>
-                        <div class="p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border-l-4 border-green-600 shadow-sm hover:shadow-md transition transform hover:scale-[1.02] cursor-pointer">
-                            <p class="text-sm font-bold text-slate-900 flex items-center gap-2.5">
-                                <i class="fas fa-check-circle text-green-600 text-lg"></i>
-                                <span id="appliedCount">0</span> Applied
-                            </p>
-                        </div>
+                    <div class="space-y-2.5">
+                        <button type="button" onclick="setActiveJobView('saved')" class="w-full p-3.5 bg-blue-50 hover:bg-blue-100/80 rounded-xl border border-blue-200 transition flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                            <span class="text-sm font-semibold text-slate-800 flex items-center gap-2.5">
+                                <i class="fas fa-bookmark text-blue-600" aria-hidden="true"></i>
+                                Saved Jobs
+                            </span>
+                            <span id="savedCount" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold">0</span>
+                        </button>
+                        <button type="button" onclick="setActiveJobView('pending')" class="w-full p-3.5 bg-amber-50 hover:bg-amber-100/80 rounded-xl border border-amber-200 transition flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
+                            <span class="text-sm font-semibold text-slate-800 flex items-center gap-2.5">
+                                <i class="fas fa-clock text-amber-600" aria-hidden="true"></i>
+                                Pending Confirm
+                            </span>
+                            <span id="pendingCount" class="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-xs font-bold">0</span>
+                        </button>
+                        <button type="button" onclick="setActiveJobView('applied')" class="w-full p-3.5 bg-emerald-50 hover:bg-emerald-100/80 rounded-xl border border-emerald-200 transition flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                            <span class="text-sm font-semibold text-slate-800 flex items-center gap-2.5">
+                                <i class="fas fa-check-circle text-emerald-600" aria-hidden="true"></i>
+                                Applied Jobs
+                            </span>
+                            <span id="appliedCount" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">0</span>
+                        </button>
                     </div>
                 </div>
-            </div>
+            </aside>
 
             <!-- Jobs Grid -->
             <div class="lg:col-span-3">
-                <!-- Jobs Counter -->
-                <div class="mb-6 flex items-center justify-between">
-                    <h2 class="text-2xl font-bold text-slate-900" id="jobsTitle">All Jobs</h2>
-                    <div class="flex items-center gap-3">
-                        <div class="text-sm text-slate-600 font-semibold">
-                            <span id="jobsCount">0</span> Jobs Found
+                <!-- SaaS Workspace Tabs & Live Feed Status -->
+                <div class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="inline-flex flex-wrap rounded-lg bg-slate-100 p-1 gap-1" role="tablist" aria-label="Job feed views">
+                            <button type="button" role="tab" data-view-tab="all" aria-selected="true" onclick="setActiveJobView('all')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md bg-white text-blue-600 shadow-sm transition">
+                                All Live Jobs
+                            </button>
+                            <button type="button" role="tab" data-view-tab="saved" aria-selected="false" onclick="setActiveJobView('saved')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                                Saved (<span id="tabSavedCount">0</span>)
+                            </button>
+                            <button type="button" role="tab" data-view-tab="pending" aria-selected="false" onclick="setActiveJobView('pending')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                                Pending (<span id="tabPendingCount">0</span>)
+                            </button>
+                            <button type="button" role="tab" data-view-tab="applied" aria-selected="false" onclick="setActiveJobView('applied')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                                Applied (<span id="tabAppliedCount">0</span>)
+                            </button>
                         </div>
-                        <div>
-                            <label class="sr-only" for="sortBy">Sort By</label>
-                            <select id="sortBy" class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                                <option value="relevance">Sort: Relevance</option>
-                                <option value="newest">Newest</option>
-                                <option value="rating">Top Rated</option>
-                                <option value="salary">Highest Salary</option>
-                            </select>
+
+                        <div class="flex items-center gap-3">
+                            <div class="text-sm text-slate-600 font-semibold">
+                                <span id="jobsCount">0</span> Jobs Found
+                            </div>
+                            <div>
+                                <label class="sr-only" for="sortBy">Sort By</label>
+                                <select id="sortBy" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                                    <option value="newest">Sort: Newest</option>
+                                    <option value="match">Sort: Best Skill Match</option>
+                                    <option value="relevance">Relevance</option>
+                                    <option value="company">Company (A-Z)</option>
+                                </select>
+                            </div>
                         </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
+                        <div class="flex items-center gap-2">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <span id="liveFeedMeta" class="font-medium">Connecting to live Indian company career boards (Paytm, Meesho, Razorpay, CRED, Groww)...</span>
+                        </div>
+                        <span id="jobsTitle" class="font-semibold text-slate-700">Live Job Feed</span>
                     </div>
                 </div>
 
+                <!-- Loading State -->
+                <div id="jobsLoading" class="hidden py-12 text-center bg-white rounded-xl border border-slate-200" role="status" aria-live="polite">
+                    <i class="fas fa-spinner fa-spin text-3xl text-blue-600 mb-3" aria-hidden="true"></i>
+                    <p class="text-slate-700 font-semibold">Fetching real-time job listings...</p>
+                </div>
+
+                <!-- Error State -->
+                <div id="jobsError" class="hidden py-10 px-6 text-center bg-red-50 rounded-xl border border-red-200" role="alert">
+                    <i class="fas fa-exclamation-triangle text-3xl text-red-600 mb-3" aria-hidden="true"></i>
+                    <h3 class="text-lg font-bold text-red-900 mb-1">Could not load live job listings</h3>
+                    <p id="jobsErrorText" class="text-sm text-red-700 mb-4">Something went wrong while connecting to job feeds.</p>
+                    <button type="button" onclick="fetchLiveJobsFromServer(true)" class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition text-sm">
+                        Retry Live Feed
+                    </button>
+                </div>
+
                 <!-- Jobs List -->
-                <div id="jobsList" class="space-y-6">
+                <div id="jobsList" class="space-y-4">
                     <!-- Jobs will be loaded here -->
                 </div>
 
+                <!-- Pagination / Load More -->
+                <div id="loadMoreContainer" class="hidden mt-6 text-center">
+                    <button type="button" id="loadMoreBtn" onclick="loadMoreJobs()" class="px-6 py-2.5 bg-white border border-slate-300 text-slate-800 font-semibold rounded-xl hover:bg-slate-50 shadow-sm transition text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                        Load More Jobs
+                    </button>
+                </div>
+
                 <!-- No Results -->
-                <div id="noResults" class="hidden text-center py-12">
-                    <i class="fas fa-search text-6xl text-slate-300 mb-4"></i>
+                <div id="noResults" class="hidden text-center py-12 bg-white rounded-xl border border-slate-200" role="status">
+                    <i class="fas fa-search text-5xl text-slate-300 mb-4" aria-hidden="true"></i>
                     <h3 class="text-2xl font-bold text-slate-900 mb-2">No Jobs Found</h3>
-                    <p class="text-slate-600">Try adjusting your filters or search terms</p>
+                    <p class="text-slate-600 mb-4">Try adjusting your filters or search terms</p>
+                    <button type="button" onclick="resetFilters()" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition text-sm">
+                        Reset All Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Detail Modal -->
+    <div id="jobDetailModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalJobTitle">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="p-6 border-b border-slate-200 flex items-start justify-between gap-4">
+                <div>
+                    <span id="modalJobSource" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">Live</span>
+                    <h2 id="modalJobTitle" class="text-xl font-bold text-slate-900">Job Title</h2>
+                    <p id="modalJobCompany" class="text-sm font-semibold text-blue-600 mt-0.5">Company</p>
+                </div>
+                <button type="button" onclick="closeJobDetailModal()" aria-label="Close job details" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition">
+                    <i class="fas fa-times text-lg" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4 text-sm text-slate-700">
+                <div id="modalJobMeta" class="flex flex-wrap gap-2"></div>
+                <div id="modalJobTags" class="flex flex-wrap gap-1.5"></div>
+
+                <!-- Skill Match & ATS Keyword Fit -->
+                <div id="modalSkillFitBox" class="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fas fa-bullseye text-blue-600" aria-hidden="true"></i>
+                            Profile Skill Fit
+                        </span>
+                        <span id="modalMatchBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white">0% Match</span>
+                    </div>
+                    <div id="modalSkillFitDetails" class="text-xs text-slate-700 space-y-1.5"></div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <h3 class="font-bold text-slate-900 mb-2">Role Description</h3>
+                    <p id="modalJobDescription" class="whitespace-pre-line leading-relaxed text-slate-600"></p>
+                </div>
+            </div>
+            <div class="p-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+                <button type="button" id="modalCopyPitchBtn" class="px-4 py-2.5 border border-indigo-300 bg-indigo-50 text-indigo-700 font-semibold rounded-xl hover:bg-indigo-100 transition text-xs sm:text-sm flex items-center gap-2">
+                    <i class="fas fa-copy" aria-hidden="true"></i> Copy Outreach Pitch
+                </button>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="closeJobDetailModal()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-100 transition text-sm">
+                        Close
+                    </button>
+                    <a id="modalApplyLink" href="#" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition text-sm flex items-center gap-2">
+                        <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Original Posting
+                    </a>
                 </div>
             </div>
         </div>
@@ -253,7 +378,7 @@
                         <i class="fas fa-rocket text-cyan-400"></i>
                         CareerHub
                     </h4>
-                    <p class="text-sm">India's #1 Premium Job Portal. Connecting talent with opportunity.</p>
+                    <p class="text-sm">Curated job discovery and local application tracking.</p>
                 </div>
                 <div>
                     <h4 class="text-white font-bold mb-4">Quick Links</h4>
