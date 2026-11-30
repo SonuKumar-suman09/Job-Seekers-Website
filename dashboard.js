@@ -507,55 +507,75 @@ function updateDashboard() {
     if (typeof renderCareerChecklist === 'function') renderCareerChecklist();
 }
 
+function resolveCompanyLogoUrl(company, explicitLogo) {
+    if (explicitLogo && typeof explicitLogo === 'string' && explicitLogo.startsWith('https://')) {
+        return explicitLogo;
+    }
+    const cleanDomain = String(company || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    if (!cleanDomain) return '';
+    const tld = cleanDomain === 'cred' ? 'club' : cleanDomain === 'groww' ? 'in' : 'com';
+    return `https://www.google.com/s2/favicons?domain=${cleanDomain}.${tld}&sz=128`;
+}
+
+function renderCompanyAvatar(company, explicitLogo) {
+    const safeCompany = dashEscape(company || 'Company');
+    const initials = dashEscape((company || 'C').split(' ').filter(Boolean).map((w) => w.charAt(0)).join('').slice(0, 2).toUpperCase() || 'C');
+    const logoUrl = resolveCompanyLogoUrl(company, explicitLogo);
+    if (!logoUrl) {
+        return `<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">${initials}</div>`;
+    }
+    return `
+        <div class="w-10 h-10 bg-white border border-slate-200 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden p-1">
+            <img src="${dashEscape(logoUrl)}" alt="${safeCompany} logo" class="w-full h-full object-contain" onerror="this.parentElement.textContent='${initials}';this.parentElement.className='w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xs flex-shrink-0';">
+        </div>
+    `;
+}
+
 function displayRecentApplications() {
     const apps = analytics.getRecentApplications();
     const container = document.getElementById('recentApps');
     if (!container) return;
-    
+
     if (apps.length === 0) {
-        container.innerHTML = '<p class="text-slate-600 text-center py-8">No applications yet. Start applying to jobs!</p>';
+        container.innerHTML = '<p class="text-slate-500 text-sm text-center py-6">No tracked applications yet. Explore Live Jobs to begin.</p>';
         return;
     }
 
-    container.innerHTML = apps.map(app => {
-        const title = app.title || app.position || 'Position Not Specified';
-        const company = app.company ? ` • ${app.company}` : '';
-        const status = (app.status || 'applied').toLowerCase();
+    container.innerHTML = apps.map((app) => {
+        const title = dashEscape(app.title || app.position || 'Position Not Specified');
+        const companyName = dashEscape(app.company || '');
+        const status = (app.status || 'pending').toLowerCase();
         const time = app.appliedAt || app.clickedAt || app.updatedAt || app.timestamp;
-        const badge = status === 'applied'
-            ? 'bg-green-100 text-green-700'
-            : status === 'clicked'
-                ? 'bg-amber-100 text-amber-700'
-                : status === 'pending'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-slate-100 text-slate-700';
-        const label = status === 'applied'
-            ? 'Applied'
-            : status === 'clicked'
-                ? 'Clicked'
-                : status === 'pending'
-                    ? 'Pending'
-                    : status.charAt(0).toUpperCase() + status.slice(1);
+        const dateStr = time ? new Date(time).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+        const badgeMap = {
+            applied: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            interviewing: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            offer: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+            rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+            pending: 'bg-amber-50 text-amber-700 border-amber-200',
+            clicked: 'bg-amber-50 text-amber-700 border-amber-200'
+        };
+        const badge = badgeMap[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const label = status === 'clicked' ? 'Pending' : status.charAt(0).toUpperCase() + status.slice(1);
+
         return `
-        <div class="flex items-start justify-between p-4 border border-slate-200 rounded-lg hover:border-primary hover:bg-slate-50 transition">
-            <div class="flex-1 flex items-start gap-3">
-                <div class="w-10 h-10 bg-slate-100 rounded-md flex items-center justify-center flex-shrink-0 overflow-hidden mt-0.5">
-                    <img src="${app.logo || '#'}" alt="${app.company}" class="w-full h-full object-contain p-0.5" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\"w-full h-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-xs\">${app.company.charAt(0)}</div>'" />
+            <div onclick="setAccountTab('pipeline')" role="button" tabindex="0" class="cursor-pointer flex items-center justify-between gap-3 p-3.5 border border-slate-200 rounded-xl hover:border-blue-400 hover:bg-slate-50 transition">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    ${renderCompanyAvatar(app.company, app.logo)}
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-sm text-slate-900 truncate">${title}</h4>
+                        <p class="text-xs text-slate-600 flex items-center gap-1.5 mt-0.5 truncate">
+                            <i class="fas fa-calendar-alt text-slate-400" aria-hidden="true"></i>
+                            <span>${dashEscape(dateStr)}${companyName ? ` • ${companyName}` : ''}</span>
+                        </p>
+                    </div>
                 </div>
-                <div class="flex-1">
-                    <h3 class="font-bold text-slate-900">
-                        ${title}
-                    </h3>
-                    <p class="text-sm text-slate-600 flex items-center gap-1 mt-1">
-                        <i class="fas fa-calendar text-slate-400"></i> ${time ? new Date(time).toLocaleDateString() : ''}${company ? ` • ${company}` : ''}
-                    </p>
-                </div>
+                <span class="px-2.5 py-1 border ${badge} text-xs font-semibold rounded-full whitespace-nowrap">${dashEscape(label)}</span>
             </div>
-                </p>
-            </div>
-            <span class="px-3 py-1 ${badge} text-sm font-bold rounded-full">${label}</span>
-        </div>
-    `;
+        `;
     }).join('');
 }
 
@@ -564,33 +584,34 @@ function displaySavedJobs() {
     if (!container) return;
 
     if (analytics.savedJobsDetails.length === 0) {
-        container.innerHTML = '<p class="text-slate-600 text-center py-8">You haven\'t saved any jobs yet.</p>';
+        container.innerHTML = '<p class="text-slate-500 text-sm text-center py-6">No bookmarked roles yet.</p>';
         return;
     }
 
-    container.innerHTML = analytics.savedJobsDetails.map((job) => `
-        <div class="flex items-start justify-between p-4 border border-slate-200 rounded-lg hover:border-primary hover:bg-slate-50 transition">
-            <div class="flex-1 flex items-start gap-3">
-                <div class="w-10 h-10 bg-slate-100 rounded-md flex items-center justify-center flex-shrink-0 overflow-hidden mt-0.5">
-                    <img src="${job.logo || '#'}" alt="${job.company}" class="w-full h-full object-contain p-0.5" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\"w-full h-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-xs\">${job.company.charAt(0)}</div>'" />
+    container.innerHTML = analytics.savedJobsDetails.map((job) => {
+        const safeUrl = typeof job.applyLink === 'string' && job.applyLink.startsWith('https://')
+            ? job.applyLink
+            : (typeof job.companyWebsite === 'string' && job.companyWebsite.startsWith('https://') ? job.companyWebsite : '#');
+        return `
+            <div class="flex items-center justify-between gap-3 p-3.5 border border-slate-200 rounded-xl hover:border-blue-300 hover:bg-slate-50 transition">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    ${renderCompanyAvatar(job.company, job.logo)}
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-sm text-slate-900 truncate">${dashEscape(job.title || 'Role')}</h4>
+                        <p class="text-xs text-slate-600 truncate mt-0.5">
+                            ${dashEscape(job.company || 'Company')} • ${dashEscape(job.location || 'India')}
+                        </p>
+                    </div>
                 </div>
-                <div class="flex-1">
-                    <h3 class="font-bold text-slate-900">${job.title}</h3>
-                    <p class="text-sm text-slate-600 flex items-center gap-1 mt-1">
-                        <span>${job.company}</span> • ${job.location}
-                    </p>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    ${safeUrl !== '#' ? `<a href="${dashEscape(safeUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 text-xs font-semibold rounded-lg hover:bg-blue-100 transition"><i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i>Apply</a>` : ''}
+                    <button type="button" onclick='removeSavedJob(${JSON.stringify(job.id)})' aria-label="Remove saved job" class="px-2.5 py-1.5 bg-red-50 text-red-600 border border-red-200 text-xs font-semibold rounded-lg hover:bg-red-100 transition">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
-            <div class="flex gap-2">
-                <a href="${job.companyWebsite}" target="_blank" class="px-3 py-1 bg-blue-100 text-primary text-sm font-bold rounded-lg hover:bg-blue-200 transition">
-                    <i class="fas fa-external-link-alt"></i> View
-                </a>
-                <button onclick="removeSavedJob(${job.id})" class="px-3 py-1 bg-red-100 text-red-600 text-sm font-bold rounded-lg hover:bg-red-200 transition">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function displayActivityTimeline() {
