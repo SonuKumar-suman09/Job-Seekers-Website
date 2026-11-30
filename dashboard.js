@@ -156,6 +156,187 @@ class DashboardAnalytics {
 
 const analytics = new DashboardAnalytics();
 
+// ====== INTERACTIVE ACCOUNT CENTRE TABS, CHECKLIST & PIPELINE ======
+
+function setAccountTab(tabName) {
+    document.querySelectorAll('[data-account-tab]').forEach((btn) => {
+        const active = btn.getAttribute('data-account-tab') === tabName;
+        btn.setAttribute('aria-selected', String(active));
+        btn.className = active
+            ? 'flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow-sm transition flex items-center justify-center gap-2'
+            : 'flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2';
+    });
+    document.querySelectorAll('[data-account-panel]').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.getAttribute('data-account-panel') !== tabName);
+    });
+}
+
+function renderCareerChecklist() {
+    const host = document.getElementById('careerChecklist');
+    if (!host) return;
+    const profile = analytics.getSeekerProfile();
+    const prefs = dashSafeReadJson('careerhubPreferences', {});
+    const isGoogleVerified = typeof isUserLoggedIn === 'function' && isUserLoggedIn();
+
+    const items = [
+        {
+            done: Boolean(profile.name && profile.name !== 'Guest User'),
+            label: 'Set your full name & headline',
+            actionLabel: 'Edit',
+            onClick: 'editProfile()'
+        },
+        {
+            done: Boolean(profile.phone && profile.phone !== 'Not provided'),
+            label: 'Add contact phone number',
+            actionLabel: 'Add',
+            onClick: 'editProfile()'
+        },
+        {
+            done: Array.isArray(profile.skills) && profile.skills.length >= 3,
+            label: 'Add at least 3 skills',
+            actionLabel: 'Add Skill',
+            onClick: 'setAccountTab("skills"); addSkill();'
+        },
+        {
+            done: Array.isArray(profile.experience) && profile.experience.length >= 1,
+            label: 'Add work or education entry',
+            actionLabel: 'Add',
+            onClick: 'setAccountTab("skills"); addExperience();'
+        },
+        {
+            done: Boolean(prefs.targetRole),
+            label: 'Set target role preference',
+            actionLabel: 'Set',
+            onClick: 'setAccountTab("skills")'
+        },
+        {
+            done: isGoogleVerified,
+            label: 'Verify account with Google',
+            actionLabel: 'Sign In',
+            href: 'login.html?redirect=%2Fdashboard.html'
+        }
+    ];
+
+    host.innerHTML = items.map((item) => {
+        const icon = item.done
+            ? '<i class="fas fa-check-circle text-emerald-500" aria-hidden="true"></i>'
+            : '<i class="far fa-circle text-slate-400" aria-hidden="true"></i>';
+        const actionHtml = item.done
+            ? '<span class="text-xs font-semibold text-emerald-600">Done</span>'
+            : item.href
+                ? `<a href="${item.href}" class="text-xs font-semibold text-blue-600 hover:underline">${item.actionLabel} →</a>`
+                : `<button type="button" onclick='${item.onClick}' class="text-xs font-semibold text-blue-600 hover:underline">${item.actionLabel} →</button>`;
+        return `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-xs sm:text-sm ${item.done ? 'text-slate-500 line-through' : 'text-slate-800 font-medium'}">
+                    ${icon}
+                    <span>${item.label}</span>
+                </span>
+                ${actionHtml}
+            </div>
+        `;
+    }).join('');
+}
+
+function renderPipelineTab() {
+    const summaryHost = document.getElementById('pipelineSummaryGrid');
+    const listHost = document.getElementById('pipelineAppsList');
+    const tracking = dashSafeReadJson('applicationTracking', []);
+    const list = Array.isArray(tracking) ? tracking : [];
+
+    if (summaryHost) {
+        const counts = {
+            pending: list.filter((t) => t.status === 'pending' || t.status === 'clicked').length,
+            applied: list.filter((t) => t.status === 'applied').length,
+            interviewing: list.filter((t) => t.status === 'interviewing').length,
+            offer: list.filter((t) => t.status === 'offer').length
+        };
+        const cards = [
+            { label: 'Pending', count: counts.pending, cls: 'bg-amber-50 border-amber-200 text-amber-700' },
+            { label: 'Applied', count: counts.applied, cls: 'bg-blue-50 border-blue-200 text-blue-700' },
+            { label: 'Interviewing', count: counts.interviewing, cls: 'bg-indigo-50 border-indigo-200 text-indigo-700' },
+            { label: 'Offers', count: counts.offer, cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' }
+        ];
+        summaryHost.innerHTML = cards.map((c) => `
+            <div class="p-3.5 rounded-xl border ${c.cls}">
+                <p class="text-xs font-semibold uppercase tracking-wider">${c.label}</p>
+                <p class="text-2xl font-bold mt-1">${c.count}</p>
+            </div>
+        `).join('');
+    }
+
+    if (listHost) {
+        if (list.length === 0) {
+            listHost.innerHTML = '<p class="text-slate-500 text-sm text-center py-6">No tracked applications yet. Explore Live Jobs to start tracking!</p>';
+            return;
+        }
+        listHost.innerHTML = [...list].reverse().map((item) => {
+            const st = (item.status || 'pending').toLowerCase();
+            return `
+                <div class="p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="font-bold text-sm text-slate-900 truncate">${dashEscape(item.title || 'Role')}</p>
+                        <p class="text-xs text-slate-600">${dashEscape(item.company || 'Company')}${item.note ? ' • ' + dashEscape(item.note) : ''}</p>
+                    </div>
+                    <select aria-label="Update stage for ${dashEscape(item.title || 'role')}" onchange='updateDashboardStage(${JSON.stringify(item.jobId)}, this.value)' class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-800">
+                        <option value="pending" ${st === 'pending' || st === 'clicked' ? 'selected' : ''}>Pending</option>
+                        <option value="applied" ${st === 'applied' ? 'selected' : ''}>Applied</option>
+                        <option value="interviewing" ${st === 'interviewing' ? 'selected' : ''}>Interviewing</option>
+                        <option value="offer" ${st === 'offer' ? 'selected' : ''}>Offer</option>
+                        <option value="rejected" ${st === 'rejected' ? 'selected' : ''}>Rejected</option>
+                    </select>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function updateDashboardStage(jobId, nextStage) {
+    const tracking = dashSafeReadJson('applicationTracking', []);
+    if (!Array.isArray(tracking)) return;
+    const item = tracking.find((t) => String(t.jobId) === String(jobId));
+    if (!item) return;
+    item.status = nextStage;
+    item.updatedAt = new Date().toISOString();
+    try {
+        localStorage.setItem('applicationTracking', JSON.stringify(tracking));
+    } catch {}
+    analytics.applicationTracking = tracking;
+    updateDashboard();
+    displayRecentApplications();
+    renderPipelineTab();
+    showNotification(`Updated stage to ${nextStage}.`, 'success');
+}
+
+function loadCareerPreferences() {
+    const prefs = dashSafeReadJson('careerhubPreferences', {});
+    const roleEl = document.getElementById('prefTargetRole');
+    const modeEl = document.getElementById('prefWorkMode');
+    if (roleEl && prefs.targetRole) roleEl.value = prefs.targetRole;
+    if (modeEl && prefs.workMode) modeEl.value = prefs.workMode;
+}
+
+function saveCareerPreferences(event) {
+    event.preventDefault();
+    const targetRole = (document.getElementById('prefTargetRole')?.value || '').trim();
+    const workMode = document.getElementById('prefWorkMode')?.value || 'Any';
+    try {
+        localStorage.setItem('careerhubPreferences', JSON.stringify({ targetRole, workMode, updatedAt: new Date().toISOString() }));
+    } catch {}
+    renderCareerChecklist();
+    showNotification('Career preferences saved!', 'success');
+}
+
+function resetLocalAccountData() {
+    if (!window.confirm('Reset all local saved jobs, application tracking, skills, and preferences in this browser?')) {
+        return;
+    }
+    ['jobApplications', 'savedJobs', 'savedJobsDetails', 'appliedJobs', 'applicationTracking', 'careerhubPreferences', 'careerhubJobAlerts', 'userSkills', 'userExperience', 'userName', 'userEmail', 'userPhone', 'userLocation', 'userBio', 'userProfilePhoto'].forEach((k) => {
+        try { localStorage.removeItem(k); } catch {}
+    });
+    window.location.reload();
+}
+
 // Close any open Account Centre modal on Escape key
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
@@ -172,6 +353,9 @@ document.addEventListener('DOMContentLoaded', function() {
     displayRecentApplications();
     displaySavedJobs();
     displayActivityTimeline();
+    renderCareerChecklist();
+    renderPipelineTab();
+    loadCareerPreferences();
 });
 
 // Sync verified Google session user into dashboard profile when available
@@ -320,6 +504,7 @@ function updateDashboard() {
     if (profileBar) {
         profileBar.querySelector('div').style.width = completion + '%';
     }
+    if (typeof renderCareerChecklist === 'function') renderCareerChecklist();
 }
 
 function displayRecentApplications() {

@@ -239,74 +239,236 @@
         </div>
       </section>
 
-      <!-- Clean Executive KPI Grid -->
-      <section aria-label="Account Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-blue-600 p-5 shadow-sm hover:shadow-md transition">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applications</span>
-            <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
-              <i class="fas fa-file-alt" aria-hidden="true"></i>
-            </div>
-          </div>
-          <p class="text-3xl font-bold text-slate-900" id="totalApps">0</p>
-          <p class="text-xs text-slate-500 mt-1">Submitted &amp; tracked locally</p>
-        </div>
+      <!-- Interactive Account Centre Sub-Nav Tabs -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm flex flex-wrap gap-1.5" role="tablist" aria-label="Account Centre sections">
+        <button type="button" role="tab" data-account-tab="overview" aria-selected="true" onclick="setAccountTab('overview')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow-sm transition flex items-center justify-center gap-2">
+          <i class="fas fa-th-large" aria-hidden="true"></i>Overview
+        </button>
+        <button type="button" role="tab" data-account-tab="pipeline" aria-selected="false" onclick="setAccountTab('pipeline')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
+          <i class="fas fa-stream" aria-hidden="true"></i>Pipeline &amp; Saved
+        </button>
+        <button type="button" role="tab" data-account-tab="skills" aria-selected="false" onclick="setAccountTab('skills')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
+          <i class="fas fa-sliders-h" aria-hidden="true"></i>Skills &amp; Preferences
+        </button>
+        <button type="button" role="tab" data-account-tab="security" aria-selected="false" onclick="setAccountTab('security')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
+          <i class="fas fa-shield-alt" aria-hidden="true"></i>Security &amp; Data
+        </button>
+      </div>
 
-        <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-rose-500 p-5 shadow-sm hover:shadow-md transition">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Jobs</span>
-            <div class="w-9 h-9 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center">
-              <i class="fas fa-bookmark" aria-hidden="true"></i>
+      <!-- TAB 1: OVERVIEW -->
+      <div data-account-panel="overview" class="space-y-6">
+        <!-- Clean Executive KPI Grid (Interactive) -->
+        <section aria-label="Account Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-blue-600 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applications</span>
+              <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-file-alt" aria-hidden="true"></i>
+              </div>
             </div>
-          </div>
-          <p class="text-3xl font-bold text-slate-900" id="savedCount">0</p>
-          <p class="text-xs text-slate-500 mt-1">Bookmarked opportunities</p>
-        </div>
+            <p class="text-3xl font-bold text-slate-900" id="totalApps">0</p>
+            <p class="text-xs text-slate-500 mt-1">View pipeline →</p>
+          </button>
 
-        <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-5 shadow-sm hover:shadow-md transition">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applied</span>
-            <div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center">
-              <i class="fas fa-check-circle" aria-hidden="true"></i>
+          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-rose-500 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Jobs</span>
+              <div class="w-9 h-9 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-bookmark" aria-hidden="true"></i>
+              </div>
             </div>
-          </div>
-          <p class="text-3xl font-bold text-slate-900" id="appliedCount">0</p>
-          <p class="text-xs text-slate-500 mt-1">Confirmed applications</p>
-        </div>
+            <p class="text-3xl font-bold text-slate-900" id="savedCount">0</p>
+            <p class="text-xs text-slate-500 mt-1">Bookmarked roles →</p>
+          </button>
 
-        <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 p-5 shadow-sm hover:shadow-md transition">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Profile Strength</span>
-            <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
-              <i class="fas fa-user-check" aria-hidden="true"></i>
+          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applied</span>
+              <div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-check-circle" aria-hidden="true"></i>
+              </div>
             </div>
-          </div>
-          <div class="flex items-baseline justify-between mb-2">
-            <p class="text-3xl font-bold text-slate-900" id="profilePercent">75%</p>
-          </div>
-          <div id="profileBar" class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div class="bg-indigo-600 h-2 rounded-full transition-all duration-700" style="width: 75%"></div>
-          </div>
-        </div>
-      </section>
+            <p class="text-3xl font-bold text-slate-900" id="appliedCount">0</p>
+            <p class="text-xs text-slate-500 mt-1">Confirmed applications →</p>
+          </button>
 
-      <!-- Account Activity & Saved Jobs -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Recent Applications -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm lg:col-span-2">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-paper-plane text-blue-600" aria-hidden="true"></i>
-              Recent Applications
-            </h3>
-            <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Explore Jobs →</a>
-          </div>
-          <div id="recentApps" class="space-y-3">
-            <p class="text-slate-500 text-sm text-center py-6">No applications yet.</p>
-          </div>
+          <button type="button" onclick="setAccountTab('skills')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Profile Strength</span>
+              <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-user-check" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between mb-2">
+              <p class="text-3xl font-bold text-slate-900" id="profilePercent">75%</p>
+            </div>
+            <div id="profileBar" class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-indigo-600 h-2 rounded-full transition-all duration-700" style="width: 75%"></div>
+            </div>
+          </button>
         </section>
 
-        <!-- Account & Security Card -->
+        <!-- Career Readiness Checklist & Activity Timeline -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-tasks text-blue-600" aria-hidden="true"></i>
+                Readiness Checklist
+              </h3>
+            </div>
+            <div id="careerChecklist" class="space-y-2.5 text-sm"></div>
+          </section>
+
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-paper-plane text-emerald-600" aria-hidden="true"></i>
+                Recent Applications
+              </h3>
+              <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Explore →</a>
+            </div>
+            <div id="recentApps" class="space-y-3">
+              <p class="text-slate-500 text-sm text-center py-6">No applications yet.</p>
+            </div>
+          </section>
+
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-history text-indigo-600" aria-hidden="true"></i>
+                Activity Timeline
+              </h3>
+            </div>
+            <div id="timeline" class="space-y-4">
+              <p class="text-slate-500 text-sm text-center py-6">No recent activity.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: APPLICATION PIPELINE & SAVED JOBS -->
+      <div data-account-panel="pipeline" class="hidden space-y-6">
+        <!-- Stage Funnel Summary -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i class="fas fa-funnel-dollar text-blue-600" aria-hidden="true"></i>
+              Application Pipeline Funnel
+            </h3>
+            <a href="home.html" class="px-3.5 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition">
+              + Find More Roles
+            </a>
+          </div>
+          <div id="pipelineSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-layer-group text-indigo-600" aria-hidden="true"></i>
+                Tracked Pipeline
+              </h3>
+            </div>
+            <div id="pipelineAppsList" class="space-y-3">
+              <p class="text-slate-500 text-sm text-center py-6">No tracked applications yet.</p>
+            </div>
+          </section>
+
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-bookmark text-rose-600" aria-hidden="true"></i>
+                Saved Jobs
+              </h3>
+              <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Find More →</a>
+            </div>
+            <div id="savedJobsList" class="space-y-3">
+              <p class="text-slate-500 text-sm text-center py-6">No saved jobs yet.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 3: SKILLS & PREFERENCES -->
+      <div data-account-panel="skills" class="hidden space-y-6">
+        <!-- Target Role & Career Preferences -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i class="fas fa-bullseye text-blue-600" aria-hidden="true"></i>
+              Target Role &amp; Job Preferences
+            </h3>
+          </div>
+          <form id="careerPreferencesForm" onsubmit="saveCareerPreferences(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div>
+              <label for="prefTargetRole" class="block text-xs font-semibold text-slate-700 mb-1.5">Target Role</label>
+              <input type="text" id="prefTargetRole" placeholder="e.g. Full-Stack Developer" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+            </div>
+            <div>
+              <label for="prefWorkMode" class="block text-xs font-semibold text-slate-700 mb-1.5">Preferred Work Mode</label>
+              <select id="prefWorkMode" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="Any">Any (Remote / Hybrid / On-site)</option>
+                <option value="Remote">Remote Only</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site</option>
+              </select>
+            </div>
+            <div>
+              <button type="submit" class="w-full px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
+                <i class="fas fa-save mr-1.5" aria-hidden="true"></i>Save Preferences
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Skills & Experience -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
+                <span class="w-9 h-9 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
+                  <i class="fas fa-star" aria-hidden="true"></i>
+                </span>
+                <span>Skills &amp; Expertise</span>
+              </h3>
+              <button type="button" onclick="addSkill()" class="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
+              </button>
+            </div>
+            <div id="skillsList" class="flex flex-wrap gap-2.5">
+              <span class="skill-badge px-4 py-2 bg-slate-50 text-slate-800 rounded-lg font-medium text-sm border border-slate-200">JavaScript</span>
+            </div>
+            <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
+              <i class="fas fa-info-circle" aria-hidden="true"></i>
+              Your skills power the live Skill Match % on the Jobs page
+            </p>
+          </section>
+
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
+                <span class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
+                  <i class="fas fa-briefcase" aria-hidden="true"></i>
+                </span>
+                <span>Experience &amp; Education</span>
+              </h3>
+              <button type="button" onclick="addExperience()" class="px-3.5 py-1.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
+              </button>
+            </div>
+            <div id="experienceList" class="space-y-3"></div>
+            <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
+              <i class="fas fa-info-circle" aria-hidden="true"></i>
+              Build your professional timeline
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 4: SECURITY & DATA -->
+      <div data-account-panel="security" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
             <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -321,90 +483,33 @@
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
               <span class="text-slate-600">Session Cookie</span>
-              <span class="font-semibold text-emerald-700">HttpOnly · SameSite</span>
+              <span class="font-semibold text-emerald-700">HttpOnly · SameSite=Lax</span>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
               <span class="text-slate-600">Password Auth</span>
-              <span class="font-semibold text-amber-700">Disabled</span>
+              <span class="font-semibold text-amber-700">Disabled (Google OAuth only)</span>
             </div>
-            <p class="text-xs text-slate-500 pt-1">
-              Profile details, skills, and saved jobs are stored in your browser's localStorage.
-            </p>
-          </div>
-        </section>
-      </div>
-
-      <!-- Saved Jobs & Activity Timeline -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-bookmark text-rose-600" aria-hidden="true"></i>
-              Saved Jobs
-            </h3>
-            <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Find More →</a>
-          </div>
-          <div id="savedJobsList" class="space-y-3">
-            <p class="text-slate-500 text-sm text-center py-6">No saved jobs yet.</p>
           </div>
         </section>
 
         <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
             <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-history text-indigo-600" aria-hidden="true"></i>
-              Activity Timeline
+              <i class="fas fa-database text-blue-600" aria-hidden="true"></i>
+              Data &amp; Privacy Controls
             </h3>
           </div>
-          <div id="timeline" class="space-y-4">
-            <p class="text-slate-500 text-sm text-center py-6">No recent activity.</p>
-          </div>
-        </section>
-      </div>
-
-      <!-- Professional Info Section: Skills & Experience -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Skills & Expertise -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
-              <span class="w-9 h-9 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-star" aria-hidden="true"></i>
-              </span>
-              <span>Skills &amp; Expertise</span>
-            </h3>
-            <button type="button" onclick="addSkill()" class="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-              <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
+          <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+            Your profile, skills, saved jobs, and application stages are stored locally in this browser. Export a JSON backup anytime or reset your local workspace data.
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" onclick="exportDashboardData()" class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
+              <i class="fas fa-download mr-1.5" aria-hidden="true"></i>Export JSON Backup
+            </button>
+            <button type="button" onclick="resetLocalAccountData()" class="px-4 py-2.5 border border-red-300 bg-red-50 text-red-700 text-sm font-semibold rounded-xl hover:bg-red-100 transition">
+              <i class="fas fa-trash-alt mr-1.5" aria-hidden="true"></i>Reset Local Data
             </button>
           </div>
-          <div id="skillsList" class="flex flex-wrap gap-2.5">
-            <span class="skill-badge px-4 py-2 bg-slate-50 text-slate-800 rounded-lg font-medium text-sm border border-slate-200">JavaScript</span>
-          </div>
-          <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-            Manage your technical and domain skills
-          </p>
-        </section>
-
-        <!-- Experience & Education -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
-              <span class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-briefcase" aria-hidden="true"></i>
-              </span>
-              <span>Experience &amp; Education</span>
-            </h3>
-            <button type="button" onclick="addExperience()" class="px-3.5 py-1.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
-            </button>
-          </div>
-          <div id="experienceList" class="space-y-3">
-          </div>
-          <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-            Build your professional timeline
-          </p>
         </section>
       </div>
     </div>
