@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,138 +7,312 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>* { font-family: 'Poppins', sans-serif; }</style>
+  <style>
+    * { font-family: 'Poppins', sans-serif; }
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      background-color: #0B152A;
+      color: #F8FAFC;
+      border-color: #263653;
+    }
+    input::placeholder, textarea::placeholder { color: #8291AA; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #3978F6 !important;
+      box-shadow: 0 0 0 2px rgba(57, 120, 246, 0.25);
+    }
+  </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
-  <nav class="bg-slate-900 text-white sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+<body class="bg-[#080F20] text-[#F8FAFC] min-h-screen">
+  <!-- Top Admin Bar -->
+  <nav class="bg-[#101B33] border-b border-[#263653] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <span class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center"><i class="fas fa-shield-alt text-sm"></i></span>
-        <span class="font-extrabold">CareerHub Admin Control Panel</span>
+        <button type="button" id="admMobileMenuBtn" class="lg:hidden w-9 h-9 rounded-xl bg-[#14213D] border border-[#263653] text-[#A7B4CC] flex items-center justify-center">
+          <i class="fas fa-bars"></i>
+        </button>
+        <button type="button" id="admSidebarToggle" title="Collapse sidebar" class="hidden lg:flex w-9 h-9 rounded-xl bg-[#14213D] border border-[#263653] text-[#A7B4CC] hover:text-white items-center justify-center">
+          <i class="fas fa-columns text-xs"></i>
+        </button>
+        <span class="w-9 h-9 rounded-xl bg-[#3978F6] text-white flex items-center justify-center shadow-sm"><i class="fas fa-shield-alt text-sm"></i></span>
+        <div>
+          <span class="font-extrabold text-sm sm:text-base text-[#F8FAFC]">CareerHub Admin</span>
+          <span id="admRoleBadge" class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3978F6]/20 text-[#3978F6] border border-[#3978F6]/30 uppercase">Admin</span>
+        </div>
       </div>
-      <div class="flex items-center gap-4 text-xs font-semibold">
-        <a href="home.html" class="hover:text-cyan-300">Live Jobs</a>
-        <a href="dashboard.html" class="hover:text-cyan-300">Candidate Portal</a>
-        <a href="employer.html" class="hover:text-cyan-300">Employer Portal</a>
+      <div class="flex items-center gap-3 text-xs font-semibold">
+        <a href="home.html" class="hidden sm:inline text-[#A7B4CC] hover:text-white">Live Jobs</a>
+        <a href="employer.html" class="hidden sm:inline text-[#A7B4CC] hover:text-white">Employer Portal</a>
+        <div class="relative">
+          <button type="button" id="admProfileBtn" class="px-3 py-1.5 rounded-xl bg-[#14213D] border border-[#263653] text-[#F8FAFC] flex items-center gap-2">
+            <i class="fas fa-user-shield text-[#3978F6]"></i>
+            <span id="admProfileName">Administrator</span>
+            <i class="fas fa-chevron-down text-[10px] text-[#8291AA]"></i>
+          </button>
+          <div id="admProfileMenu" class="hidden absolute right-0 mt-2 w-48 rounded-xl bg-[#101B33] border border-[#263653] shadow-2xl p-1.5 z-50">
+            <div class="px-3 py-2 border-b border-[#263653] text-[11px] text-[#A7B4CC]" id="admProfileEmail">—</div>
+            <button type="button" id="admLogoutBtn" class="w-full text-left px-3 py-2 rounded-lg text-[#EF4444] hover:bg-[#EF4444]/10 font-bold flex items-center gap-2 mt-1">
+              <i class="fas fa-sign-out-alt"></i> Sign Out
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </nav>
 
   <div class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
-    <!-- Admin Sidebar -->
-    <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm h-fit space-y-1 text-xs font-semibold" id="admSidebar">
-      <button type="button" data-asec="overview" class="w-full text-left px-3 py-2.5 rounded-xl bg-slate-900 text-white flex items-center gap-2"><i class="fas fa-tachometer-alt w-4"></i> Overview</button>
-      <button type="button" data-asec="users" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-users w-4"></i> User Management</button>
-      <button type="button" data-asec="companies" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-building w-4"></i> Employer &amp; Verify</button>
-      <button type="button" data-asec="recruiters" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-user-tie w-4"></i> Recruiters</button>
-      <button type="button" data-asec="jobs" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-briefcase w-4"></i> Job Moderation</button>
-      <button type="button" data-asec="applications" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-file-alt w-4"></i> Applications</button>
-      <button type="button" data-asec="directory" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-sitemap w-4"></i> Company Directory</button>
-      <button type="button" data-asec="sources" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-rss w-4"></i> Live Job Sources</button>
-      <button type="button" data-asec="taxonomy" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-tags w-4"></i> Categories &amp; Skills</button>
-      <button type="button" data-asec="analytics" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-chart-bar w-4"></i> Reports &amp; Analytics</button>
-      <button type="button" data-asec="audit" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-history w-4"></i> Audit Logs</button>
-      <button type="button" data-asec="settings" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-cogs w-4"></i> System Settings</button>
+    <!-- Collapsible Admin Sidebar -->
+    <aside id="admSidebarWrap" class="hidden lg:block lg:col-span-1 bg-[#101B33] rounded-2xl border border-[#263653] p-3 h-fit space-y-2 lg:sticky lg:top-20">
+      <input id="admNavSearch" placeholder="Search menu..." class="w-full px-3 py-1.5 rounded-xl border border-[#263653] text-xs" />
+      <div class="space-y-1 text-xs font-semibold" id="admSidebar">
+        <button type="button" data-asec="overview" data-perm="view_dashboard" class="w-full text-left px-3 py-2 rounded-xl bg-[#3978F6] text-white flex items-center gap-2"><i class="fas fa-tachometer-alt w-4"></i> <span>Overview</span></button>
+        <button type="button" data-asec="users" data-perm="manage_users" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-users w-4"></i> <span>User Management</span></button>
+        <button type="button" data-asec="companies" data-perm="verify_companies" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-building w-4"></i> <span>Employer &amp; Verify</span></button>
+        <button type="button" data-asec="recruiters" data-perm="manage_recruiters" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-user-tie w-4"></i> <span>Recruiters</span></button>
+        <button type="button" data-asec="jobs" data-perm="moderate_jobs" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-briefcase w-4"></i> <span>Job Moderation</span></button>
+        <button type="button" data-asec="applications" data-perm="view_applications" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-file-alt w-4"></i> <span>Applications</span></button>
+        <button type="button" data-asec="directory" data-perm="manage_directory" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-sitemap w-4"></i> <span>Company Directory</span></button>
+        <button type="button" data-asec="sources" data-perm="manage_sources" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-rss w-4"></i> <span>Live Job Sources</span></button>
+        <button type="button" data-asec="taxonomy" data-perm="manage_taxonomy" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-tags w-4"></i> <span>Categories &amp; Skills</span></button>
+        <button type="button" data-asec="reports" data-perm="manage_reports" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-flag w-4"></i> <span>Reports &amp; Complaints</span></button>
+        <button type="button" data-asec="analytics" data-perm="view_analytics" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-chart-bar w-4"></i> <span>Analytics &amp; CSV</span></button>
+        <button type="button" data-asec="notifications" data-perm="send_notifications" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-bullhorn w-4"></i> <span>Notifications</span></button>
+        <button type="button" data-asec="audit" data-perm="view_audit" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-history w-4"></i> <span>Audit Logs</span></button>
+        <button type="button" data-asec="settings" data-perm="manage_settings" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-cogs w-4"></i> <span>Platform Settings</span></button>
+      </div>
     </aside>
 
     <!-- Main Panels -->
-    <main class="lg:col-span-4 space-y-6">
-      <div id="admErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+    <main id="admMain" class="lg:col-span-4 space-y-6">
+      <div id="admErr" class="hidden p-4 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] text-sm font-semibold"></div>
 
       <!-- 1. Overview -->
       <section data-apanel="overview" class="space-y-6">
         <div id="admStats" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h2 class="text-sm font-extrabold text-slate-900 mb-3">Recent Audit Activity</h2>
-          <div id="admOverviewAudit" class="space-y-2 text-xs"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-5 space-y-3">
+            <h2 class="text-sm font-extrabold text-[#F8FAFC]">Pending Administrative Tasks</h2>
+            <div id="admPendingTasks" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-5 space-y-3">
+            <h2 class="text-sm font-extrabold text-[#F8FAFC]">Platform Activity Timeline</h2>
+            <div id="admOverviewAudit" class="space-y-2 text-xs"></div>
+          </div>
         </div>
       </section>
 
       <!-- 2. User Management -->
-      <section data-apanel="users" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div class="flex flex-wrap justify-between gap-2">
-          <h2 class="text-base font-extrabold text-slate-900">User &amp; Candidate Management</h2>
-          <input id="admUserSearch" placeholder="Filter by name, email, role..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+      <section data-apanel="users" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">User Management</h2>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <input id="admUserSearch" placeholder="Search name or email..." class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+            <select id="admUserRoleFilter" class="px-3 py-1.5 border border-[#263653] rounded-lg">
+              <option value="">All Roles</option>
+              <option value="candidate">Candidate</option>
+              <option value="employer">Employer</option>
+              <option value="recruiter">Recruiter</option>
+              <option value="admin">Admin</option>
+            </select>
+            <select id="admUserStatusFilter" class="px-3 py-1.5 border border-[#263653] rounded-lg">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
         </div>
-        <div id="admUsers" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
+        <div id="admUsers" class="space-y-2 text-xs max-h-[520px] overflow-y-auto"></div>
       </section>
 
       <!-- 3. Employer & Company Verification -->
-      <section data-apanel="companies" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Employer Accounts &amp; Verification</h2>
-        <div id="admCompanies" class="space-y-2 text-xs"></div>
+      <section data-apanel="companies" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Employer &amp; Company Verification</h2>
+          <input id="admCompanySearch" placeholder="Search company name..." class="px-3 py-1.5 border border-[#263653] rounded-lg text-xs" />
+        </div>
+        <div id="admCompanies" class="space-y-2.5 text-xs"></div>
       </section>
 
       <!-- 4. Recruiter Management -->
-      <section data-apanel="recruiters" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Recruiter Access &amp; Permissions</h2>
+      <section data-apanel="recruiters" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Recruiter Access &amp; Permissions</h2>
         <div id="admRecruiters" class="space-y-2 text-xs"></div>
       </section>
 
       <!-- 5. Job Moderation -->
-      <section data-apanel="jobs" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Job Approvals &amp; Moderation</h2>
-        <div id="admJobs" class="space-y-2 text-xs"></div>
+      <section data-apanel="jobs" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Job Moderation System</h2>
+          <input id="admJobSearch" placeholder="Search job title or company..." class="px-3 py-1.5 border border-[#263653] rounded-lg text-xs" />
+        </div>
+        <div id="admJobTabs" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+        <div id="admJobs" class="space-y-2 text-xs max-h-[520px] overflow-y-auto"></div>
       </section>
 
       <!-- 6. Applications Monitoring -->
-      <section data-apanel="applications" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Platform Applications Monitor</h2>
-        <div id="admApps" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
+      <section data-apanel="applications" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Application Monitoring</h2>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <input id="admAppSearch" placeholder="Search APP-ID, job, company..." class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+            <select id="admAppStatusFilter" class="px-3 py-1.5 border border-[#263653] rounded-lg">
+              <option value="">All Statuses</option>
+              <option value="Submitted">Submitted</option>
+              <option value="Under Review">Under Review</option>
+              <option value="Shortlisted">Shortlisted</option>
+              <option value="Interview Scheduled">Interview Scheduled</option>
+              <option value="Selected">Selected</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+        <div id="admApps" class="space-y-2 text-xs max-h-[520px] overflow-y-auto"></div>
       </section>
 
       <!-- 7. Company Directory & Merge -->
-      <section data-apanel="directory" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Company Discovery Directory &amp; Duplicate Merge</h2>
-        <form id="admMergeForm" class="flex flex-wrap gap-2 text-xs p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <input id="mergeSourceId" required placeholder="Duplicate Company ID (source)" class="px-3 py-1.5 border border-slate-300 rounded-lg" />
-          <input id="mergeTargetId" required placeholder="Primary Company ID (target)" class="px-3 py-1.5 border border-slate-300 rounded-lg" />
-          <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Merge Duplicate</button>
+      <section data-apanel="directory" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Company Directory &amp; Duplicate Merge</h2>
+        <form id="admAddDirForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs p-3 rounded-xl bg-[#14213D] border border-[#263653]">
+          <input id="dirAddName" required placeholder="Company Name *" class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+          <input id="dirAddIndustry" placeholder="Industry" class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+          <input id="dirAddWebsite" placeholder="Website (https://...)" class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold">+ Add Company</button>
+        </form>
+        <form id="admMergeForm" class="flex flex-wrap gap-2 text-xs p-3 rounded-xl bg-[#14213D] border border-[#263653]">
+          <input id="mergeSourceId" required placeholder="Duplicate Company ID (source)" class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+          <input id="mergeTargetId" required placeholder="Primary Company ID (target)" class="px-3 py-1.5 border border-[#263653] rounded-lg" />
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#F59E0B] text-slate-950 font-bold">Merge Duplicate</button>
         </form>
         <div id="admDirectoryList" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
       </section>
 
       <!-- 8. Live Job Sources -->
-      <section data-apanel="sources" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Live Job Sources &amp; Feed Health</h2>
+      <section data-apanel="sources" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Live Job Sources &amp; Feed Health</h2>
         <div id="admSourcesList" class="space-y-2 text-xs"></div>
       </section>
 
       <!-- 9. Categories & Skills -->
-      <section data-apanel="taxonomy" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Categories &amp; Skills Taxonomy</h2>
-        <form id="admTaxonomyForm" class="space-y-3 text-xs">
-          <div><label class="block font-bold mb-1">Categories (comma-separated)</label><input id="taxCats" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
-          <div><label class="block font-bold mb-1">Skills (comma-separated)</label><input id="taxSkills" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold">Save Taxonomy</button>
+      <section data-apanel="taxonomy" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Categories, Roles &amp; Skills Taxonomy</h2>
+        <form id="admTaxonomyForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Categories (comma-separated)</label><input id="taxCats" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Job Roles (comma-separated)</label><input id="taxRoles" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <div class="sm:col-span-2"><label class="block font-semibold text-[#A7B4CC] mb-1">Technical Skills (comma-separated)</label><input id="taxSkills" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Experience Levels</label><input id="taxExp" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Locations</label><input id="taxLocs" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <button type="submit" class="sm:col-span-2 px-4 py-2.5 rounded-lg bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold">Save Taxonomy</button>
         </form>
       </section>
 
-      <!-- 10. Reports & Analytics -->
-      <section data-apanel="analytics" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Platform Analytics &amp; Abuse Reports</h2>
-        <div id="admAnalyticsBars" class="space-y-2 text-xs"></div>
-        <h3 class="text-xs font-extrabold uppercase text-slate-500 pt-2">Reported Listings</h3>
-        <div id="admReportsList" class="space-y-2 text-xs"></div>
+      <!-- 10. Reports & Complaints -->
+      <section data-apanel="reports" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Reports &amp; Complaints Moderation</h2>
+          <select id="admReportFilter" class="px-3 py-1.5 border border-[#263653] rounded-lg text-xs">
+            <option value="">All Reports</option>
+            <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
+            <option value="resolved">Resolved</option>
+            <option value="dismissed">Dismissed</option>
+          </select>
+        </div>
+        <div id="admReportsList" class="space-y-2.5 text-xs"></div>
       </section>
 
-      <!-- 11. Audit Logs -->
-      <section data-apanel="audit" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Security &amp; Administrative Audit Logs</h2>
-        <div id="admAudit" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
+      <!-- 11. Analytics & CSV Export -->
+      <section data-apanel="analytics" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Platform Analytics</h2>
+          <button type="button" id="admExportCsvBtn" class="px-4 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold">
+            <i class="fas fa-file-csv mr-1"></i> Export Analytics CSV
+          </button>
+        </div>
+        <div id="admAnalyticsBars" class="space-y-4 text-xs"></div>
       </section>
 
-      <!-- 12. System Settings -->
-      <section data-apanel="settings" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">System Moderation &amp; Database Health</h2>
-        <label class="flex items-center gap-2 text-xs font-semibold">
-          <input id="setRequireApproval" type="checkbox" /> Require Admin Approval before newly posted jobs go live
-        </label>
-        <button type="button" id="saveSysSettingsBtn" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">Save Settings</button>
-        <div id="admDbHealth" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"></div>
+      <!-- 12. Notification Management -->
+      <section data-apanel="notifications" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Platform Notification Broadcast</h2>
+        <form id="admBroadcastForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs p-4 rounded-xl bg-[#14213D] border border-[#263653]">
+          <input id="bcTitle" required placeholder="Announcement Title *" class="sm:col-span-2 px-3 py-2 border border-[#263653] rounded-lg" />
+          <select id="bcTargetRole" class="px-3 py-2 border border-[#263653] rounded-lg">
+            <option value="all">All Active Users</option>
+            <option value="candidate">Candidates Only</option>
+            <option value="employer">Employers Only</option>
+            <option value="recruiter">Recruiters Only</option>
+          </select>
+          <textarea id="bcMessage" required rows="2" placeholder="Announcement message..." class="sm:col-span-3 px-3 py-2 border border-[#263653] rounded-lg"></textarea>
+          <button type="submit" class="sm:col-span-3 py-2 rounded-lg bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold">Send Platform Notification</button>
+        </form>
+        <div id="admAnnouncementsList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- 13. Audit Logs -->
+      <section data-apanel="audit" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h2 class="text-base font-extrabold text-[#F8FAFC]">Security &amp; Administrative Audit Logs</h2>
+          <input id="admAuditSearch" placeholder="Search action, target, actor..." class="px-3 py-1.5 border border-[#263653] rounded-lg text-xs" />
+        </div>
+        <div id="admAudit" class="space-y-2 text-xs max-h-[520px] overflow-y-auto"></div>
+      </section>
+
+      <!-- 14. Platform Settings -->
+      <section data-apanel="settings" class="hidden bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-5">
+        <h2 class="text-base font-extrabold text-[#F8FAFC]">Platform Settings &amp; Admin Staff</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Platform Name</label><input id="setPlatformName" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <div><label class="block font-semibold text-[#A7B4CC] mb-1">Job Expiration (Days)</label><input id="setExpDays" type="number" min="1" class="w-full px-3 py-2 border border-[#263653] rounded-lg" /></div>
+          <label class="flex items-center gap-2 font-semibold text-[#F8FAFC]"><input id="setRequireApproval" type="checkbox" /> Require Admin Approval before jobs go live</label>
+          <label class="flex items-center gap-2 font-semibold text-[#F8FAFC]"><input id="setAllowReg" type="checkbox" /> Allow Public Registration</label>
+          <label class="flex items-center gap-2 font-semibold text-[#F8FAFC]"><input id="setReqVerif" type="checkbox" /> Require Company Verification</label>
+          <label class="flex items-center gap-2 font-semibold text-[#F59E0B]"><input id="setMaintMode" type="checkbox" /> Maintenance Mode</label>
+        </div>
+        <button type="button" id="saveSysSettingsBtn" class="px-5 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold">Save Platform Settings</button>
+
+        <div id="admDbHealth" class="p-3.5 rounded-xl bg-[#14213D] border border-[#263653] text-xs text-[#A7B4CC]"></div>
+
+        <div id="admStaffProvisionWrap" class="hidden pt-4 border-t border-[#263653] space-y-3">
+          <h3 class="text-sm font-extrabold text-[#F8FAFC]">Controlled Admin Staff Provisioning (Super Admin Only)</h3>
+          <form id="admStaffForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <input id="stName" required placeholder="Full Name *" class="px-3 py-2 border border-[#263653] rounded-lg" />
+            <input id="stEmail" type="email" required placeholder="Admin Email *" class="px-3 py-2 border border-[#263653] rounded-lg" />
+            <select id="stRole" class="px-3 py-2 border border-[#263653] rounded-lg">
+              <option value="moderator">Moderator</option>
+              <option value="support">Support Staff</option>
+              <option value="admin">Admin</option>
+            </select>
+            <input id="stPass" type="password" required placeholder="Password (min 6) *" class="px-3 py-2 border border-[#263653] rounded-lg" />
+            <button type="submit" class="sm:col-span-4 py-2 rounded-lg bg-[#10B981] text-white font-bold">Provision Admin Staff</button>
+          </form>
+        </div>
       </section>
     </main>
   </div>
+
+  <!-- Detail Modal -->
+  <div id="admDetailModal" class="hidden fixed inset-0 z-50 bg-[#080F20]/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#101B33] border border-[#263653] rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[#263653] pb-3">
+        <h3 id="admModalTitle" class="text-sm font-extrabold text-[#F8FAFC]">Details</h3>
+        <button type="button" onclick="document.getElementById('admDetailModal').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-[#14213D] border border-[#263653] text-[#A7B4CC]">×</button>
+      </div>
+      <div id="admModalBody" class="space-y-2 text-xs text-[#A7B4CC]"></div>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div id="admConfirmModal" class="hidden fixed inset-0 z-[60] bg-[#080F20]/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#101B33] border border-[#263653] rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 id="admConfirmTitle" class="text-sm font-extrabold text-[#F8FAFC]">Confirm Action</h3>
+      <p id="admConfirmMsg" class="text-xs text-[#A7B4CC]"></p>
+      <div class="flex justify-end gap-2 text-xs font-bold">
+        <button type="button" id="admConfirmCancel" class="px-4 py-2 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC]">Cancel</button>
+        <button type="button" id="admConfirmOk" class="px-4 py-2 rounded-xl bg-[#EF4444] text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="admToastHost" class="fixed bottom-4 right-4 z-[70] space-y-2 max-w-xs"></div>
 
   <script src="admin.js"></script>
 </body>

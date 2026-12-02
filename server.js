@@ -249,8 +249,13 @@ function requireAuth(req, res, next) {
 }
 
 function requireRole(...roles) {
+  const ADMIN_FAMILY = ['super_admin', 'admin', 'moderator', 'support'];
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user) {
+      return res.status(403).json({ error: 'Forbidden: insufficient permissions.' });
+    }
+    const allowed = roles.includes(req.user.role) || (roles.includes('admin') && ADMIN_FAMILY.includes(req.user.role));
+    if (!allowed) {
       return res.status(403).json({ error: 'Forbidden: insufficient permissions.' });
     }
     return next();

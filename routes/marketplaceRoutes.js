@@ -1433,22 +1433,113 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.status(201).json({ message: msg });
   });
 
-  // ====== ADMIN CONTROL PANEL ======
+  // ====== ADMIN CONTROL PANEL (RBAC + GOVERNANCE) ======
+  const ADMIN_ROLE_PERMISSIONS = {
+    super_admin: ['*'],
+    admin: [
+      'view_dashboard', 'manage_users', 'verify_companies', 'manage_recruiters',
+      'moderate_jobs', 'view_applications', 'manage_directory', 'manage_sources',
+      'manage_taxonomy', 'manage_reports', 'view_analytics', 'send_notifications',
+      'view_audit', 'manage_settings'
+    ],
+    moderator: [
+      'view_dashboard', 'verify_companies', 'moderate_jobs',
+      'view_applications', 'manage_reports', 'view_analytics', 'view_audit'
+    ],
+    support: [
+      'view_dashboard', 'view_applications', 'manage_reports',
+      'send_notifications', 'view_analytics'
+    ]
+  };
+
+  function getAdminPermissions(user) {
+    if (!user) return [];
+    const role = user.role === 'admin' ? (user.adminRole || 'super_admin') : user.role;
+    return ADMIN_ROLE_PERMISSIONS[role] || [];
+  }
+
+  function requireAdminPermission(perm) {
+    return (req, res, next) => {
+      if (!req.user) return res.status(401).json({ error: 'Authentication required.' });
+      const dbUser = platformDb.findUserById(req.user.id);
+      const effectiveUser = { ...req.user, adminRole: dbUser?.adminRole };
+      const perms = getAdminPermissions(effectiveUser);
+      if (!perms.includes('*') && !perms.includes(perm)) {
+        return res.status(403).json({ error: `Forbidden: missing admin permission "${perm}".` });
+      }
+      req.adminPermissions = perms;
+      req.effectiveAdminRole = effectiveUser.role === 'admin' ? (effectiveUser.adminRole || 'super_admin') : effectiveUser.role;
+      return next();
+    };
+  }
+
   const adminAuth = [requireAuth, requireRole('admin')];
 
   function ensurePlatformSettings(db) {
     if (!db.platformSettings) {
       db.platformSettings = {
+        platformName: 'CareerHub India',
         requireJobApproval: false,
+        allowPublicRegistration: true,
+        requireCompanyVerification: true,
+        jobExpirationDays: 45,
+        maintenanceMode: false,
         disabledJobSources: [],
-        categories: ['Technology', 'Finance', 'Design', 'Marketing', 'Healthcare', 'Education'],
-        skills: ['React', 'Node.js', 'Python', 'Java', 'SQL', 'TypeScript', 'AWS', 'Power BI', 'Machine Learning']
+        categories: ['Technology', 'Product', 'Design', 'Data & AI', 'Marketing', 'Finance', 'Operations', 'Healthcare', 'Engineering'],
+        jobRoles: ['Software Engineer', 'Full Stack Developer', 'Frontend Developer', 'Backend Developer', 'Data Scientist', 'Product Manager', 'UI/UX Designer', 'DevOps Engineer'],
+        skills: ['React', 'Node.js', 'Python', 'Java', 'SQL', 'TypeScript', 'AWS', 'Power BI', 'Machine Learning'],
+        experienceLevels: ['Fresher', 'Internship', '0–1 Years', '1–3 Years', '3–5 Years', '5–8 Years', '8+ Years'],
+        employmentTypes: ['Full-Time', 'Internship', 'Contract', 'Part-Time'],
+        workModes: ['Remote', 'Hybrid', 'Work from Office'],
+        educationQualifications: ['B.Tech', 'B.E.', 'BCA', 'MCA', 'M.Tech', 'MBA', 'B.Sc', 'Any Graduate'],
+        locations: ['Bengaluru', 'Hyderabad', 'Pune', 'Mumbai', 'Delhi NCR', 'Chennai', 'Remote India'],
+        notificationTemplates: [
+          { id: 'tpl_welcome', name: 'Platform Announcement', subject: 'CareerHub Update', body: 'Important update from CareerHub India.' }
+        ]
       };
     }
     return db.platformSettings;
   }
 
-  router.get('/api/admin/dashboard', ...adminAuth, (req, res) => {
+  router.get('/api/admin/me', ...adminAuth, (req, res) => {
+    const dbUser = platformDb.findUserById(req.user.id);
+    const effectiveUser = { ...req.user, adminRole: dbUser?.adminRole };
+    return res.json({
+      user: platformDb.sanitizeUser(dbUser || req.user),
+      adminRole: effectiveUser.role === 'admin' ? (effectiveUser.adminRole || 'super_admin') : effectiveUser.role,
+      permissions: getAdminPermissions(effectiveUser)
+    });
+  });
+
+  router.post('/api/admin/staff', ...adminAuth, requireAdminPermission('manage_admins'), (req, res) => {
+    try {
+      const { name, email, password, adminRole = 'moderator' } = req.body || {};
+      if (!['super_admin', 'admin', 'moderator', 'support'].includes(adminRole)) {
+        return res.status(400).json({ error: 'Invalid admin staff role.' });
+      }
+      const user = platformDb.registerLocalUser({
+        name,
+        email,
+        password,
+        role: adminRole === 'super_admin' ? 'admin' : adminRole
+      });
+      if (adminRole === 'super_admin') user.adminRole = 'super_admin';
+      platformDb.recordAuditLog({
+        actorId: req.user.id,
+        actorRole: req.effectiveAdminRole,
+        action: 'ADMIN_STAFF_CREATED',
+        targetType: 'user',
+        targetId: user.id,
+        details: { adminRole, email }
+      });
+      platformDb.saveDb();
+      return res.status(201).json({ user: platformDb.sanitizeUser(user) });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.get('/api/admin/dashboard', ...adminAuth, requireAdminPermission('view_dashboard'), (req, res) => {
     const db = platformDb.getDb();
     const settings = ensurePlatformSettings(db);
     const appsByStatus = {};
@@ -1465,6 +1556,25 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     }
     const totalViews = db.internalJobs.reduce((s, j) => s + (j.views || 0), 0);
 
+    const bucketByDate = (items, field) => {
+      const map = {};
+      for (const item of items) {
+        const d = String(item[field] || '').slice(0, 10);
+        if (d) map[d] = (map[d] || 0) + 1;
+      }
+      return map;
+    };
+
+    const configuredProviders = ['CareerHub Direct', 'Remotive', 'Arbeitnow', 'Adzuna', 'JSearch', 'Jooble'];
+    const disabled = new Set(settings.disabledJobSources || []);
+    const sourcesHealth = configuredProviders.map((name) => ({
+      name,
+      enabled: !disabled.has(name),
+      importedCount: name === 'CareerHub Direct' ? db.internalJobs.length : 0,
+      lastSync: new Date().toISOString(),
+      status: disabled.has(name) ? 'disabled' : 'healthy'
+    }));
+
     return res.json({
       stats: {
         users: db.users.length,
@@ -1474,12 +1584,21 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         recruiters: db.recruiters.length,
         companies: db.employerCompanies.length,
         verifiedCompanies: db.employerCompanies.filter((c) => c.verificationStatus === 'verified').length,
-        pendingVerifications: db.employerCompanies.filter((c) => c.verificationStatus === 'pending').length,
+        pendingVerifications: db.employerCompanies.filter((c) => ['pending', 'pending_review', 'docs_requested'].includes(c.verificationStatus)).length,
         jobs: db.internalJobs.length,
         activeJobs: db.internalJobs.filter((j) => j.status === 'active' || j.status === 'Published').length,
+        draftJobs: db.internalJobs.filter((j) => j.status === 'Draft').length,
         pendingJobs: db.internalJobs.filter((j) => j.status === 'Pending Approval').length,
         applications: db.applications.length,
-        openReports: db.jobReports.filter((r) => r.status === 'open').length
+        shortlistedApplications: db.applications.filter((a) => a.status === 'Shortlisted').length,
+        interviewsScheduled: db.interviews.filter((i) => i.status === 'Scheduled' || i.status === 'Rescheduled').length,
+        openReports: db.jobReports.filter((r) => r.status === 'open' || r.status === 'investigating').length,
+        suspendedAccounts: db.users.filter((u) => u.status === 'suspended').length
+      },
+      trends: {
+        registrationsByDay: bucketByDate(db.users, 'createdAt'),
+        jobsByDay: bucketByDate(db.internalJobs, 'postedAt'),
+        applicationsByDay: bucketByDate(db.applications, 'created_at')
       },
       analytics: {
         appsByStatus,
@@ -1498,55 +1617,81 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         job_id: a.job_id,
         title: a.job_snapshot?.title || 'Job',
         company: a.job_snapshot?.company || 'Company',
+        candidateName: a.submitted_data?.personal?.fullName || 'Candidate',
         application_type: a.application_type,
         status: a.status,
-        applied_at: a.applied_at,
+        applied_at: a.applied_at || a.created_at,
         updated_at: a.updated_at
       })),
       reports: db.jobReports,
       subscriptions: db.subscriptions,
+      sourcesHealth,
+      adminAnnouncements: (db.adminAnnouncements || []).slice(0, 30),
       settings,
-      auditLogs: db.auditLogs.slice(0, 100)
+      auditLogs: db.auditLogs.slice(0, 150)
     });
   });
 
-  router.patch('/api/admin/users/:id/status', ...adminAuth, (req, res) => {
+  router.get('/api/admin/users/:id/activity', ...adminAuth, requireAdminPermission('manage_users'), (req, res) => {
+    const db = platformDb.getDb();
     const user = platformDb.findUserById(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    const logins = (db.loginHistory || []).filter((l) => l.userId === user.id).slice(0, 10);
+    const audits = (db.auditLogs || []).filter((a) => a.targetId === user.id || a.actorId === user.id).slice(0, 15);
+    const appsCount = (db.applications || []).filter((a) => a.user_id === user.id).length;
+    return res.json({ user: platformDb.sanitizeUser(user), logins, audits, appsCount });
+  });
+
+  router.patch('/api/admin/users/:id/status', ...adminAuth, requireAdminPermission('manage_users'), (req, res) => {
+    const user = platformDb.findUserById(req.params.id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (user.id === req.user.id) return res.status(400).json({ error: 'Cannot suspend your own admin account.' });
     const status = req.body?.status === 'suspended' ? 'suspended' : 'active';
     user.status = status;
     user.updatedAt = new Date().toISOString();
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_USER_STATUS',
       targetType: 'user',
       targetId: user.id,
-      details: { status }
+      details: { status, reason: String(req.body?.reason || '').trim() }
     });
     platformDb.saveDb();
     return res.json({ user: platformDb.sanitizeUser(user) });
   });
 
-  router.patch('/api/admin/companies/:id/verify', ...adminAuth, (req, res) => {
+  router.patch('/api/admin/companies/:id/verify', ...adminAuth, requireAdminPermission('verify_companies'), (req, res) => {
     const db = platformDb.getDb();
     const company = db.employerCompanies.find((c) => c.id === req.params.id);
     if (!company) return res.status(404).json({ error: 'Company not found.' });
-    const allowed = ['verified', 'rejected', 'suspended', 'pending'];
+    const allowed = ['verified', 'rejected', 'docs_requested', 'suspended', 'pending'];
     const status = allowed.includes(req.body?.verificationStatus) ? req.body.verificationStatus : 'verified';
     company.verificationStatus = status;
+    if (req.body?.reason !== undefined) company.verificationReason = String(req.body.reason || '').trim();
     company.updatedAt = new Date().toISOString();
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_COMPANY_VERIFY',
       targetType: 'company',
       targetId: company.id,
-      details: { verificationStatus: status }
+      details: { verificationStatus: status, reason: company.verificationReason || '' }
     });
+    if (company.ownerUserId) {
+      const notif = platformDb.createNotification({
+        userId: company.ownerUserId,
+        title: `Company Verification: ${status}`,
+        message: `${company.officialName} verification status updated to ${status}${company.verificationReason ? ` (${company.verificationReason})` : ''}.`,
+        type: status === 'verified' ? 'success' : 'info'
+      });
+      realtimeHub.emitToUser(company.ownerUserId, 'notification:new', { notification: notif });
+    }
     platformDb.saveDb();
     return res.json({ company });
   });
 
-  router.patch('/api/admin/recruiters/:id/status', ...adminAuth, (req, res) => {
+  router.patch('/api/admin/recruiters/:id/status', ...adminAuth, requireAdminPermission('manage_recruiters'), (req, res) => {
     const db = platformDb.getDb();
     const rec = db.recruiters.find((r) => r.id === req.params.id);
     if (!rec) return res.status(404).json({ error: 'Recruiter not found.' });
@@ -1554,6 +1699,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     if (Array.isArray(req.body?.permissions)) rec.permissions = req.body.permissions;
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_RECRUITER_UPDATE',
       targetType: 'recruiter',
       targetId: rec.id,
@@ -1563,29 +1709,34 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ recruiter: rec });
   });
 
-  router.patch('/api/admin/jobs/:id/moderate', ...adminAuth, (req, res) => {
+  router.patch('/api/admin/jobs/:id/moderate', ...adminAuth, requireAdminPermission('moderate_jobs'), (req, res) => {
     const db = platformDb.getDb();
     const job = db.internalJobs.find((j) => j.id === req.params.id);
     if (!job) return res.status(404).json({ error: 'Job not found.' });
-    const allowed = ['Published', 'Rejected', 'Closed', 'Paused'];
+    const allowed = ['Published', 'Rejected', 'Pending Approval', 'Suspended', 'Expired', 'Closed', 'Paused'];
     if (allowed.includes(req.body?.status)) {
       job.status = req.body.status;
+    }
+    if (req.body?.moderationReason !== undefined) {
+      job.moderationReason = String(req.body.moderationReason || '').trim();
     }
     if (req.body?.featured !== undefined) {
       job.featured = Boolean(req.body.featured);
     }
+    job.updatedAt = new Date().toISOString();
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_JOB_MODERATE',
       targetType: 'job',
       targetId: job.id,
-      details: { status: job.status, featured: job.featured }
+      details: { status: job.status, featured: job.featured, reason: job.moderationReason || '' }
     });
     if (job.created_by) {
       const notif = platformDb.createNotification({
         userId: job.created_by,
         title: `Job ${job.status}`,
-        message: `Your job listing "${job.title}" is now ${job.status}.`,
+        message: `Your job listing "${job.title}" is now ${job.status}${job.moderationReason ? `: ${job.moderationReason}` : '.'}`,
         type: job.status === 'Published' ? 'success' : 'info'
       });
       realtimeHub.emitToUser(job.created_by, 'job:moderated', { job });
@@ -1595,28 +1746,69 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ job });
   });
 
-  router.patch('/api/admin/reports/:id', ...adminAuth, (req, res) => {
+  router.get('/api/admin/applications/:id/events', ...adminAuth, requireAdminPermission('view_applications'), (req, res) => {
+    const db = platformDb.getDb();
+    const app = db.applications.find((a) => a.id === req.params.id);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    const events = (db.applicationEvents || []).filter((e) => e.application_id === app.id);
+    return res.json({
+      application: { id: app.id, status: app.status, title: app.job_snapshot?.title, company: app.job_snapshot?.company },
+      events
+    });
+  });
+
+  router.patch('/api/admin/reports/:id', ...adminAuth, requireAdminPermission('manage_reports'), (req, res) => {
     const db = platformDb.getDb();
     const rep = db.jobReports.find((r) => r.id === req.params.id);
     if (!rep) return res.status(404).json({ error: 'Report not found.' });
-    rep.status = req.body?.status || 'resolved';
+    const allowed = ['open', 'investigating', 'resolved', 'dismissed'];
+    if (allowed.includes(req.body?.status)) rep.status = req.body.status;
+    if (req.body?.assignedTo !== undefined) rep.assignedTo = String(req.body.assignedTo).trim();
+    if (req.body?.internalNote !== undefined) rep.internalNote = String(req.body.internalNote).trim();
+    if (req.body?.resolutionReason !== undefined) rep.resolutionReason = String(req.body.resolutionReason).trim();
+    rep.updatedAt = new Date().toISOString();
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_REPORT_UPDATE',
       targetType: 'report',
       targetId: rep.id,
-      details: { status: rep.status }
+      details: { status: rep.status, resolutionReason: rep.resolutionReason || '' }
     });
     platformDb.saveDb();
     return res.json({ report: rep });
   });
 
-  router.post('/api/admin/company-directory/merge', ...adminAuth, (req, res) => {
+  router.post('/api/admin/company-directory', ...adminAuth, requireAdminPermission('manage_directory'), (req, res) => {
+    const { display_name, industry, website, logo_url, aliases } = req.body || {};
+    if (!display_name) return res.status(400).json({ error: 'Company display_name is required.' });
+    const created = companyStore.upsertDiscoveredCompany({
+      name: String(display_name).trim(),
+      industry: String(industry || 'Technology').trim(),
+      website: String(website || '').trim(),
+      logo_url: String(logo_url || '').trim(),
+      aliases: Array.isArray(aliases) ? aliases : [],
+      data_source: 'admin_directory'
+    });
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
+      action: 'ADMIN_DIRECTORY_COMPANY_ADDED',
+      targetType: 'company_directory',
+      targetId: created?.company_id || display_name,
+      details: { display_name }
+    });
+    platformDb.saveDb();
+    return res.status(201).json({ company: created });
+  });
+
+  router.post('/api/admin/company-directory/merge', ...adminAuth, requireAdminPermission('manage_directory'), (req, res) => {
     const { sourceId, targetId } = req.body || {};
     const merged = companyStore.mergeCompanies(sourceId, targetId);
     if (!merged) return res.status(400).json({ error: 'Invalid sourceId or targetId for merge.' });
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_COMPANY_MERGE',
       targetType: 'company_directory',
       targetId,
@@ -1626,33 +1818,100 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json(merged);
   });
 
-  router.patch('/api/admin/company-directory/:id', ...adminAuth, (req, res) => {
-    const updated = companyStore.updateCompanyAliases(req.params.id, req.body?.aliases || []);
+  router.patch('/api/admin/company-directory/:id', ...adminAuth, requireAdminPermission('manage_directory'), (req, res) => {
+    const updated = companyStore.updateDirectoryCompany(req.params.id, req.body || {});
     if (!updated) return res.status(404).json({ error: 'Directory company not found.' });
     platformDb.recordAuditLog({
       actorId: req.user.id,
-      action: 'ADMIN_COMPANY_ALIAS_UPDATE',
+      actorRole: req.effectiveAdminRole,
+      action: 'ADMIN_COMPANY_DIRECTORY_UPDATE',
       targetType: 'company_directory',
       targetId: req.params.id,
-      details: { aliases: updated.aliases }
+      details: { display_name: updated.display_name, aliases: updated.aliases }
     });
     platformDb.saveDb();
     return res.json({ company: updated });
   });
 
-  router.put('/api/admin/settings', ...adminAuth, (req, res) => {
+  router.patch('/api/admin/sources/:name', ...adminAuth, requireAdminPermission('manage_sources'), (req, res) => {
     const db = platformDb.getDb();
     const settings = ensurePlatformSettings(db);
-    if (req.body?.requireJobApproval !== undefined) settings.requireJobApproval = Boolean(req.body.requireJobApproval);
-    if (Array.isArray(req.body?.disabledJobSources)) settings.disabledJobSources = req.body.disabledJobSources;
-    if (Array.isArray(req.body?.categories)) settings.categories = req.body.categories.map((s) => String(s).trim()).filter(Boolean);
-    if (Array.isArray(req.body?.skills)) settings.skills = req.body.skills.map((s) => String(s).trim()).filter(Boolean);
+    const name = String(req.params.name || '').trim();
+    const enabled = Boolean(req.body?.enabled);
+    const set = new Set(settings.disabledJobSources || []);
+    if (enabled) set.delete(name);
+    else set.add(name);
+    settings.disabledJobSources = [...set];
     platformDb.recordAuditLog({
       actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
+      action: 'ADMIN_SOURCE_TOGGLE',
+      targetType: 'job_source',
+      targetId: name,
+      details: { enabled }
+    });
+    platformDb.saveDb();
+    return res.json({ name, enabled, disabledJobSources: settings.disabledJobSources });
+  });
+
+  router.post('/api/admin/notifications/broadcast', ...adminAuth, requireAdminPermission('send_notifications'), (req, res) => {
+    const db = platformDb.getDb();
+    const { title, message, targetRole = 'all' } = req.body || {};
+    if (!title || !message) return res.status(400).json({ error: 'Notification title and message are required.' });
+    const recipients = db.users.filter((u) => u.status !== 'suspended' && (targetRole === 'all' || u.role === targetRole));
+    let delivered = 0;
+    for (const u of recipients) {
+      const notif = platformDb.createNotification({ userId: u.id, title: String(title).trim(), message: String(message).trim(), type: 'info' });
+      realtimeHub.emitToUser(u.id, 'notification:new', { notification: notif });
+      delivered += 1;
+    }
+    db.adminAnnouncements = db.adminAnnouncements || [];
+    const record = {
+      id: platformDb.uid('ann'),
+      title: String(title).trim(),
+      message: String(message).trim(),
+      targetRole,
+      sentBy: req.user.id,
+      deliveredCount: delivered,
+      failedCount: 0,
+      status: 'sent',
+      createdAt: new Date().toISOString()
+    };
+    db.adminAnnouncements.unshift(record);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
+      action: 'ADMIN_NOTIFICATION_BROADCAST',
+      targetType: 'notification',
+      targetId: record.id,
+      details: { targetRole, delivered }
+    });
+    platformDb.saveDb();
+    return res.status(201).json({ announcement: record });
+  });
+
+  router.put('/api/admin/settings', ...adminAuth, requireAdminPermission('manage_settings'), (req, res) => {
+    const db = platformDb.getDb();
+    const settings = ensurePlatformSettings(db);
+    const b = req.body || {};
+    if (b.platformName) settings.platformName = String(b.platformName).trim();
+    if (b.requireJobApproval !== undefined) settings.requireJobApproval = Boolean(b.requireJobApproval);
+    if (b.allowPublicRegistration !== undefined) settings.allowPublicRegistration = Boolean(b.allowPublicRegistration);
+    if (b.requireCompanyVerification !== undefined) settings.requireCompanyVerification = Boolean(b.requireCompanyVerification);
+    if (b.jobExpirationDays !== undefined) settings.jobExpirationDays = Math.max(1, Number(b.jobExpirationDays || 45));
+    if (b.maintenanceMode !== undefined) settings.maintenanceMode = Boolean(b.maintenanceMode);
+    if (Array.isArray(b.disabledJobSources)) settings.disabledJobSources = b.disabledJobSources;
+    const listFields = ['categories', 'jobRoles', 'skills', 'experienceLevels', 'employmentTypes', 'workModes', 'educationQualifications', 'locations'];
+    for (const lf of listFields) {
+      if (Array.isArray(b[lf])) settings[lf] = b[lf].map((s) => String(s).trim()).filter(Boolean);
+    }
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.effectiveAdminRole,
       action: 'ADMIN_SETTINGS_UPDATE',
       targetType: 'settings',
       targetId: 'platform',
-      details: settings
+      details: { platformName: settings.platformName, requireJobApproval: settings.requireJobApproval, maintenanceMode: settings.maintenanceMode }
     });
     platformDb.saveDb();
     return res.json({ settings });

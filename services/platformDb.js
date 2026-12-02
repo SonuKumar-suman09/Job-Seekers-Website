@@ -234,6 +234,7 @@ function createEmptyDb() {
     loginHistory: [],
     passwordResets: [],
     notifications: [],
+    adminAnnouncements: [],
     savedJobs: [],
     recruiters: [],
     auditLogs: []

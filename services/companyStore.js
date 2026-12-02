@@ -390,12 +390,31 @@ function mergeCompanies(sourceId, targetId) {
   return { mergedInto: tgt, removedId: sourceId };
 }
 
+function updateDirectoryCompany(companyId, patch = {}) {
+  const c = companies.find((x) => x.company_id === companyId);
+  if (!c) return null;
+  if (patch.display_name) c.display_name = String(patch.display_name).trim();
+  if (patch.official_name) c.official_name = String(patch.official_name).trim();
+  if (patch.industry !== undefined) c.industry = String(patch.industry).trim();
+  if (patch.website !== undefined) c.website = String(patch.website).trim();
+  if (patch.logo_url !== undefined) c.logo_url = String(patch.logo_url).trim();
+  if (Array.isArray(patch.aliases)) {
+    c.aliases = [...new Set(patch.aliases.map((s) => String(s).trim()).filter(Boolean))];
+  }
+  c.updated_at = new Date().toISOString();
+  saveCompaniesToDisk();
+  searchCache.clear();
+  return c;
+}
+
 module.exports = {
   searchCompanies,
   getPopularAndTrending,
   registerDynamicCompaniesFromJobs,
   replaceCompaniesInMemory,
   getAllCompanies,
+  upsertDiscoveredCompany,
+  updateDirectoryCompany,
   updateCompanyAliases,
   mergeCompanies,
   normalizeText
