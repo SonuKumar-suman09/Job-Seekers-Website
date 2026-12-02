@@ -311,28 +311,9 @@ function updateThemeToggleButtons(isDark, mode = getThemeMode()) {
 
 function ensureThemeToggleInNav() {
     const nav = document.querySelector('nav');
-    if (!nav || nav.querySelector('[data-theme-toggle]')) return;
+    if (!nav) return;
     const container = nav.querySelector('.flex.items-center.justify-between') || nav.firstElementChild;
     if (!container) return;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.setAttribute('data-theme-toggle', 'true');
-    btn.className = 'px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
-    btn.addEventListener('click', toggleTheme);
-
-    const authContainer = document.getElementById('authContainer');
-    if (authContainer && authContainer.parentElement === container) {
-        const rightGroup = document.createElement('div');
-        rightGroup.className = 'flex items-center gap-2.5';
-        container.insertBefore(rightGroup, authContainer);
-        rightGroup.appendChild(btn);
-        rightGroup.appendChild(authContainer);
-    } else {
-        container.appendChild(btn);
-    }
-
-    updateThemeToggleButtons(document.documentElement.classList.contains('dark'));
     ensureMobileMenuInNav(nav, container);
 }
 
