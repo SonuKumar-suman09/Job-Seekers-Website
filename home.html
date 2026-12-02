@@ -132,29 +132,31 @@
                 <div id="dd-education"></div>
             </div>
 
-            <!-- Action Buttons + All Filters Toggle + Detect Location -->
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Action Bar: Primary Search Left, Compact Utilities Right -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="searchJobsBtn" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60">
                         <i class="fas fa-search" aria-hidden="true"></i> <span>Search Jobs</span>
                     </button>
-                    <button type="button" id="allFiltersToggleBtn" onclick="document.getElementById('allFiltersPanel')?.classList.toggle('hidden')" class="px-4 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-2 text-sm">
+                    <button type="button" id="allFiltersToggleBtn" onclick="document.getElementById('allFiltersPanel')?.classList.toggle('hidden')" class="px-3.5 py-2 !border !border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-2 text-xs sm:text-sm">
                         <i class="fas fa-sliders-h text-blue-600" aria-hidden="true"></i> All Filters
                     </button>
-                    <button type="button" id="loadLiveJobsBtn" class="px-4 py-2 border border-emerald-600 bg-emerald-50 text-emerald-700 font-semibold rounded-xl hover:bg-emerald-600 hover:text-white transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                        <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Live Feed
+                    <button type="button" id="loadLiveJobsBtn" class="px-3.5 py-2 !border !border-emerald-600/40 bg-emerald-50 text-emerald-700 font-semibold rounded-xl hover:bg-emerald-600 hover:text-white transition flex items-center gap-1.5 text-xs sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                        <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Feed
                     </button>
-                    <button type="button" id="detectLocationBtn" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <button type="button" id="detectLocationBtn" class="px-3 py-1.5 !border !border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-lg transition flex items-center gap-1.5">
                         <i class="fas fa-location-crosshairs text-blue-600" aria-hidden="true"></i> Near Me
                     </button>
-                    <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
+                    <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-3 py-1.5 !border !border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-lg transition flex items-center gap-1.5">
                         <i class="fas fa-bell text-amber-500" aria-hidden="true"></i> Save Alert
                     </button>
-                    <button type="button" onclick="exportFilteredJobs()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
-                        <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export CSV
+                    <button type="button" onclick="exportFilteredJobs()" class="px-3 py-1.5 !border !border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-lg transition flex items-center gap-1.5">
+                        <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export
                     </button>
-                    <button type="button" onclick="resetFilters()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-semibold rounded-xl transition text-xs sm:text-sm">
-                        <i class="fas fa-redo mr-1" aria-hidden="true"></i> Reset All
+                    <button type="button" onclick="resetFilters()" class="px-3 py-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-semibold rounded-lg transition flex items-center gap-1">
+                        <i class="fas fa-redo text-[11px]" aria-hidden="true"></i> Reset
                     </button>
                 </div>
             </div>
@@ -247,59 +249,70 @@
             <div class="lg:col-span-3">
                 <!-- SaaS Workspace Tabs & Live Feed Status -->
                 <div class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex flex-wrap rounded-lg bg-slate-100 p-1 gap-1" role="tablist" aria-label="Job feed and application tracking views">
-                            <button type="button" role="tab" data-view-tab="all" aria-selected="true" onclick="setActiveJobView('all')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-blue-600 shadow-sm transition">
+                    <!-- Primary Single-Row Tabs + Overflow Pipeline Menu -->
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center rounded-xl bg-slate-100 p-1 gap-1 overflow-x-auto max-w-full" role="tablist" aria-label="Job feed and application tracking views">
+                            <button type="button" role="tab" data-view-tab="all" aria-selected="true" onclick="setActiveJobView('all')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-600 shadow-sm transition whitespace-nowrap">
                                 All Live Jobs (<span id="tabAllCount">0</span>)
                             </button>
-                            <button type="button" role="tab" data-view-tab="saved" aria-selected="false" onclick="setActiveJobView('saved')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                            <button type="button" role="tab" data-view-tab="saved" aria-selected="false" onclick="setActiveJobView('saved')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
                                 Saved (<span id="tabSavedCount">0</span>)
                             </button>
-                            <button type="button" role="tab" data-view-tab="Draft" aria-selected="false" onclick="setActiveJobView('Draft')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Draft (<span id="tabDraftCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="Pending" aria-selected="false" onclick="setActiveJobView('Pending')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Pending (<span id="tabPendingCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="applied" aria-selected="false" onclick="setActiveJobView('applied')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                            <button type="button" role="tab" data-view-tab="applied" aria-selected="false" onclick="setActiveJobView('applied')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
                                 Applied (<span id="tabAppliedCount">0</span>)
                             </button>
-                            <button type="button" role="tab" data-view-tab="Under Review" aria-selected="false" onclick="setActiveJobView('Under Review')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Under Review (<span id="tabUnderReviewCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="Shortlisted" aria-selected="false" onclick="setActiveJobView('Shortlisted')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                            <button type="button" role="tab" data-view-tab="Shortlisted" aria-selected="false" onclick="setActiveJobView('Shortlisted')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
                                 Shortlisted (<span id="tabShortlistedCount">0</span>)
                             </button>
-                            <button type="button" role="tab" data-view-tab="Interview Scheduled" aria-selected="false" onclick="setActiveJobView('Interview Scheduled')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                            <button type="button" role="tab" data-view-tab="Interview Scheduled" aria-selected="false" onclick="setActiveJobView('Interview Scheduled')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
                                 Interview (<span id="tabInterviewCount">0</span>)
                             </button>
-                            <button type="button" role="tab" data-view-tab="Assessment" aria-selected="false" onclick="setActiveJobView('Assessment')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Assessment (<span id="tabAssessmentCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="Selected" aria-selected="false" onclick="setActiveJobView('Selected')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                            <button type="button" role="tab" data-view-tab="Selected" aria-selected="false" onclick="setActiveJobView('Selected')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
                                 Selected (<span id="tabSelectedCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="Rejected" aria-selected="false" onclick="setActiveJobView('Rejected')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Rejected (<span id="tabRejectedCount">0</span>)
-                            </button>
-                            <button type="button" role="tab" data-view-tab="Withdrawn" aria-selected="false" onclick="setActiveJobView('Withdrawn')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
-                                Withdrawn (<span id="tabWithdrawnCount">0</span>)
                             </button>
                         </div>
 
-                        <div class="flex items-center gap-3">
-                            <div class="text-sm text-slate-600 font-semibold">
-                                <span id="jobsCount">0</span> Jobs Found
+                        <details class="relative group">
+                            <summary class="list-none cursor-pointer px-3 py-1.5 text-xs font-semibold rounded-lg !border !border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 transition flex items-center gap-1.5 select-none">
+                                <span>More Stages</span>
+                                <i class="fas fa-chevron-down text-[10px] opacity-70"></i>
+                            </summary>
+                            <div class="absolute right-0 mt-1.5 w-48 rounded-xl bg-white !border !border-slate-200 shadow-xl p-1.5 z-40 space-y-0.5">
+                                <button type="button" role="tab" data-view-tab="Draft" aria-selected="false" onclick="setActiveJobView('Draft'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Draft</span><span id="tabDraftCount">0</span>
+                                </button>
+                                <button type="button" role="tab" data-view-tab="Pending" aria-selected="false" onclick="setActiveJobView('Pending'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Pending</span><span id="tabPendingCount">0</span>
+                                </button>
+                                <button type="button" role="tab" data-view-tab="Under Review" aria-selected="false" onclick="setActiveJobView('Under Review'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Under Review</span><span id="tabUnderReviewCount">0</span>
+                                </button>
+                                <button type="button" role="tab" data-view-tab="Assessment" aria-selected="false" onclick="setActiveJobView('Assessment'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Assessment</span><span id="tabAssessmentCount">0</span>
+                                </button>
+                                <button type="button" role="tab" data-view-tab="Rejected" aria-selected="false" onclick="setActiveJobView('Rejected'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Rejected</span><span id="tabRejectedCount">0</span>
+                                </button>
+                                <button type="button" role="tab" data-view-tab="Withdrawn" aria-selected="false" onclick="setActiveJobView('Withdrawn'); this.closest('details').open=false" class="w-full text-left px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition flex items-center justify-between">
+                                    <span>Withdrawn</span><span id="tabWithdrawnCount">0</span>
+                                </button>
                             </div>
-                            <div>
-                                <label class="sr-only" for="sortBy">Sort By</label>
-                                <select id="sortBy" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                                    <option value="newest">Sort: Newest</option>
-                                    <option value="match">Sort: Best Skill Match</option>
-                                    <option value="relevance">Relevance</option>
-                                    <option value="company">Company (A-Z)</option>
-                                </select>
-                            </div>
+                        </details>
+                    </div>
+
+                    <!-- Results Count + Sort Row -->
+                    <div class="flex items-center justify-between gap-3 pt-1">
+                        <div class="text-sm text-slate-600 font-semibold">
+                            <span id="jobsCount">0</span> Jobs Found
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="sr-only" for="sortBy">Sort By</label>
+                            <select id="sortBy" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                                <option value="newest">Sort: Newest</option>
+                                <option value="match">Sort: Best Skill Match</option>
+                                <option value="relevance">Relevance</option>
+                                <option value="company">Company (A-Z)</option>
+                            </select>
                         </div>
                     </div>
 

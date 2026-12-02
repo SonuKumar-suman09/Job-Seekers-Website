@@ -90,7 +90,7 @@ class SearchableDropdown {
         this.host.classList.add('relative');
         this.host.innerHTML = `
             <label for="${this.id}-trigger" class="block text-xs font-semibold text-slate-600 mb-1.5">${this.esc(this.label)}</label>
-            <button type="button" id="${this.id}-trigger" aria-haspopup="listbox" aria-expanded="false" class="w-full h-10 px-3 text-left text-sm bg-white border border-slate-300 rounded-xl hover:border-blue-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition flex items-center justify-between gap-2">
+            <button type="button" id="${this.id}-trigger" aria-haspopup="listbox" aria-expanded="false" class="w-full h-10 px-3 text-left text-sm bg-white !border !border-slate-300 rounded-xl hover:!border-blue-400 focus:outline-none focus:!border-blue-500 focus:ring-2 focus:ring-blue-100 transition flex items-center justify-between gap-2">
                 <span id="${this.id}-summary" class="truncate text-slate-500">${this.esc(this.placeholder)}</span>
                 <span class="flex items-center gap-1.5 flex-shrink-0">
                     <span id="${this.id}-count" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-blue-600 text-white">0</span>
