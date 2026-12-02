@@ -4,9 +4,15 @@ let currentSessionUser = null;
 let authReadyPromise = null;
 const THEME_STORAGE_KEY = 'careerhubTheme';
 
-function getPreferredTheme() {
+function getThemeMode() {
     const saved = safeStorageGet(THEME_STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
+    if (saved === 'dark' || saved === 'light' || saved === 'system') return saved;
+    return 'system';
+}
+
+function getPreferredTheme() {
+    const mode = getThemeMode();
+    if (mode === 'dark' || mode === 'light') return mode;
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         return 'dark';
     }
@@ -85,6 +91,25 @@ function injectThemeStyles() {
             background-color: #101B33 !important;
             border-color: #263653 !important;
             color: #F8FAFC !important;
+        }
+        html.dark [role="listbox"] [role="option"] {
+            color: #F8FAFC !important;
+        }
+        html.dark [role="listbox"] [role="option"][aria-selected="true"] {
+            background-color: rgba(57, 120, 246, 0.22) !important;
+            color: #93C5FD !important;
+        }
+        html.dark [role="listbox"] [role="option"] .text-slate-500 {
+            color: #A7B4CC !important;
+        }
+        html.dark .focus\\:ring-blue-100:focus,
+        html.dark [role="listbox"] input:focus {
+            --tw-ring-color: rgba(57, 120, 246, 0.35) !important;
+            border-color: #3978F6 !important;
+        }
+        html.dark input[type="checkbox"],
+        html.dark input[type="radio"] {
+            accent-color: #3978F6;
         }
         html.dark .bg-slate-50,
         html.dark .bg-slate-50\\/40,
@@ -226,29 +251,61 @@ function injectThemeStyles() {
     document.head.appendChild(style);
 }
 
-function applyTheme(theme) {
+function applyTheme(modeOrTheme) {
     injectThemeStyles();
-    const isDark = theme === 'dark';
+    const mode = (modeOrTheme === 'system' || modeOrTheme === 'light' || modeOrTheme === 'dark')
+        ? modeOrTheme
+        : getThemeMode();
+    const resolved = mode === 'system'
+        ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+        : mode;
+    const isDark = resolved === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    updateThemeToggleButtons(isDark);
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-theme-mode', mode);
+    updateThemeToggleButtons(isDark, mode);
+    document.querySelectorAll('[data-ch-theme-choice]').forEach((el) => {
+        const active = el.getAttribute('data-ch-theme-choice') === mode;
+        el.classList.toggle('bg-[#3978F6]', active);
+        el.classList.toggle('text-white', active);
+        el.classList.toggle('text-[#A7B4CC]', !active);
+    });
+}
+
+function setThemeMode(mode) {
+    const next = ['system', 'light', 'dark'].includes(mode) ? mode : 'system';
+    safeStorageSet(THEME_STORAGE_KEY, next);
+    applyTheme(next);
 }
 
 function toggleTheme() {
-    const isCurrentlyDark = document.documentElement.classList.contains('dark');
-    const nextTheme = isCurrentlyDark ? 'light' : 'dark';
-    safeStorageSet(THEME_STORAGE_KEY, nextTheme);
-    applyTheme(nextTheme);
+    const order = ['system', 'light', 'dark'];
+    const cur = getThemeMode();
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    setThemeMode(next);
 }
 
-function updateThemeToggleButtons(isDark) {
+if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = () => {
+        if (getThemeMode() === 'system') applyTheme('system');
+    };
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSystemChange);
+    else if (typeof mq.addListener === 'function') mq.addListener(onSystemChange);
+}
+
+function updateThemeToggleButtons(isDark, mode = getThemeMode()) {
+    const labelMap = { system: 'System', light: 'Day', dark: 'Night' };
+    const iconMap = {
+        system: '<i class="fas fa-desktop text-[#3978F6]" aria-hidden="true"></i>',
+        light: '<i class="fas fa-sun text-amber-500" aria-hidden="true"></i>',
+        dark: '<i class="fas fa-moon text-indigo-400" aria-hidden="true"></i>'
+    };
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(isDark));
-        btn.setAttribute('aria-label', isDark ? 'Switch to Day theme' : 'Switch to Night theme');
-        btn.title = isDark ? 'Switch to Day theme' : 'Switch to Night theme';
-        btn.innerHTML = isDark
-            ? '<i class="fas fa-sun text-amber-400" aria-hidden="true"></i><span class="hidden sm:inline">Day</span>'
-            : '<i class="fas fa-moon text-indigo-600" aria-hidden="true"></i><span class="hidden sm:inline">Night</span>';
+        btn.setAttribute('aria-label', `Theme: ${labelMap[mode] || 'System'} (click to switch)`);
+        btn.title = `Theme: ${labelMap[mode] || 'System'} (System → Day → Night)`;
+        btn.innerHTML = `${iconMap[mode] || iconMap.system}<span class="hidden sm:inline">${labelMap[mode] || 'System'}</span>`;
     });
 }
 
@@ -676,6 +733,36 @@ function updateNavBarAuth(user) {
             itemsWrap.appendChild(a);
         });
         menu.appendChild(itemsWrap);
+
+        // Theme Switcher Row (System / Light / Dark)
+        const themeRow = document.createElement('div');
+        themeRow.className = 'px-4 py-2.5 border-t border-[#263653] flex items-center justify-between gap-2';
+        const themeLbl = document.createElement('span');
+        themeLbl.className = 'text-[11px] font-semibold text-[#A7B4CC] flex items-center gap-2';
+        themeLbl.innerHTML = '<i class="fas fa-adjust text-[#3978F6]" aria-hidden="true"></i> Theme';
+        const themeGroup = document.createElement('div');
+        themeGroup.className = 'inline-flex rounded-lg bg-[#0B152A] border border-[#263653] p-0.5 text-[10px] font-bold';
+        const curMode = getThemeMode();
+        [
+            ['system', 'System'],
+            ['light', 'Light'],
+            ['dark', 'Dark']
+        ].forEach(([mVal, mLbl]) => {
+            const tb = document.createElement('button');
+            tb.type = 'button';
+            tb.setAttribute('data-ch-theme-choice', mVal);
+            const active = curMode === mVal;
+            tb.className = `px-2 py-1 rounded-md transition ${active ? 'bg-[#3978F6] text-white' : 'text-[#A7B4CC] hover:text-white'}`;
+            tb.textContent = mLbl;
+            tb.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setThemeMode(mVal);
+            });
+            themeGroup.appendChild(tb);
+        });
+        themeRow.appendChild(themeLbl);
+        themeRow.appendChild(themeGroup);
+        menu.appendChild(themeRow);
 
         // Separated Logout Footer
         const footer = document.createElement('div');
