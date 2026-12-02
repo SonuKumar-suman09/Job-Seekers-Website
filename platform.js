@@ -178,22 +178,65 @@
     function ensureApplicationModalDom() {
         if (document.getElementById('chApplyModal')) return;
         const wrap = document.createElement('div');
+        if (!document.getElementById('ch-wizard-theme')) {
+            const st = document.createElement('style');
+            st.id = 'ch-wizard-theme';
+            st.textContent = `
+                #chApplyModal input:not([type="checkbox"]):not([type="radio"]),
+                #chApplyModal select,
+                #chApplyModal textarea {
+                    background-color: #0B152A !important;
+                    color: #F8FAFC !important;
+                    border-color: #263653 !important;
+                }
+                #chApplyModal input::placeholder,
+                #chApplyModal textarea::placeholder {
+                    color: #8291AA !important;
+                    opacity: 1;
+                }
+                #chApplyModal input:not([type="checkbox"]):not([type="radio"]):focus,
+                #chApplyModal select:focus,
+                #chApplyModal textarea:focus {
+                    border-color: #3978F6 !important;
+                    box-shadow: 0 0 0 3px rgba(57, 120, 246, 0.2) !important;
+                    outline: none !important;
+                }
+                #chApplyModal select option {
+                    background-color: #0B152A;
+                    color: #F8FAFC;
+                }
+                #chApplyModal input[type="checkbox"],
+                #chApplyModal input[type="radio"] {
+                    accent-color: #3978F6;
+                }
+                #chWizardBody::-webkit-scrollbar { width: 8px; }
+                #chWizardBody::-webkit-scrollbar-track { background: #0B152A; }
+                #chWizardBody::-webkit-scrollbar-thumb { background: #263653; border-radius: 9999px; }
+                #chWizardBody::-webkit-scrollbar-thumb:hover { background: #3978F6; }
+                #chWizardIndicators::-webkit-scrollbar { height: 4px; }
+                #chWizardIndicators::-webkit-scrollbar-thumb { background: #263653; border-radius: 9999px; }
+                @keyframes chStepFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+                #chApplyModal .ch-step:not(.hidden) { animation: chStepFade 0.18s ease-out; }
+            `;
+            document.head.appendChild(st);
+        }
+
         wrap.id = 'chApplyModal';
-        wrap.className = 'fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 md:p-6';
+        wrap.className = 'fixed inset-0 z-[70] hidden bg-[#080F20]/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 md:p-6';
         wrap.innerHTML = `
-            <div class="bg-white w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div class="bg-[#101B33] text-[#F8FAFC] w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl shadow-2xl border border-[#263653] flex flex-col overflow-hidden transition-all duration-200">
                 <!-- Header + Progress -->
-                <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-slate-50 shrink-0 space-y-3">
+                <div class="px-4 sm:px-6 pt-4 pb-3.5 border-b border-[#263653] bg-[#0B152A]/60 shrink-0 space-y-3">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2 mb-1">
-                                <span id="chWizardStepPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">Step 1 of 5</span>
-                                <span id="chWizardRestoredBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Draft Restored</span>
+                                <span id="chWizardStepPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#3978F6]/20 text-[#3978F6] border border-[#3978F6]/30">Step 1 of 5</span>
+                                <span id="chWizardRestoredBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Draft Restored</span>
                             </div>
-                            <h2 id="chApplyJobTitle" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Apply for Role</h2>
-                            <p id="chApplyJobMeta" class="text-xs text-slate-600 truncate"></p>
+                            <h2 id="chApplyJobTitle" class="text-base sm:text-lg font-extrabold text-[#F8FAFC] truncate">Apply for Role</h2>
+                            <p id="chApplyJobMeta" class="text-xs text-[#A7B4CC] truncate mt-0.5"></p>
                         </div>
-                        <button type="button" id="chApplyCloseBtn" aria-label="Close application wizard" class="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center shrink-0">
+                        <button type="button" id="chApplyCloseBtn" aria-label="Close application wizard" class="w-9 h-9 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] hover:text-[#F8FAFC] hover:border-[#3978F6]/60 flex items-center justify-center shrink-0 transition">
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
@@ -202,29 +245,29 @@
                     <div id="chWizardBars" class="grid grid-cols-5 gap-1.5"></div>
 
                     <!-- Step Indicators -->
-                    <div id="chWizardIndicators" class="flex items-center justify-between gap-1 overflow-x-auto pb-0.5"></div>
+                    <div id="chWizardIndicators" class="flex items-center justify-between gap-1.5 overflow-x-auto pb-0.5"></div>
                 </div>
 
                 <!-- Step Body -->
-                <div id="chWizardBody" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-                    <div id="chApplyError" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
+                <div id="chWizardBody" class="flex-1 overflow-y-auto p-4 sm:p-6 pb-6 space-y-4 bg-[#101B33]">
+                    <div id="chApplyError" role="alert" class="hidden p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] text-xs font-semibold"></div>
                     <div id="chApplySuccess" class="hidden"></div>
 
-                    <div id="chWizardStepHeader" class="pb-2 border-b border-slate-100">
-                        <p id="chWizardStepEyebrow" class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600"></p>
-                        <h3 id="chWizardStepHeading" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5"></h3>
+                    <div id="chWizardStepHeader" class="pb-3 border-b border-[#263653]">
+                        <p id="chWizardStepEyebrow" class="text-[11px] font-extrabold uppercase tracking-wider text-[#3978F6]"></p>
+                        <h3 id="chWizardStepHeading" class="text-base sm:text-lg font-bold text-[#F8FAFC] mt-0.5"></h3>
                     </div>
 
                     <!-- Step 1: Personal -->
                     <div id="chStep1" class="ch-step space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-600">*</span></label><input id="wizFullName" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Your full name" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email Address <span class="text-rose-600">*</span></label><input id="wizEmail" type="email" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="you@example.com" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number <span class="text-rose-600">*</span></label><input id="wizPhone" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="+91 98765 43210" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Current Location <span class="text-rose-600">*</span></label><input id="wizLocation" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Bengaluru, Karnataka" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn Profile <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizLinkedin" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://linkedin.com/in/..." /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">GitHub Profile <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizGithub" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://github.com/..." /></div>
-                            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">Portfolio Website <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizPortfolio" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://yourportfolio.dev" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Full Name <span class="text-[#EF4444]">*</span></label><input id="wizFullName" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Your full name" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Email Address <span class="text-[#EF4444]">*</span></label><input id="wizEmail" type="email" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="you@example.com" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Phone Number <span class="text-[#EF4444]">*</span></label><input id="wizPhone" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="+91 98765 43210" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Current Location <span class="text-[#EF4444]">*</span></label><input id="wizLocation" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Bengaluru, Karnataka" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">LinkedIn Profile <span class="text-[#8291AA] font-normal">(Optional)</span></label><input id="wizLinkedin" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="https://linkedin.com/in/..." /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">GitHub Profile <span class="text-[#8291AA] font-normal">(Optional)</span></label><input id="wizGithub" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="https://github.com/..." /></div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Portfolio Website <span class="text-[#8291AA] font-normal">(Optional)</span></label><input id="wizPortfolio" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="https://yourportfolio.dev" /></div>
                         </div>
                     </div>
 
@@ -232,26 +275,26 @@
                     <div id="chStep2" class="ch-step hidden space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Highest Education <span class="text-rose-600">*</span></label>
-                                <select id="wizQualification" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Highest Education <span class="text-[#EF4444]">*</span></label>
+                                <select id="wizQualification" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">
                                     <option value="B.Tech">B.Tech</option><option value="B.E.">B.E.</option><option value="BCA">BCA</option><option value="MCA">MCA</option>
                                     <option value="M.Tech">M.Tech</option><option value="B.Sc">B.Sc</option><option value="M.Sc">M.Sc</option><option value="MBA">MBA</option>
                                     <option value="Diploma">Diploma</option><option value="Other">Other</option>
                                 </select>
                             </div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">College / University <span class="text-rose-600">*</span></label><input id="wizUniversity" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="IIT / NIT / University Name" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Degree</label><input id="wizDegree" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="B.Tech in CSE" /></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Specialization</label><input id="wizSpecialization" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Computer Science / AI" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">College / University <span class="text-[#EF4444]">*</span></label><input id="wizUniversity" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="IIT / NIT / University Name" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Degree</label><input id="wizDegree" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="B.Tech in CSE" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Specialization</label><input id="wizSpecialization" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Computer Science / AI" /></div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Graduation Year</label>
-                                <select id="wizGradYear" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Graduation Year</label>
+                                <select id="wizGradYear" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">
                                     <option value="2028">2028</option><option value="2027">2027</option><option value="2026">2026</option>
                                     <option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022 or earlier</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Experience Level <span class="text-rose-600">*</span></label>
-                                <select id="wizExpLevel" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Experience Level <span class="text-[#EF4444]">*</span></label>
+                                <select id="wizExpLevel" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">
                                     <option value="Fresher">Fresher (0 Years)</option><option value="Internship">Internship</option>
                                     <option value="0–1 Years">0–1 Years</option><option value="0–2 Years">0–2 Years</option>
                                     <option value="1–3 Years">1–3 Years</option><option value="3–5 Years">3–5 Years</option>
@@ -259,8 +302,8 @@
                                 </select>
                             </div>
                             <div class="sm:col-span-2">
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Current Employment Status</label>
-                                <select id="wizEmpStatus" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Current Employment Status</label>
+                                <select id="wizEmpStatus" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">
                                     <option value="Student / Fresher">Student / Fresher</option>
                                     <option value="Actively Looking">Actively Looking</option>
                                     <option value="Employed - Open to Offers">Employed - Open to Offers</option>
@@ -270,82 +313,82 @@
                         </div>
 
                         <!-- Interactive Skills Chips -->
-                        <div class="space-y-2">
-                            <label class="block text-xs font-semibold text-slate-700">Technical Skills <span class="text-rose-600">*</span></label>
+                        <div class="space-y-2.5 p-4 rounded-xl bg-[#14213D] border border-[#263653]">
+                            <label class="block text-xs font-semibold text-[#A7B4CC]">Technical Skills <span class="text-[#EF4444]">*</span></label>
                             <div id="wizSkillsChips" class="flex flex-wrap gap-1.5"></div>
                             <div class="flex gap-2">
-                                <input id="wizSkillInput" class="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Type a skill (e.g. React, Python) and press Add" />
-                                <button type="button" id="wizAddSkillBtn" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Add</button>
+                                <input id="wizSkillInput" class="flex-1 px-3.5 py-2 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Type a skill (e.g. React, Python) and press Add" />
+                                <button type="button" id="wizAddSkillBtn" class="px-4 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold transition shrink-0">Add</button>
                             </div>
                             <div class="flex flex-wrap gap-1.5 pt-1" id="wizQuickSkills">
                                 ${['React', 'Node.js', 'Python', 'Java', 'SQL', 'TypeScript', 'AWS', 'Machine Learning'].map((sk) =>
-                                    `<button type="button" data-quick-skill="${sk}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-[11px] font-semibold border border-slate-200">+ ${sk}</button>`
+                                    `<button type="button" data-quick-skill="${sk}" class="px-2.5 py-1 rounded-full bg-[#0B152A] hover:bg-[#3978F6]/20 text-[#A7B4CC] hover:text-[#F8FAFC] text-[11px] font-semibold border border-[#263653] hover:border-[#3978F6]/50 transition">+ ${sk}</button>`
                                 ).join('')}
                             </div>
                         </div>
 
                         <!-- Relevant Work Experience (hidden for Fresher/Internship) -->
                         <div id="wizExpSummaryWrap" class="hidden">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Relevant Work Experience</label>
-                            <textarea id="wizWorkExp" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Summarize your past roles, key projects, and measurable impact..."></textarea>
+                            <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Relevant Work Experience</label>
+                            <textarea id="wizWorkExp" rows="3" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Summarize your past roles, key projects, and measurable impact..."></textarea>
                         </div>
                     </div>
 
                     <!-- Step 3: Resume & Documents -->
                     <div id="chStep3" class="ch-step hidden space-y-4">
-                        <div id="wizDropZone" class="p-5 rounded-2xl border-2 border-dashed border-blue-400/70 bg-blue-50/40 hover:bg-blue-50/80 transition text-center cursor-pointer space-y-2">
-                            <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto"><i class="fas fa-cloud-upload-alt text-lg"></i></div>
-                            <p class="text-sm font-bold text-slate-800">Drag &amp; drop your resume here, or click to browse</p>
-                            <p class="text-xs text-slate-500">PDF, DOC, or DOCX • Maximum 5 MB • Private signed storage</p>
+                        <div id="wizDropZone" class="p-6 rounded-2xl border-2 border-dashed border-[#3978F6]/60 bg-[#14213D]/60 hover:bg-[#14213D] hover:border-[#3978F6] transition text-center cursor-pointer space-y-2.5">
+                            <div class="w-11 h-11 rounded-full bg-[#3978F6]/15 text-[#3978F6] border border-[#3978F6]/30 flex items-center justify-center mx-auto"><i class="fas fa-cloud-upload-alt text-lg"></i></div>
+                            <p class="text-sm font-bold text-[#F8FAFC]">Drag &amp; drop your resume here, or click to browse</p>
+                            <p class="text-xs text-[#A7B4CC]">PDF, DOC, or DOCX • Maximum 5 MB • Private signed storage</p>
                             <input id="chResumeFileInput" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
                         </div>
 
                         <!-- Live Upload State Card (Selected / Uploading / Success / Error + Retry) -->
                         <div id="wizUploadStatusCard" class="hidden"></div>
 
-                        <div class="space-y-2">
-                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Saved Resumes</h4>
+                        <div class="space-y-2.5">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-[#A7B4CC]">Your Saved Resumes</h4>
                             <div id="chResumeList" class="space-y-2"></div>
                         </div>
 
-                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                        <div class="space-y-2 pt-3 border-t border-[#263653]">
                             <div class="flex items-center justify-between">
-                                <label class="block text-xs font-semibold text-slate-700">Cover Letter <span class="text-slate-400 font-normal">(Optional)</span></label>
-                                <label class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">
+                                <label class="block text-xs font-semibold text-[#A7B4CC]">Cover Letter <span class="text-[#8291AA] font-normal">(Optional)</span></label>
+                                <label class="text-xs font-semibold text-[#3978F6] hover:underline cursor-pointer">
                                     <i class="fas fa-paperclip mr-1"></i>Attach cover letter
                                     <input id="wizCoverFile" type="file" accept=".pdf,.doc,.docx,.txt" class="hidden" />
                                 </label>
                             </div>
-                            <p id="wizCoverFileName" class="hidden text-xs text-emerald-700 font-semibold"></p>
-                            <textarea id="wizCoverLetter" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Optional note to the hiring manager..."></textarea>
+                            <p id="wizCoverFileName" class="hidden text-xs text-[#10B981] font-semibold"></p>
+                            <textarea id="wizCoverLetter" rows="3" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Optional note to the hiring manager..."></textarea>
                         </div>
                     </div>
 
                     <!-- Step 4: Job-Specific Questions -->
                     <div id="chStep4" class="ch-step hidden space-y-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Why are you interested in this position? <span class="text-rose-600">*</span></label>
-                            <textarea id="wizWhyJob" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Share what excites you about this role and company..."></textarea>
+                            <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Why are you interested in this position? <span class="text-[#EF4444]">*</span></label>
+                            <textarea id="wizWhyJob" rows="3" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Share what excites you about this role and company..."></textarea>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">What relevant skills or experience do you have? <span class="text-rose-600">*</span></label>
-                            <textarea id="wizRelExp" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Highlight projects, internships, or production experience matching this job..."></textarea>
+                            <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">What relevant skills or experience do you have? <span class="text-[#EF4444]">*</span></label>
+                            <textarea id="wizRelExp" rows="3" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="Highlight projects, internships, or production experience matching this job..."></textarea>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Expected Salary (INR)</label><input id="wizExpectedSalary" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="e.g. ₹10–14 LPA" /></div>
+                            <div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Expected Salary (INR)</label><input id="wizExpectedSalary" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" placeholder="e.g. ₹10–14 LPA" /></div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Notice Period / Availability</label>
-                                <select id="wizNoticePeriod" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                <label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Notice Period / Availability</label>
+                                <select id="wizNoticePeriod" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">
                                     <option value="Immediate">Immediate</option><option value="15 Days">15 Days</option>
                                     <option value="30 Days">30 Days</option><option value="60 Days">60 Days</option><option value="90 Days">90 Days</option>
                                 </select>
                             </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work Mode Preference</label>
+                            <label class="block text-xs font-semibold text-[#A7B4CC] mb-2">Work Mode Preference</label>
                             <div class="flex flex-wrap gap-2" id="wizWorkModeRadios">
                                 ${['Remote', 'Hybrid', 'Work from Office', 'Flexible'].map((m) => `
-                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#263653] bg-[#14213D] hover:border-[#3978F6]/60 text-xs font-semibold text-[#F8FAFC] cursor-pointer transition">
                                         <input type="radio" name="wizWorkMode" value="${m}" /> ${m}
                                     </label>
                                 `).join('')}
@@ -355,39 +398,39 @@
                     </div>
 
                     <!-- Step 5: Review & Submit -->
-                    <div id="chStep5" class="ch-step hidden space-y-4">
+                    <div id="chStep5" class="ch-step hidden space-y-4 pb-2">
                         <div id="wizReviewSummary" class="space-y-3"></div>
-                        <label class="flex items-start gap-2.5 text-xs text-slate-700 pt-1">
+                        <label class="flex items-start gap-2.5 text-xs text-[#A7B4CC] pt-1 cursor-pointer">
                             <input id="wizSaveProfile" type="checkbox" checked class="mt-0.5 rounded" />
                             <span>Save my personal, education, and skills information to my CareerHub profile for future applications.</span>
                         </label>
-                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs font-semibold text-slate-800">
+                        <label class="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#14213D] border border-[#3978F6]/40 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
                             <input id="wizConsent" type="checkbox" class="mt-0.5 rounded" />
-                            <span>I confirm that all information provided in this application is accurate and complete. <span class="text-rose-600">*</span></span>
+                            <span>I confirm that all information provided in this application is accurate and complete. <span class="text-[#EF4444]">*</span></span>
                         </label>
                     </div>
                 </div>
 
                 <!-- Sticky Footer -->
-                <div id="chApplyFooter" class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 shrink-0 space-y-2">
+                <div id="chApplyFooter" class="px-4 sm:px-6 py-3.5 border-t border-[#263653] bg-[#0B152A] shrink-0 space-y-2.5">
                     <div class="flex items-center justify-between text-[11px]">
-                        <span id="chDraftStatusText" class="text-slate-500 font-medium">Draft saved automatically</span>
-                        <span id="chProgressBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Progress 20%</span>
+                        <span id="chDraftStatusText" class="text-[#8291AA] font-medium">Draft saved automatically</span>
+                        <span id="chProgressBadge" class="px-2.5 py-0.5 rounded-full bg-[#3978F6]/15 text-[#3978F6] border border-[#3978F6]/30 font-bold">Progress 20%</span>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
-                            <button type="button" id="chWizBackBtn" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">
+                            <button type="button" id="chWizBackBtn" class="hidden px-4 py-2.5 rounded-xl border border-[#263653] bg-[#14213D] text-[#F8FAFC] font-semibold text-xs sm:text-sm hover:border-[#3978F6]/60 transition">
                                 ← Back
                             </button>
-                            <button type="button" id="chSaveDraftBtn" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">
+                            <button type="button" id="chSaveDraftBtn" class="px-3.5 py-2.5 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] hover:text-[#F8FAFC] font-semibold text-xs sm:text-sm hover:border-[#3978F6]/60 transition">
                                 Save Draft
                             </button>
                         </div>
                         <div class="flex items-center gap-2 ml-auto">
-                            <button type="button" id="chWizNextBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm">
+                            <button type="button" id="chWizNextBtn" class="px-5 py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50">
                                 Continue →
                             </button>
-                            <button type="button" id="chWizSubmitBtn" class="hidden px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm">
+                            <button type="button" id="chWizSubmitBtn" class="hidden px-5 py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50">
                                 Submit Application
                             </button>
                         </div>
@@ -501,7 +544,7 @@
         document.getElementById('chProgressBadge').textContent = `Progress ${pct}%`;
 
         document.getElementById('chWizardBars').innerHTML = WIZARD_STEPS.map((s) => `
-            <div class="h-1.5 rounded-full transition-all duration-300 ${s.num < currentStep ? 'bg-emerald-500' : s.num === currentStep ? 'bg-blue-600' : 'bg-slate-200'}"></div>
+            <div class="h-1.5 rounded-full transition-all duration-300 ${s.num < currentStep ? 'bg-[#10B981]' : s.num === currentStep ? 'bg-[#3978F6]' : 'bg-[#263653]'}"></div>
         `).join('');
 
         document.getElementById('chWizardIndicators').innerHTML = WIZARD_STEPS.map((s) => {
@@ -509,8 +552,8 @@
             const active = s.num === currentStep;
             return `
                 <button type="button" data-jump-step="${s.num}" ${s.num <= currentStep ? '' : 'disabled'}
-                    class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${active ? 'bg-blue-50 text-blue-700' : done ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-400 cursor-default'}">
-                    <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-emerald-500 text-white' : active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'}">
+                    class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition border ${active ? 'bg-[#3978F6]/15 text-[#F8FAFC] border-[#3978F6]/40' : done ? 'text-[#10B981] hover:bg-[#10B981]/10 border-transparent' : 'text-[#8291AA] border-transparent cursor-default'}">
+                    <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-[#10B981] text-white' : active ? 'bg-[#3978F6] text-white' : 'bg-[#14213D] text-[#8291AA] border border-[#263653]'}">
                         ${done ? '✓' : s.num}
                     </span>
                     <span class="hidden sm:inline">${s.short}</span>
@@ -612,9 +655,9 @@
         const host = document.getElementById('wizSkillsChips');
         if (!host) return;
         host.innerHTML = wizardState.professional.skills.map((sk, idx) => `
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#3978F6]/15 text-[#F8FAFC] border border-[#3978F6]/40 text-xs font-semibold">
                 ${escapeSafe(sk)}
-                <button type="button" data-rm-skill="${idx}" class="hover:text-rose-600 font-bold">×</button>
+                <button type="button" data-rm-skill="${idx}" class="text-[#A7B4CC] hover:text-[#EF4444] font-bold transition">×</button>
             </span>
         `).join('');
         host.querySelectorAll('[data-rm-skill]').forEach((b) => {
@@ -631,16 +674,16 @@
         if (!host) return;
         const qs = Array.isArray(currentModalJob?.screeningQuestions) ? currentModalJob.screeningQuestions : [];
         if (!qs.length) { host.innerHTML = ''; return; }
-        host.innerHTML = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 pt-2 border-t border-slate-100">Employer Screening Questions</h4>` + qs.map((q, idx) => {
+        host.innerHTML = `<h4 class="text-xs font-bold uppercase tracking-wider text-[#A7B4CC] pt-3 border-t border-[#263653]">Employer Screening Questions</h4>` + qs.map((q, idx) => {
             const key = `q_${idx}`;
             const cur = wizardState.questions.screeningAnswers[key] || '';
-            const reqMark = q.required ? '<span class="text-rose-600">*</span>' : '';
+            const reqMark = q.required ? '<span class="text-[#EF4444]">*</span>' : '';
             if (q.type === 'select' && Array.isArray(q.options)) {
-                return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${escapeSafe(q.question || q.label)} ${reqMark}</label>
-                    <select data-sq="${key}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm bg-white">${q.options.map((o) => `<option value="${escapeSafe(o)}" ${cur === o ? 'selected' : ''}>${escapeSafe(o)}</option>`).join('')}</select></div>`;
+                return `<div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">${escapeSafe(q.question || q.label)} ${reqMark}</label>
+                    <select data-sq="${key}" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]">${q.options.map((o) => `<option value="${escapeSafe(o)}" ${cur === o ? 'selected' : ''}>${escapeSafe(o)}</option>`).join('')}</select></div>`;
             }
-            return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${escapeSafe(q.question || q.label)} ${reqMark}</label>
-                <input data-sq="${key}" value="${escapeSafe(cur)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm" /></div>`;
+            return `<div><label class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">${escapeSafe(q.question || q.label)} ${reqMark}</label>
+                <input data-sq="${key}" value="${escapeSafe(cur)}" class="w-full px-3.5 py-2.5 bg-[#0B152A] border border-[#263653] rounded-xl text-sm text-[#F8FAFC]" /></div>`;
         }).join('');
     }
 
@@ -726,26 +769,70 @@
         const e = wizardState.education;
         const pr = wizardState.professional;
         const q = wizardState.questions;
+        const editBtn = (step) => `<button type="button" data-edit-step="${step}" class="text-[#3978F6] hover:text-[#2563EB] font-bold text-xs inline-flex items-center gap-1 hover:underline shrink-0"><i class="fas fa-pen text-[10px]"></i>Edit</button>`;
+        const kv = (label, val) => `<div class="min-w-0"><span class="block text-[11px] text-[#8291AA]">${label}</span><span class="block text-xs font-semibold text-[#F8FAFC] break-words mt-0.5">${val}</span></div>`;
         document.getElementById('wizReviewSummary').innerHTML = `
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
-                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">1. Personal Information</strong><button type="button" data-edit-step="1" class="text-blue-600 font-bold hover:underline">Edit</button></div>
-                <p><strong>Name:</strong> ${escapeSafe(p.fullName)} • <strong>Email:</strong> ${escapeSafe(p.email)}</p>
-                <p><strong>Phone:</strong> ${escapeSafe(p.phone)} • <strong>Location:</strong> ${escapeSafe(p.location)}</p>
+            <div class="p-4 rounded-xl border border-[#263653] bg-[#14213D] space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-[#263653]">
+                    <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-[#3978F6]/15 text-[#3978F6] flex items-center justify-center text-xs"><i class="fas fa-user"></i></span><strong class="text-[#F8FAFC] text-sm">Personal Information</strong></div>
+                    ${editBtn(1)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${kv('Full Name', escapeSafe(p.fullName || '—'))}
+                    ${kv('Email', escapeSafe(p.email || '—'))}
+                    ${kv('Phone', escapeSafe(p.phone || '—'))}
+                    ${kv('Location', escapeSafe(p.location || '—'))}
+                </div>
             </div>
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
-                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">2. Education &amp; Professional</strong><button type="button" data-edit-step="2" class="text-blue-600 font-bold hover:underline">Edit</button></div>
-                <p><strong>Education:</strong> ${escapeSafe(e.highestQualification)} (${escapeSafe(e.graduationYear)}) — ${escapeSafe(e.university)}</p>
-                <p><strong>Experience:</strong> ${escapeSafe(pr.experienceLevel)} • <strong>Skills:</strong> ${escapeSafe(pr.skills.join(', '))}</p>
+            <div class="p-4 rounded-xl border border-[#263653] bg-[#14213D] space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-[#263653]">
+                    <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-[#3978F6]/15 text-[#3978F6] flex items-center justify-center text-xs"><i class="fas fa-graduation-cap"></i></span><strong class="text-[#F8FAFC] text-sm">Education</strong></div>
+                    ${editBtn(2)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${kv('Qualification', `${escapeSafe(e.highestQualification || '—')}${e.degree ? ` • ${escapeSafe(e.degree)}` : ''}`)}
+                    ${kv('Institution', `${escapeSafe(e.university || '—')}${e.graduationYear ? ` (${escapeSafe(e.graduationYear)})` : ''}`)}
+                </div>
             </div>
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
-                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">3. Resume &amp; Documents</strong><button type="button" data-edit-step="3" class="text-blue-600 font-bold hover:underline">Edit</button></div>
-                <p><strong>Selected Resume:</strong> ${escapeSafe(r ? `${r.file_name} (${Math.max(1, Math.round((r.file_size || 0) / 1024))} KB)` : 'None')}</p>
-                ${wizardState.coverLetterFileName ? `<p><strong>Cover Letter File:</strong> ${escapeSafe(wizardState.coverLetterFileName)}</p>` : ''}
+            <div class="p-4 rounded-xl border border-[#263653] bg-[#14213D] space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-[#263653]">
+                    <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-[#3978F6]/15 text-[#3978F6] flex items-center justify-center text-xs"><i class="fas fa-briefcase"></i></span><strong class="text-[#F8FAFC] text-sm">Professional Profile</strong></div>
+                    ${editBtn(2)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${kv('Experience Level', escapeSafe(pr.experienceLevel || '—'))}
+                    ${kv('Employment Status', escapeSafe(pr.employmentStatus || '—'))}
+                </div>
+                <div>
+                    <span class="block text-[11px] text-[#8291AA] mb-1.5">Skills</span>
+                    <div class="flex flex-wrap gap-1.5">${pr.skills.length ? pr.skills.map((s) => `<span class="px-2 py-0.5 rounded-full bg-[#0B152A] border border-[#263653] text-[#A7B4CC] text-[11px] font-semibold">${escapeSafe(s)}</span>`).join('') : '<span class="text-xs text-[#8291AA]">None listed</span>'}</div>
+                </div>
             </div>
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
-                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">4. Job-Specific Answers</strong><button type="button" data-edit-step="4" class="text-blue-600 font-bold hover:underline">Edit</button></div>
-                <p><strong>Expected Salary:</strong> ${escapeSafe(q.expectedSalary || 'Not specified')} • <strong>Notice:</strong> ${escapeSafe(q.noticePeriod)} • <strong>Mode:</strong> ${escapeSafe(q.workModePreference)}</p>
-                <p class="line-clamp-2"><strong>Motivation:</strong> ${escapeSafe(q.whyThisJob)}</p>
+            <div class="p-4 rounded-xl border border-[#263653] bg-[#14213D] space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-[#263653]">
+                    <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-[#10B981]/15 text-[#10B981] flex items-center justify-center text-xs"><i class="fas fa-file-alt"></i></span><strong class="text-[#F8FAFC] text-sm">Resume &amp; Documents</strong></div>
+                    ${editBtn(3)}
+                </div>
+                <div class="space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0B152A] border border-[#263653]">
+                        <span class="font-semibold text-[#F8FAFC] truncate"><i class="fas fa-check-circle text-[#10B981] mr-1.5"></i>${r ? escapeSafe(r.file_name) : '<span class="text-[#EF4444]">No resume selected</span>'}</span>
+                        ${r ? `<span class="text-[11px] text-[#8291AA] shrink-0">${formatFileSize(r.file_size)}</span>` : ''}
+                    </div>
+                    ${wizardState.coverLetterFileName ? `<p class="text-[11px] text-[#A7B4CC]"><strong class="text-[#F8FAFC]">Cover Letter File:</strong> ${escapeSafe(wizardState.coverLetterFileName)}</p>` : ''}
+                    ${q.coverLetter ? `<p class="text-[11px] text-[#A7B4CC]"><strong class="text-[#F8FAFC]">Cover Letter:</strong> ${escapeSafe(q.coverLetter.slice(0, 140))}${q.coverLetter.length > 140 ? '…' : ''}</p>` : ''}
+                </div>
+            </div>
+            <div class="p-4 rounded-xl border border-[#263653] bg-[#14213D] space-y-3">
+                <div class="flex justify-between items-center pb-2 border-b border-[#263653]">
+                    <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-[#3978F6]/15 text-[#3978F6] flex items-center justify-center text-xs"><i class="fas fa-comment-dots"></i></span><strong class="text-[#F8FAFC] text-sm">Job Questions &amp; Preferences</strong></div>
+                    ${editBtn(4)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    ${kv('Notice Period', escapeSafe(q.noticePeriod || '—'))}
+                    ${kv('Work Mode', escapeSafe(q.workModePreference || '—'))}
+                    ${kv('Expected Salary', escapeSafe(q.expectedSalary || 'Flexible'))}
+                </div>
+                ${kv('Why This Role', escapeSafe(q.whyThisJob || '—'))}
             </div>
         `;
         document.querySelectorAll('[data-edit-step]').forEach((b) => {
@@ -778,32 +865,32 @@
         if (state === 'uploading') {
             if (nextBtn) nextBtn.disabled = true;
             const pct = Math.min(100, Math.max(5, Number(info.progress || 0)));
-            card.className = 'p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 space-y-2 text-xs';
+            card.className = 'p-3.5 rounded-xl border border-[#3978F6]/40 bg-[#14213D] space-y-2 text-xs';
             card.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-slate-900 truncate"><i class="fas fa-spinner fa-spin text-blue-600 mr-1.5"></i>${escapeSafe(info.fileName)} (${formatFileSize(info.fileSize)})</span>
-                    <span class="font-bold text-blue-700">${pct}%</span>
+                    <span class="font-bold text-[#F8FAFC] truncate"><i class="fas fa-spinner fa-spin text-[#3978F6] mr-1.5"></i>${escapeSafe(info.fileName)} (${formatFileSize(info.fileSize)})</span>
+                    <span class="font-bold text-[#3978F6]">${pct}%</span>
                 </div>
-                <div class="w-full h-1.5 rounded-full bg-blue-100 overflow-hidden">
-                    <div class="h-full bg-blue-600 transition-all duration-150" style="width:${pct}%"></div>
+                <div class="w-full h-1.5 rounded-full bg-[#0B152A] overflow-hidden">
+                    <div class="h-full bg-[#3978F6] transition-all duration-150" style="width:${pct}%"></div>
                 </div>
             `;
         } else if (state === 'success') {
             if (nextBtn) nextBtn.disabled = false;
             const r = info.resume;
-            card.className = 'p-3.5 rounded-xl border border-emerald-300 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-3 text-xs';
+            card.className = 'p-3.5 rounded-xl border border-[#10B981]/50 bg-[#14213D] flex flex-wrap items-center justify-between gap-3 text-xs';
             card.innerHTML = `
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"><i class="fas fa-file-alt"></i></span>
+                    <span class="w-8 h-8 rounded-lg bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/30 flex items-center justify-center shrink-0"><i class="fas fa-file-alt"></i></span>
                     <div class="min-w-0">
-                        <p class="font-bold text-slate-900 truncate">${escapeSafe(r.file_name)}</p>
-                        <p class="text-[11px] text-emerald-700 font-semibold">${formatFileSize(r.file_size)} • Uploaded &amp; verified ✓</p>
+                        <p class="font-bold text-[#F8FAFC] truncate">${escapeSafe(r.file_name)}</p>
+                        <p class="text-[11px] text-[#10B981] font-semibold">${formatFileSize(r.file_size)} • Uploaded &amp; verified ✓</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2.5 shrink-0">
-                    <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="font-bold text-blue-600 hover:underline">Preview</a>
-                    <button type="button" id="wizReplaceResumeBtn" class="font-bold text-slate-700 hover:underline">Replace</button>
-                    <button type="button" id="wizRemoveUploadedBtn" class="font-bold text-rose-600 hover:underline">Remove</button>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="font-bold text-[#3978F6] hover:underline">Preview</a>
+                    <button type="button" id="wizReplaceResumeBtn" class="font-bold text-[#A7B4CC] hover:text-[#F8FAFC] hover:underline">Replace</button>
+                    <button type="button" id="wizRemoveUploadedBtn" class="font-bold text-[#EF4444] hover:underline">Remove</button>
                 </div>
             `;
             document.getElementById('wizReplaceResumeBtn')?.addEventListener('click', () => document.getElementById('chResumeFileInput')?.click());
@@ -816,10 +903,10 @@
             });
         } else if (state === 'error') {
             if (nextBtn) nextBtn.disabled = false;
-            card.className = 'p-3.5 rounded-xl border border-rose-300 bg-rose-50 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800';
+            card.className = 'p-3.5 rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#EF4444]';
             card.innerHTML = `
                 <span class="font-semibold"><i class="fas fa-exclamation-triangle mr-1.5"></i>${escapeSafe(info.message || 'Upload failed.')}</span>
-                ${lastPendingResumeFile ? '<button type="button" id="wizRetryUploadBtn" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700">Retry</button>' : ''}
+                ${lastPendingResumeFile ? '<button type="button" id="wizRetryUploadBtn" class="px-3 py-1 rounded-lg bg-[#EF4444] text-white font-bold hover:bg-[#EF4444]/90">Retry</button>' : ''}
             `;
             document.getElementById('wizRetryUploadBtn')?.addEventListener('click', () => {
                 if (lastPendingResumeFile) handleResumeFile(lastPendingResumeFile);
@@ -836,7 +923,7 @@
         userResumesCache = data.resumes || [];
         if (!userResumesCache.length) {
             wizardState.resumeId = null;
-            host.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">No resumes saved yet. Upload a PDF, DOC, or DOCX above.</p>';
+            host.innerHTML = '<p class="text-xs text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/30 rounded-xl p-3.5">No resumes saved yet. Upload a PDF, DOC, or DOCX above.</p>';
             return;
         }
         if (!wizardState.resumeId || !userResumesCache.some((r) => r.id === wizardState.resumeId)) {
@@ -847,17 +934,17 @@
             const checked = r.id === wizardState.resumeId ? 'checked' : '';
             const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
             return `
-                <label class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${checked ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200'} hover:bg-slate-50 cursor-pointer text-xs">
+                <label class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border ${checked ? 'border-[#3978F6] bg-[#14213D]' : 'border-[#263653] bg-[#14213D]/60'} hover:border-[#3978F6]/60 cursor-pointer text-xs transition">
                     <span class="flex items-center gap-2 min-w-0">
                         <input type="radio" name="selectedResumeId" value="${escapeSafe(r.id)}" ${checked} />
-                        <span class="font-bold text-slate-800 truncate">${escapeSafe(r.file_name)}</span>
-                        <span class="text-slate-500">(${formatFileSize(r.file_size)}${dateStr ? ` • ${dateStr}` : ''})</span>
-                        ${r.is_default ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Default</span>' : ''}
+                        <span class="font-bold text-[#F8FAFC] truncate">${escapeSafe(r.file_name)}</span>
+                        <span class="text-[#8291AA]">(${formatFileSize(r.file_size)}${dateStr ? ` • ${dateStr}` : ''})</span>
+                        ${r.is_default ? '<span class="px-2 py-0.5 rounded bg-[#3978F6]/20 text-[#3978F6] text-[10px] font-bold">Default</span>' : ''}
                     </span>
-                    <span class="flex items-center gap-2.5 shrink-0">
-                        <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Preview</a>
-                        <a href="${escapeSafe(r.signedDownloadUrl)}" class="text-slate-600 hover:underline">Download</a>
-                        <button type="button" data-del-resume="${escapeSafe(r.id)}" class="text-rose-600 hover:underline font-semibold">Remove</button>
+                    <span class="flex items-center gap-3 shrink-0">
+                        <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="text-[#3978F6] hover:underline font-semibold">Preview</a>
+                        <a href="${escapeSafe(r.signedDownloadUrl)}" class="text-[#A7B4CC] hover:text-[#F8FAFC] hover:underline">Download</a>
+                        <button type="button" data-del-resume="${escapeSafe(r.id)}" class="text-[#EF4444] hover:underline font-semibold">Remove</button>
                     </span>
                 </label>
             `;
@@ -1035,24 +1122,24 @@
             const okBox = document.getElementById('chApplySuccess');
             if (okBox) {
                 okBox.classList.remove('hidden');
-                okBox.className = 'p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-4 text-center';
+                okBox.className = 'p-6 sm:p-8 rounded-2xl bg-[#14213D] border border-[#10B981]/40 text-[#F8FAFC] space-y-5 text-center';
                 okBox.innerHTML = `
-                    <div class="w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto text-2xl shadow-md"><i class="fas fa-check"></i></div>
+                    <div class="w-14 h-14 rounded-full bg-[#10B981] text-white flex items-center justify-center mx-auto text-2xl shadow-lg"><i class="fas fa-check"></i></div>
                     <div>
-                        <h3 class="text-xl font-extrabold text-slate-900">Application Submitted!</h3>
-                        <p class="text-xs text-slate-600 mt-1">${escapeSafe(currentModalJob.title)} at <strong>${escapeSafe(currentModalJob.company)}</strong></p>
-                        <p class="text-xs text-slate-500 mt-0.5">Submitted ${new Date().toLocaleString('en-IN')}</p>
+                        <h3 class="text-xl font-extrabold text-[#F8FAFC]">Application Submitted!</h3>
+                        <p class="text-xs text-[#A7B4CC] mt-1">${escapeSafe(currentModalJob.title)} at <strong class="text-[#F8FAFC]">${escapeSafe(currentModalJob.company)}</strong></p>
+                        <p class="text-xs text-[#8291AA] mt-0.5">Submitted ${new Date().toLocaleString('en-IN')}</p>
                     </div>
-                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-emerald-300">
-                        <span class="text-xs text-slate-500">Application ID:</span>
-                        <code class="font-bold text-sm text-emerald-700">${escapeSafe(data.application.id)}</code>
-                        <button type="button" onclick="navigator.clipboard?.writeText('${escapeSafe(data.application.id)}')" class="text-xs font-bold text-blue-600 hover:underline ml-1">Copy</button>
+                    <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B152A] border border-[#263653]">
+                        <span class="text-xs text-[#8291AA]">Application ID:</span>
+                        <code class="font-bold text-sm text-[#10B981]">${escapeSafe(data.application.id)}</code>
+                        <button type="button" onclick="navigator.clipboard?.writeText('${escapeSafe(data.application.id)}')" class="text-xs font-bold text-[#3978F6] hover:underline ml-1">Copy</button>
                     </div>
                     <div class="flex flex-wrap justify-center gap-3 pt-2">
-                        <a href="application.html?id=${encodeURIComponent(data.application.id)}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm">
+                        <a href="application.html?id=${encodeURIComponent(data.application.id)}" class="px-5 py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs sm:text-sm font-bold shadow-sm transition">
                             View Application Status
                         </a>
-                        <button type="button" onclick="document.getElementById('chApplyCloseBtn').click()" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50">
+                        <button type="button" onclick="document.getElementById('chApplyCloseBtn').click()" class="px-5 py-2.5 rounded-xl border border-[#263653] bg-[#0B152A] text-[#F8FAFC] text-xs sm:text-sm font-semibold hover:border-[#3978F6]/60 transition">
                             Back to Dashboard
                         </button>
                     </div>
