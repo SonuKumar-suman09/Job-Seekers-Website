@@ -69,10 +69,33 @@ function injectThemeStyles() {
         html.dark .text-emerald-700 { color: #6ee7b7 !important; }
         html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.35) !important; }
         html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
+        html.dark {
+            color-scheme: dark;
+        }
+        html:not(.dark) {
+            color-scheme: light;
+        }
         html.dark body {
             background: #080F20 !important;
             background-image: none !important;
             color: #F8FAFC !important;
+        }
+        html.dark p {
+            color: #CBD5E1;
+        }
+        html.dark ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        html.dark ::-webkit-scrollbar-track {
+            background: #0B152A;
+        }
+        html.dark ::-webkit-scrollbar-thumb {
+            background: #263653;
+            border-radius: 9999px;
+        }
+        html.dark ::-webkit-scrollbar-thumb:hover {
+            background: #3978F6;
         }
         html.dark nav {
             background-color: rgba(11, 19, 43, 0.96) !important;
@@ -92,10 +115,12 @@ function injectThemeStyles() {
             border-color: #263653 !important;
             color: #F8FAFC !important;
         }
-        html.dark [role="listbox"] [role="option"] {
+        html.dark [role="listbox"] [role="option"],
+        html.dark [role="listbox"] [role="option"] p {
             color: #F8FAFC !important;
         }
-        html.dark [role="listbox"] [role="option"][aria-selected="true"] {
+        html.dark [role="listbox"] [role="option"][aria-selected="true"],
+        html.dark [role="listbox"] [role="option"][aria-selected="true"] p {
             background-color: rgba(57, 120, 246, 0.22) !important;
             color: #93C5FD !important;
         }
