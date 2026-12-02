@@ -24,21 +24,51 @@ A full-stack job discovery, Applicant Tracking System (ATS), and recruitment mar
 
 ---
 
-## Architecture
+## System Architecture Diagram
 
-```text
-Browser (Candidate / Employer / Admin Portals)
-  |
-  +--> Express Server (server.js, port 8000)
-         |
-         +--> /api/auth/*          (Google Sign-In + scrypt Local Auth + HttpOnly Cookies)
-         +--> /api/jobs, /api/companies, /api/applications
-         +--> /api/employer/*      (ATS, Jobs, Interviews, Razorpay Billing)
-         +--> /api/admin/*         (Moderation, Verification, Audit Logs)
-         +--> /api/webhooks/razorpay (Raw-body HMAC webhook verification)
-         +--> /api/events          (Real-time SSE Notifications)
-         +--> Neon PostgreSQL (DATABASE_URL with SSL) / JSON fallback
-         +--> Private Resume Storage (/app/private_uploads/resumes or S3 adapter)
+```mermaid
+flowchart TD
+    Browser["Browser Client (Candidate / Employer / Admin)"] --> Server["Express Server (server.js :8000)"]
+    Server --> Auth["Unified Auth (Google OAuth + scrypt Local + HttpOnly Cookies)"]
+    Server --> API["Marketplace & ATS APIs (/api/jobs, /api/applications, /api/employer, /api/admin)"]
+    Server --> SSE["Real-Time SSE Hub (/api/events)"]
+    Server --> Pay["Razorpay Checkout & Webhook (/api/webhooks/razorpay)"]
+    API --> PG["Neon PostgreSQL (DATABASE_URL + SSL)"]
+    API --> JSON["JSON Fallback (data/platform-db.json)"]
+    API --> Storage["Private Resume Storage (services/storageAdapter.js)"]
+```
+
+## End-to-End Employment Workflow
+
+```mermaid
+flowchart LR
+    E1["1. Employer Registers"] --> E2["2. Creates Company Profile"]
+    E2 --> E3["3. Submits Verification"]
+    E3 --> A1["4. Admin Verifies Company"]
+    A1 --> E4["5. Employer Posts Job"]
+    E4 --> A2["6. Admin Approves Job"]
+    A2 --> C1["7. Job Live in Marketplace"]
+    C1 --> C2["8. Candidate Uploads Resume & Applies"]
+    C2 --> R1["9. Application in Employer ATS"]
+    R1 --> R2["10. Shortlist / Schedule Interview"]
+    R2 --> N1["11. Real-Time SSE Notification & Timeline"]
+```
+
+## Razorpay UPI & Dynamic QR Payment Flow
+
+```mermaid
+sequenceDiagram
+    participant E as Employer Portal
+    participant B as CareerHub Backend
+    participant R as Razorpay API
+    E->>B: Select Plan & Create Order
+    B->>R: Create Order / Dynamic UPI QR
+    R-->>B: Order ID & QR Data
+    B-->>E: Show UPI Apps (GPay/PhonePe/Paytm) & QR
+    E->>R: Complete Payment
+    R->>B: Webhook (X-Razorpay-Signature over rawBody)
+    B->>B: Verify HMAC Signature & Idempotency
+    B-->>E: Activate Subscription Plan
 ```
 
 ---
