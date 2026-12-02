@@ -325,7 +325,15 @@
               <h2 class="text-base font-extrabold text-slate-900">Subscription Plans &amp; Billing</h2>
               <p class="text-xs text-slate-600 mt-0.5">Current Plan: <strong id="empCurrentPlan">Free Employer</strong> • <span id="empPlanQuotaText">Up to 5 active jobs</span></p>
             </div>
-            <span id="empGatewayBadge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Razorpay Sandbox</span>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#072654] text-white text-[11px] font-bold shadow-sm">
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M14.5 2L5 14h6.5L9.5 22L19 10h-6.5L14.5 2Z" fill="#3395FF"/>
+                </svg>
+                <span>Razorpay</span>
+              </span>
+              <span id="empGatewayBadge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Razorpay Sandbox</span>
+            </div>
           </div>
           <div id="empBillingAlert" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
           <div id="empPlansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs"></div>
@@ -379,8 +387,14 @@
           <div class="flex items-start justify-between gap-3 border-b border-[#263653] pb-3.5">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span id="coModeBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Razorpay Test/Sandbox</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30"><i class="fas fa-lock mr-1"></i>256-bit Secure Checkout</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#072654] border border-[#3395FF]/40 text-white text-[11px] font-extrabold tracking-tight">
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M14.5 2L5 14h6.5L9.5 22L19 10h-6.5L14.5 2Z" fill="#3395FF"/>
+                  </svg>
+                  <span>Razorpay</span>
+                </span>
+                <span id="coModeBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Test / Sandbox</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30"><i class="fas fa-lock mr-1"></i>256-bit Secure</span>
               </div>
               <h3 id="coTitle" class="text-base sm:text-lg font-extrabold mt-1.5">Complete CareerHub Payment</h3>
             </div>
@@ -392,30 +406,61 @@
             <div class="space-y-4">
               <!-- Option A: UPI Apps -->
               <div class="p-4 rounded-xl bg-[#14213D] border border-[#263653] space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-extrabold text-[#F8FAFC]">Option A — Pay using UPI Apps</span>
-                  <span class="text-[10px] text-[#A7B4CC]">GPay • PhonePe • Paytm</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white text-[#0B3D91] text-[10px] font-black tracking-tight">
+                    <span>UPI</span>
+                    <svg viewBox="0 0 18 14" class="w-3.5 h-3" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M2 1L8 7L2 13H5.5L11.5 7L5.5 1H2Z" fill="#FF6F00"/>
+                      <path d="M7.5 1L13.5 7L7.5 13H11L17 7L11 1H7.5Z" fill="#138808"/>
+                    </svg>
+                  </span>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
-                  <button type="button" data-upi-app="gpay" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
-                    <i class="fab fa-google-pay text-base text-[#3978F6]"></i> Google Pay
+                  <button type="button" data-upi-app="gpay" class="co-upi-app py-2.5 px-3 rounded-xl bg-[#0B152A] !border !border-[#263653] hover:!border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-2 transition">
+                    <span class="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <svg viewBox="0 0 24 24" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                      </svg>
+                    </span>
+                    <span>Google Pay</span>
                   </button>
-                  <button type="button" data-upi-app="phonepe" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
-                    <i class="fas fa-mobile-alt text-[#8B5CF6]"></i> PhonePe
+                  <button type="button" data-upi-app="phonepe" class="co-upi-app py-2.5 px-3 rounded-xl bg-[#0B152A] !border !border-[#263653] hover:!border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-2 transition">
+                    <span class="w-6 h-6 rounded-full bg-[#5F259F] text-white flex items-center justify-center shrink-0">
+                      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M7 7h10M12 7v10M9 11.5c0 2 1.4 3.5 3.2 3.5 1.5 0 2.6-.8 2.8-2.2" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+                      </svg>
+                    </span>
+                    <span>PhonePe</span>
                   </button>
-                  <button type="button" data-upi-app="paytm" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
-                    <i class="fas fa-wallet text-[#06B6D4]"></i> Paytm
+                  <button type="button" data-upi-app="paytm" class="co-upi-app py-2.5 px-3 rounded-xl bg-[#0B152A] !border !border-[#263653] hover:!border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-2 transition">
+                    <span class="px-1.5 py-0.5 rounded bg-white text-[10px] font-black leading-none shrink-0">
+                      <span class="text-[#002970]">Pay</span><span class="text-[#00BAF2]">tm</span>
+                    </span>
+                    <span>Paytm</span>
                   </button>
-                  <button type="button" data-upi-app="upi" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
-                    <i class="fas fa-qrcode text-[#10B981]"></i> Other UPI
+                  <button type="button" data-upi-app="upi" class="co-upi-app py-2.5 px-3 rounded-xl bg-[#0B152A] !border !border-[#263653] hover:!border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-2 transition">
+                    <span class="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <svg viewBox="0 0 18 14" class="w-4 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M2 1L8 7L2 13H5.5L11.5 7L5.5 1H2Z" fill="#FF6F00"/>
+                        <path d="M7.5 1L13.5 7L7.5 13H11L17 7L11 1H7.5Z" fill="#138808"/>
+                      </svg>
+                    </span>
+                    <span>BHIM / UPI</span>
                   </button>
                 </div>
                 <div class="space-y-1.5 text-xs">
                   <label class="block text-[11px] font-semibold text-[#A7B4CC]">Saved Method / Reference</label>
                   <select id="coMethodSelect" class="w-full px-3 py-2 rounded-xl bg-[#0B152A] border border-[#263653] text-[#F8FAFC]"></select>
                 </div>
-                <button type="button" id="coLaunchRazorpayBtn" class="w-full py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold transition">
-                  Open Razorpay UPI Checkout
+                <button type="button" id="coLaunchRazorpayBtn" class="w-full py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold transition flex items-center justify-center gap-2">
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M14.5 2L5 14h6.5L9.5 22L19 10h-6.5L14.5 2Z" fill="white"/>
+                  </svg>
+                  <span>Pay with Razorpay UPI</span>
                 </button>
                 <a id="coMobileIntentLink" href="#" class="hidden block text-center w-full py-2 rounded-xl border border-[#3978F6]/50 text-[#3978F6] text-xs font-bold hover:bg-[#3978F6]/10">
                   Launch Installed UPI App (Mobile) →
@@ -424,9 +469,18 @@
 
               <!-- Option B: Scan & Pay QR -->
               <div class="p-4 rounded-xl bg-[#14213D] border border-[#263653] space-y-2.5">
-                <span class="block text-xs font-extrabold text-[#F8FAFC]">Option B — Scan &amp; Pay via Dynamic UPI QR</span>
-                <p class="text-[11px] text-[#A7B4CC]">Works with Google Pay, PhonePe, Paytm, BHIM, and any UPI app.</p>
-                <button type="button" id="coGenQrBtn" class="w-full py-2 rounded-xl border border-[#263653] bg-[#0B152A] hover:border-[#3978F6] text-[#F8FAFC] text-xs font-bold transition">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="block text-xs font-extrabold text-[#F8FAFC]">Option B — Scan &amp; Pay via UPI QR</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white text-[#0B3D91] text-[10px] font-black">
+                    <span>BHIM</span>
+                    <svg viewBox="0 0 18 14" class="w-3 h-2.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M2 1L8 7L2 13H5.5L11.5 7L5.5 1H2Z" fill="#FF6F00"/>
+                      <path d="M7.5 1L13.5 7L7.5 13H11L17 7L11 1H7.5Z" fill="#138808"/>
+                    </svg>
+                  </span>
+                </div>
+                <p class="text-[11px] text-[#A7B4CC]">Scan with Google Pay, PhonePe, Paytm, BHIM, or any UPI app.</p>
+                <button type="button" id="coGenQrBtn" class="w-full py-2 rounded-xl !border !border-[#263653] bg-[#0B152A] hover:!border-[#3978F6] text-[#F8FAFC] text-xs font-bold transition">
                   <i class="fas fa-qrcode mr-1.5 text-[#3978F6]"></i> Generate / Refresh UPI QR Code
                 </button>
               </div>
