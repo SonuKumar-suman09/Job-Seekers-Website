@@ -76,17 +76,17 @@
             
             <div class="flex items-center gap-2.5">
                 <div class="relative">
-                    <button type="button" id="chNotifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] hover:text-[#F8FAFC] hover:border-[#3978F6]/60 flex items-center justify-center transition">
+                    <button type="button" id="chNotifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-300 flex items-center justify-center transition">
                         <i class="fas fa-bell text-sm"></i>
-                        <span id="chNotifBadge" class="hidden absolute -top-1 -right-1 px-1.5 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                        <span id="chNotifBadge" class="hidden absolute -top-1 -right-1 px-1.5 min-w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
                     </button>
-                    <div id="chNotifPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-[#101B33] rounded-2xl shadow-2xl border border-[#263653] z-50 overflow-hidden" style="background-color:#101B33;">
-                        <div class="px-4 py-3 border-b border-[#263653] flex items-center justify-between bg-[#0B152A]">
-                            <span class="text-xs font-bold text-[#F8FAFC]">Notifications</span>
-                            <button type="button" id="chNotifMarkAll" class="text-[11px] font-semibold text-[#3978F6] hover:text-[#2563EB] hover:underline">Mark all read</button>
+                    <div id="chNotifPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                            <span class="text-xs font-bold text-slate-900">Notifications</span>
+                            <button type="button" id="chNotifMarkAll" class="text-[11px] font-semibold text-blue-600 hover:underline">Mark all read</button>
                         </div>
-                        <div id="chNotifList" class="max-h-80 overflow-y-auto bg-[#101B33]">
-                            <div class="p-5 text-xs text-[#A7B4CC] text-center">Sign in to view real-time notifications.</div>
+                        <div id="chNotifList" class="max-h-80 overflow-y-auto bg-white">
+                            <div class="p-5 text-xs text-slate-500 text-center">Sign in to view real-time notifications.</div>
                         </div>
                     </div>
                 </div>
@@ -103,15 +103,15 @@
     </nav>
 
     <!-- Search & Professional Multi-Select Filter Section -->
-    <div class="bg-[#101B33] border-b border-[#263653] relative z-30 shadow-sm">
+    <div class="bg-white border-b border-slate-200 relative z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
             <!-- Row 1: Keyword + Primary Searchable Multi-Select Filters -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
-                    <label for="titleSearch" class="block text-xs font-semibold text-[#A7B4CC] mb-1.5">Keyword / Skill</label>
+                    <label for="titleSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Keyword / Skill</label>
                     <div class="relative">
-                        <i class="fas fa-search absolute left-3 top-3 text-xs text-[#8291AA]" aria-hidden="true"></i>
-                        <input type="text" id="titleSearch" placeholder="e.g. React, Python, AI..." class="w-full h-10 pl-8 pr-3 text-sm bg-[#0B152A] text-[#F8FAFC] placeholder-[#8291AA] border border-[#263653] rounded-xl focus:outline-none focus:border-[#3978F6] focus:ring-2 focus:ring-[#3978F6]/25 transition">
+                        <i class="fas fa-search absolute left-3 top-3 text-xs text-slate-400" aria-hidden="true"></i>
+                        <input type="text" id="titleSearch" placeholder="e.g. React, Python, AI..." class="w-full h-10 pl-8 pr-3 text-sm bg-white text-slate-900 placeholder-slate-400 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
                     </div>
                 </div>
                 <div id="dd-company"></div>
@@ -132,25 +132,25 @@
             <!-- Action Buttons + All Filters Toggle + Detect Location -->
             <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="searchJobsBtn" class="px-5 py-2 bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold rounded-xl shadow-sm transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3978F6] disabled:opacity-60">
+                    <button type="button" id="searchJobsBtn" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60">
                         <i class="fas fa-search" aria-hidden="true"></i> <span>Search Jobs</span>
                     </button>
-                    <button type="button" id="allFiltersToggleBtn" onclick="document.getElementById('allFiltersPanel')?.classList.toggle('hidden')" class="px-4 py-2 border border-[#263653] bg-[#14213D] text-[#F8FAFC] hover:border-[#3978F6]/60 font-semibold rounded-xl transition flex items-center gap-2 text-sm">
-                        <i class="fas fa-sliders-h text-[#3978F6]" aria-hidden="true"></i> All Filters
+                    <button type="button" id="allFiltersToggleBtn" onclick="document.getElementById('allFiltersPanel')?.classList.toggle('hidden')" class="px-4 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-2 text-sm">
+                        <i class="fas fa-sliders-h text-blue-600" aria-hidden="true"></i> All Filters
                     </button>
-                    <button type="button" id="loadLiveJobsBtn" class="px-4 py-2 border border-[#10B981]/50 bg-[#10B981]/10 text-[#10B981] font-semibold rounded-xl hover:bg-[#10B981] hover:text-white transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]">
+                    <button type="button" id="loadLiveJobsBtn" class="px-4 py-2 border border-emerald-600 bg-emerald-50 text-emerald-700 font-semibold rounded-xl hover:bg-emerald-600 hover:text-white transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                         <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Live Feed
                     </button>
-                    <button type="button" id="detectLocationBtn" class="px-3.5 py-2 border border-[#263653] bg-[#14213D] text-[#F8FAFC] hover:border-[#3978F6]/60 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
-                        <i class="fas fa-location-crosshairs text-[#3978F6]" aria-hidden="true"></i> Near Me
+                    <button type="button" id="detectLocationBtn" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-location-crosshairs text-blue-600" aria-hidden="true"></i> Near Me
                     </button>
-                    <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-3.5 py-2 border border-[#263653] bg-[#14213D] text-[#F8FAFC] hover:border-[#3978F6]/60 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
-                        <i class="fas fa-bell text-[#F59E0B]" aria-hidden="true"></i> Save Alert
+                    <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-bell text-amber-500" aria-hidden="true"></i> Save Alert
                     </button>
-                    <button type="button" onclick="exportFilteredJobs()" class="px-3.5 py-2 border border-[#263653] bg-[#14213D] text-[#F8FAFC] hover:border-[#3978F6]/60 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
-                        <i class="fas fa-file-csv text-[#3978F6]" aria-hidden="true"></i> Export CSV
+                    <button type="button" onclick="exportFilteredJobs()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export CSV
                     </button>
-                    <button type="button" onclick="resetFilters()" class="px-3.5 py-2 border border-[#263653] bg-[#14213D] text-[#A7B4CC] hover:text-[#F8FAFC] hover:border-[#3978F6]/60 font-semibold rounded-xl transition text-xs sm:text-sm">
+                    <button type="button" onclick="resetFilters()" class="px-3.5 py-2 border border-slate-300 bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-semibold rounded-xl transition text-xs sm:text-sm">
                         <i class="fas fa-redo mr-1" aria-hidden="true"></i> Reset All
                     </button>
                 </div>

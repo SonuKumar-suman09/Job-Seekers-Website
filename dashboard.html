@@ -31,16 +31,16 @@
 
       <div class="flex items-center gap-2.5">
         <div class="relative">
-          <button type="button" id="chNotifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] hover:text-[#F8FAFC] hover:border-[#3978F6]/60 flex items-center justify-center transition">
+          <button type="button" id="chNotifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 flex items-center justify-center transition">
             <i class="fas fa-bell text-sm"></i>
-            <span id="chNotifBadge" class="hidden absolute -top-1 -right-1 px-1.5 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">0</span>
+            <span id="chNotifBadge" class="hidden absolute -top-1 -right-1 px-1.5 min-w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
           </button>
-          <div id="chNotifPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-[#101B33] rounded-2xl shadow-2xl border border-[#263653] z-50 overflow-hidden" style="background-color:#101B33;">
-            <div class="px-4 py-3 border-b border-[#263653] flex items-center justify-between bg-[#0B152A]">
-              <span class="text-xs font-bold text-[#F8FAFC]">Notifications</span>
-              <button type="button" id="chNotifMarkAll" class="text-[11px] font-semibold text-[#3978F6] hover:text-[#2563EB] hover:underline">Mark all read</button>
+          <div id="chNotifPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <span class="text-xs font-bold text-slate-900">Notifications</span>
+              <button type="button" id="chNotifMarkAll" class="text-[11px] font-semibold text-blue-600 hover:underline">Mark all read</button>
             </div>
-            <div id="chNotifList" class="max-h-80 overflow-y-auto bg-[#101B33]"></div>
+            <div id="chNotifList" class="max-h-80 overflow-y-auto bg-white"></div>
           </div>
         </div>
         <div id="authContainer" class="flex items-center gap-2"></div>
