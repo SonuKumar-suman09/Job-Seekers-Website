@@ -1,0 +1,35 @@
+services:
+  careerhub:
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: debug
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - careerhub_uploads:/app/private_uploads
+      - careerhub_data:/app/data
+      - careerhub_backups:/app/backups
+    command: ["node", "--watch", "server.js"]
+
+  # Optional local PostgreSQL for offline development (run with: docker compose --profile local-db up)
+  postgres:
+    image: postgres:16-alpine
+    container_name: careerhub-postgres-dev
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-careerhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careerhub_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-careerhub}
+    ports:
+      - "5432:5432"
+    volumes:
+      - careerhub_pg_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-careerhub} -d ${POSTGRES_DB:-careerhub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  careerhub_pg_dev:

@@ -1,85 +1,116 @@
-# CareerHub — Job Seeker Website
+# CareerHub — Full-Stack Job Marketplace & ATS Platform
 
-A job discovery and application-tracking web application built with vanilla HTML, CSS, JavaScript, and a lightweight Node.js / Express backend for server-verified Google Sign-In and HttpOnly session cookies.
+A full-stack job discovery, Applicant Tracking System (ATS), and recruitment marketplace built with HTML/CSS/Tailwind/JavaScript, Node.js, Express, Neon PostgreSQL, Razorpay UPI/QR payments, and Docker.
 
-## Live demo
+## Live Demo
 
 [Open the deployed website](https://job-seeker-website-black.vercel.app/)
 
-## Features
+---
 
-- Browse, search, and filter curated job listings by title, company, location, job type, salary range, and category.
-- Clear static-listing snapshot dates (`Posted` / `Updated`) and external career-site links with safety attributes (`rel="noopener noreferrer"`).
-- Loading, empty, and error states for job search and filtering.
-- Server-verified Google Sign-In using Google Identity Services (GIS) with signed `HttpOnly`, `SameSite=Lax` session cookies.
-- Saved jobs, application tracking, and profile customization stored locally in browser storage with malformed/unavailable storage protection.
+## Key Features
+
+- **Unified Multi-Role Portals:**
+  - **Candidate Portal (`dashboard.html` & `home.html`):** Live job discovery, multi-select searchable filters, skill match scoring, application wizard, timeline tracking, resume manager, saved jobs, and real-time SSE notifications.
+  - **Employer & Recruiter Portal (`employer.html`):** Company profile & verification requests, job posting, Kanban/table ATS, candidate search, interview scheduling, assessments, messaging, team management, and subscription billing.
+  - **Admin Control Panel (`admin-login.html` & `admin.html`):** User management, company verification review, job moderation, application monitoring, audit logs, and analytics.
+- **Unified Authentication & Security:**
+  - Local email/password (`scrypt` salted hashes) + server-verified Google Sign-In (`HttpOnly`, `SameSite=Lax` signed session cookies).
+  - Role-based access control (`candidate`, `employer`, `recruiter`, `admin`, `moderator`, `support`), auth rate limiting, CORS origin restrictions, security headers, and static protection blocking `/data`, `/services`, `/routes`, `/private_uploads`, and dotfiles.
+- **Razorpay UPI & Dynamic QR Billing:**
+  - Employer subscription plans with Google Pay, PhonePe, Paytm, BHIM/UPI checkout, dynamic UPI QR codes, HMAC signature verification, and raw-body webhook verification (`/api/webhooks/razorpay`).
+- **Private Resume Storage:**
+  - Magic-byte validation (`.pdf`, `.doc`, `.docx`, max 5 MB), path-traversal containment via `services/storageAdapter.js`, and HMAC-signed download URLs.
+
+---
 
 ## Architecture
 
 ```text
-Browser (Vanilla HTML/CSS/JS)
+Browser (Candidate / Employer / Admin Portals)
   |
-  +--> /api/config        (fetches public GOOGLE_CLIENT_ID if configured)
-  +--> /api/auth/google   (verifies Google ID token against Google JWKS, sets HttpOnly cookie)
-  +--> /api/auth/me       (returns verified session user)
-  +--> /api/auth/logout   (clears session cookie)
-  +--> localStorage       (saved jobs, application tracking, profile preferences)
+  +--> Express Server (server.js, port 8000)
+         |
+         +--> /api/auth/*          (Google Sign-In + scrypt Local Auth + HttpOnly Cookies)
+         +--> /api/jobs, /api/companies, /api/applications
+         +--> /api/employer/*      (ATS, Jobs, Interviews, Razorpay Billing)
+         +--> /api/admin/*         (Moderation, Verification, Audit Logs)
+         +--> /api/webhooks/razorpay (Raw-body HMAC webhook verification)
+         +--> /api/events          (Real-time SSE Notifications)
+         +--> Neon PostgreSQL (DATABASE_URL with SSL) / JSON fallback
+         +--> Private Resume Storage (/app/private_uploads/resumes or S3 adapter)
 ```
 
-## Local setup
+---
+
+## Local Setup (Node.js)
 
 1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Create `.env` from `.env.example` and configure your keys (`SESSION_SECRET`, `DATABASE_URL`, etc.):
+   ```bash
+   cp .env.example .env
+   ```
+3. *(Optional)* Back up and run PostgreSQL migrations:
+   ```bash
+   npm run db:backup
+   npm run db:migrate
+   ```
+4. Start the server:
+   ```bash
+   npm start
+   ```
+5. Open `http://localhost:8000` in your browser.
 
-```bash
-npm install
-```
+---
 
-2. Create a `.env` file from `.env.example`:
+## Docker & Production Deployment
 
-```bash
-cp .env.example .env
-```
+- **Production container:**
+  ```bash
+  docker compose up --build -d
+  ```
+- **Development container (live reload + optional local PostgreSQL):**
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+  # Or with local PostgreSQL container:
+  docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile local-db up --build
+  ```
+- **Health & Readiness Probes:**
+  - Liveness: `GET /api/health`
+  - Readiness: `GET /api/ready`
 
-3. Start the Express server:
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the complete hosting comparison, Neon PostgreSQL migration guide, HTTPS/domain setup, and Razorpay webhook checklist.
 
-```bash
-npm start
-```
+---
 
-4. Open `http://localhost:8000` in your browser.
-
-> **Note:** Opening HTML files via `file://` or `python -m http.server` will not start the `/api/*` endpoints, so Google Sign-In will display a setup notice while the rest of the app remains usable.
-
-## Environment variables
+## Environment Variables
 
 See [`.env.example`](.env.example):
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `GOOGLE_CLIENT_ID` | For Google Sign-In | Google OAuth 2.0 Web Client ID (`.apps.googleusercontent.com`) |
-| `SESSION_SECRET` | Recommended in production | Random 32+ character secret used to sign `HttpOnly` session cookies |
 | `PORT` | Optional | Server port (defaults to `8000`) |
-| `NODE_ENV` | Optional | Set to `production` when deployed behind HTTPS so `Secure` cookies are enforced |
+| `NODE_ENV` | Recommended | `development` or `production` |
+| `APP_URL` | Production | Public base URL (e.g. `https://careerhub.example.com`) |
+| `ALLOWED_ORIGINS` | Production | Comma-separated allowed CORS origins |
+| `SESSION_SECRET` | Required | 32+ char secret for `HttpOnly` session cookies & signed resume tokens |
+| `GOOGLE_CLIENT_ID` | For Google Sign-In | Google OAuth 2.0 Web Client ID |
+| `DATABASE_URL` | For PostgreSQL | Neon PostgreSQL connection string (`sslmode=require`) |
+| `PGSSL` | Optional | `true` for SSL connections |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | For Payments | Razorpay API keys (use `rzp_test_...` for Test Mode) |
+| `RAZORPAY_WEBHOOK_SECRET` | For Webhooks | Razorpay webhook signing secret |
+| `STORAGE_DRIVER` | Optional | `local` (default Docker volume) or `s3` |
 
-## Google OAuth configuration (Google Cloud Console)
+---
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
-2. Configure the **OAuth consent screen** (External or Internal) and add your app name and support email.
-3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
-4. Choose **Web application**.
-5. Add **Authorized JavaScript origins**:
-   - Local development: `http://localhost:8000`
-   - Production (Vercel): `https://your-vercel-domain.vercel.app`
-6. Add **Authorized redirect URIs** (if using redirect-based flows alongside GIS):
-   - `http://localhost:8000`
-   - `https://your-vercel-domain.vercel.app`
-7. Copy the generated **Client ID** into `GOOGLE_CLIENT_ID` in `.env` (locally) and in your Vercel Project Settings → Environment Variables (for deployment).
+## CI/CD
 
-## Current limitations
+GitHub Actions workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs dependency installation, `.env` leak checks, JS syntax validation, module smoke tests, and `docker build`.
 
-- **Static sample job catalog**: Job listings are curated static entries with snapshot dates (last reviewed Feb 1, 2026), not a live employer feed. Always verify active openings on the company's official career page.
-- **Password login disabled**: Email/password login and registration are intentionally disabled because no server-side user database is configured. Plaintext passwords are never stored in `localStorage`.
-- **Browser-side persistence**: Saved jobs, application history, and profile edits are stored in the user's browser `localStorage` and do not sync across devices.
+---
 
 ## Author
 

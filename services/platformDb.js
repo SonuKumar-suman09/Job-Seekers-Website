@@ -1,14 +1,15 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const storageAdapter = require('./storageAdapter');
 
-const DATA_DIR = process.env.VERCEL
-  ? path.join('/tmp', 'careerhub-data')
-  : path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : process.env.VERCEL
+    ? path.join('/tmp', 'careerhub-data')
+    : path.join(__dirname, '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'platform-db.json');
-const RESUME_DIR = process.env.VERCEL
-  ? path.join('/tmp', 'careerhub-uploads', 'resumes')
-  : path.join(__dirname, '..', 'private_uploads', 'resumes');
+const RESUME_DIR = storageAdapter.getBaseDir();
 
 const APPLICATION_STATUSES = [
   'Draft',
@@ -573,8 +574,7 @@ function saveResume({ userId, fileName, fileType, buffer: rawBuffer, base64Conte
   ensureDirs();
   const id = uid('res');
   const storageKey = `${userId}_${id}${ext}`;
-  const fullPath = path.join(RESUME_DIR, storageKey);
-  fs.writeFileSync(fullPath, buffer);
+  storageAdapter.putObject(storageKey, buffer);
 
   try {
     const userResumes = db.resumes.filter((r) => r.user_id === userId);
@@ -603,9 +603,7 @@ function saveResume({ userId, fileName, fileType, buffer: rawBuffer, base64Conte
     saveDb();
     return record;
   } catch (err) {
-    try {
-      if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
-    } catch {}
+    storageAdapter.deleteObject(storageKey);
     throw err;
   }
 }
@@ -632,20 +630,13 @@ function deleteResume(userId, resumeId) {
   const idx = db.resumes.findIndex((r) => r.id === resumeId && r.user_id === userId);
   if (idx === -1) throw new Error('Resume not found.');
   const [removed] = db.resumes.splice(idx, 1);
-  try {
-    const filePath = path.join(RESUME_DIR, removed.storage_key);
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  } catch {
-    // Ignore file delete errors
-  }
+  storageAdapter.deleteObject(removed.storage_key);
   saveDb();
   return removed;
 }
 
 function getResumeFileBuffer(resume) {
-  const filePath = path.join(RESUME_DIR, resume.storage_key);
-  if (!fs.existsSync(filePath)) return null;
-  return fs.readFileSync(filePath);
+  return storageAdapter.getObject(resume.storage_key);
 }
 
 function createSignedResumeToken(resumeId, userId, secret, ttlSeconds = 300) {

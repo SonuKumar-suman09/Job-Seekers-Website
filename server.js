@@ -23,13 +23,40 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Security headers for all responses
+// Security headers & CORS restriction for all responses
+const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (process.env.NODE_ENV === 'production' && isSecureRequest(req)) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
+  const origin = req.headers.origin ? String(req.headers.origin).replace(/\/$/, '') : '';
+  if (origin && req.path.startsWith('/api/')) {
+    const hostOrigin = `${isSecureRequest(req) ? 'https' : 'http'}://${req.headers.host || ''}`;
+    const isSameOrigin = origin === hostOrigin;
+    const isExplicitlyAllowed = ALLOWED_ORIGINS.includes(origin);
+    if (isSameOrigin || isExplicitlyAllowed) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Vary', 'Origin');
+    } else if (ALLOWED_ORIGINS.length > 0 && !req.path.startsWith('/api/webhooks/')) {
+      return res.status(403).json({ error: 'CORS origin not allowed.' });
+    }
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+  }
   next();
 });
 const jsonSmallParser = express.json({
@@ -1476,7 +1503,7 @@ async function probeMissingCompanies(companyNames, existingJobs) {
   return results;
 }
 
-// Database & Server Health Check
+// Liveness & Readiness Probes
 app.get('/api/health', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const dbHealth = await pgPool.healthCheck();
@@ -1486,6 +1513,15 @@ app.get('/api/health', async (req, res) => {
     uptimeSeconds: Math.round(process.uptime()),
     database: dbHealth
   });
+});
+
+app.get('/api/ready', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const dbHealth = await pgPool.healthCheck();
+  if (dbHealth.configured && !dbHealth.connected) {
+    return res.status(503).json({ ready: false, database: dbHealth });
+  }
+  return res.status(200).json({ ready: true, database: dbHealth });
 });
 
 const authRateMap = new Map();
@@ -1526,8 +1562,17 @@ app.use((req, res, next) => {
   return next();
 });
 
-// Static files from current directory (dotfiles denied)
-app.use(express.static(__dirname, { dotfiles: 'deny' }));
+// Static files from current directory (dotfiles denied, safe asset caching)
+app.use(express.static(__dirname, {
+  dotfiles: 'deny',
+  etag: true,
+  maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
@@ -1537,15 +1582,45 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API route not found' });
 });
 
+// Global error handler (never leak stack traces in responses)
+app.use((err, req, res, next) => {
+  console.error('[CareerHub] Unhandled request error:', err && err.message ? err.message : err);
+  if (res.headersSent) return next(err);
+  return res.status(err?.status || 500).json({
+    error: process.env.NODE_ENV === 'production' ? 'Internal server error' : (err?.message || 'Internal server error')
+  });
+});
+
 if (require.main === module) {
   const PORT = process.env.PORT || 8000;
   pgSyncBridge.bootstrapPostgres(platformDb, companyStore).catch(() => {});
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`CareerHub server running at http://localhost:${PORT}`);
     if (!IS_GOOGLE_CONFIGURED) {
       console.warn('[CareerHub] GOOGLE_CLIENT_ID is not configured. Google Sign-In will display setup instructions.');
     }
   });
+
+  const gracefulShutdown = async (signal) => {
+    console.log(`[CareerHub] Received ${signal}. Shutting down gracefully...`);
+    const forceTimer = setTimeout(() => {
+      console.error('[CareerHub] Forced shutdown after 10s timeout.');
+      process.exit(1);
+    }, 10000);
+    if (typeof forceTimer.unref === 'function') forceTimer.unref();
+
+    server.close(async () => {
+      try {
+        await pgPool.closePool();
+      } catch {}
+      clearTimeout(forceTimer);
+      console.log('[CareerHub] HTTP server and PostgreSQL pool closed cleanly.');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 module.exports = app;

@@ -1,0 +1,56 @@
+name: CareerHub CI & Docker Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify no .env secrets are committed
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "ERROR: .env must never be tracked in Git!"
+            exit 1
+          fi
+
+      - name: JS syntax check
+        run: |
+          for f in *.js services/*.js routes/*.js scripts/*.js; do
+            [ -f "$f" ] && node -c "$f"
+          done
+
+      - name: Module & security smoke test
+        env:
+          SESSION_SECRET: "ci-test-session-secret-32-chars-minimum"
+          DB_DRIVER: "json"
+        run: |
+          node -e "
+            const app = require('./server');
+            const storage = require('./services/storageAdapter');
+            const razorpay = require('./services/razorpayService');
+            if (!app || typeof storage.putObject !== 'function' || typeof razorpay.verifyWebhookSignature !== 'function') {
+              process.exit(1);
+            }
+            console.log('Smoke test passed');
+          "
+
+      - name: Build production Docker image
+        run: docker build -t careerhub:ci .

@@ -1,0 +1,32 @@
+services:
+  careerhub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: careerhub:latest
+    container_name: careerhub-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-8000}
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - careerhub_uploads:/app/private_uploads
+      - careerhub_data:/app/data
+      - careerhub_backups:/app/backups
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8000)+'/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  careerhub_uploads:
+  careerhub_data:
+  careerhub_backups:
