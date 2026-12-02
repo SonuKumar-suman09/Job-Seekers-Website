@@ -136,14 +136,101 @@ const SEED_INTERNAL_JOBS = [
   }
 ];
 
+const SEED_EMPLOYER_COMPANIES = [
+  {
+    id: 'cmp-careerhub-labs',
+    slug: 'careerhub-labs',
+    officialName: 'CareerHub Labs Pvt Ltd',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=github.com&sz=128',
+    coverUrl: '',
+    website: 'https://job-seekers-website.vercel.app',
+    industry: 'HR Tech & AI SaaS',
+    size: '51-200',
+    headquarters: 'Bengaluru, Karnataka',
+    foundedYear: '2024',
+    about: 'Building India’s intelligent job discovery and real-time application tracking marketplace.',
+    description: 'CareerHub Labs connects Indian tech talent with verified employers through transparent hiring pipelines.',
+    technologies: ['React', 'Node.js', 'PostgreSQL', 'TypeScript', 'AI/RAG'],
+    benefits: ['Hybrid Work', 'Health Insurance', 'Learning Budget', 'ESOPs'],
+    socialLinks: { linkedin: 'https://www.linkedin.com/in/sonukumarsuman09/' },
+    officeLocations: ['Bengaluru', 'Remote India'],
+    contactEmail: 'careers@careerhub.in',
+    contactPhone: '+91 80 4000 1000',
+    verificationStatus: 'verified',
+    ownerUserId: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z'
+  },
+  {
+    id: 'cmp-finscale',
+    slug: 'finscale-technologies',
+    officialName: 'FinScale Technologies Pvt Ltd',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=stripe.com&sz=128',
+    coverUrl: '',
+    website: 'https://job-seekers-website.vercel.app',
+    industry: 'FinTech & Payments',
+    size: '201-500',
+    headquarters: 'Noida, Uttar Pradesh',
+    foundedYear: '2021',
+    about: 'High-throughput payment reconciliation and UPI infrastructure for Indian enterprises.',
+    description: 'FinScale powers real-time settlement APIs across India.',
+    technologies: ['Java', 'Node.js', 'Kafka', 'PostgreSQL'],
+    benefits: ['PPO for Interns', 'Flexible Hours', 'Medical Cover'],
+    socialLinks: {},
+    officeLocations: ['Noida', 'Gurugram'],
+    contactEmail: 'talent@finscale.in',
+    contactPhone: '',
+    verificationStatus: 'verified',
+    ownerUserId: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z'
+  },
+  {
+    id: 'cmp-cloudpulse',
+    slug: 'cloudpulse-analytics',
+    officialName: 'CloudPulse Analytics India',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=databricks.com&sz=128',
+    coverUrl: '',
+    website: 'https://job-seekers-website.vercel.app',
+    industry: 'Data & Analytics',
+    size: '51-200',
+    headquarters: 'Hyderabad, Telangana',
+    foundedYear: '2022',
+    about: 'Enterprise BI, Power BI, and cloud data warehouse consulting.',
+    description: 'CloudPulse delivers modern analytics pipelines for high-growth startups.',
+    technologies: ['Python', 'SQL', 'Power BI', 'Snowflake'],
+    benefits: ['Hybrid Work', 'Annual Bonus'],
+    socialLinks: {},
+    officeLocations: ['Hyderabad'],
+    contactEmail: 'jobs@cloudpulse.in',
+    contactPhone: '',
+    verificationStatus: 'verified',
+    ownerUserId: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z'
+  }
+];
+
 function createEmptyDb() {
   return {
     users: [],
     userProfiles: [],
     resumes: [],
     internalJobs: [...SEED_INTERNAL_JOBS],
+    employerCompanies: [...SEED_EMPLOYER_COMPANIES],
+    companyMembers: [],
     applications: [],
     applicationEvents: [],
+    applicationNotes: [],
+    interviews: [],
+    assessments: [],
+    assessmentSubmissions: [],
+    conversations: [],
+    messages: [],
+    subscriptions: [],
+    jobReports: [],
+    loginHistory: [],
+    passwordResets: [],
     notifications: [],
     savedJobs: [],
     recruiters: [],
@@ -172,7 +259,10 @@ function loadDb() {
         ...parsed,
         internalJobs: Array.isArray(parsed.internalJobs) && parsed.internalJobs.length
           ? parsed.internalJobs
-          : [...SEED_INTERNAL_JOBS]
+          : [...SEED_INTERNAL_JOBS],
+        employerCompanies: Array.isArray(parsed.employerCompanies) && parsed.employerCompanies.length
+          ? parsed.employerCompanies
+          : [...SEED_EMPLOYER_COMPANIES]
       };
       return;
     }
@@ -272,7 +362,10 @@ function registerLocalUser({ name, email, password, phone = '', role = 'candidat
   if (!password || String(password).length < 6) throw new Error('Password must be at least 6 characters.');
   if (findUserByEmail(normEmail)) throw new Error('An account with this email already exists.');
 
-  const allowedRoles = ['candidate', 'recruiter', 'admin'];
+  const allowedRoles = ['candidate', 'employer', 'recruiter'];
+  if (role === 'admin') {
+    throw new Error('Admin role cannot be selected during public registration.');
+  }
   const safeRole = allowedRoles.includes(role) ? role : 'candidate';
   const now = new Date().toISOString();
   const user = {
@@ -282,7 +375,9 @@ function registerLocalUser({ name, email, password, phone = '', role = 'candidat
     phone: String(phone || '').trim(),
     picture: '',
     role: safeRole,
-    companyId: safeRole === 'recruiter' ? (companyId || 'cmp-careerhub-labs') : null,
+    status: 'active',
+    emailVerified: false,
+    companyId: (safeRole === 'recruiter' || safeRole === 'employer') ? (companyId || 'cmp-careerhub-labs') : null,
     provider: 'local',
     passwordHash: hashPassword(password),
     profile_data: {},
@@ -291,12 +386,13 @@ function registerLocalUser({ name, email, password, phone = '', role = 'candidat
   };
   db.users.push(user);
 
-  if (safeRole === 'recruiter') {
+  if (safeRole === 'recruiter' || safeRole === 'employer') {
     db.recruiters.push({
       id: uid('rec'),
       user_id: user.id,
       company_id: user.companyId,
       company_name: companyName || 'CareerHub Labs',
+      status: 'active',
       permissions: ['create_job', 'review_applications', 'update_status', 'schedule_interview'],
       created_at: now
     });
@@ -310,6 +406,11 @@ function registerLocalUser({ name, email, password, phone = '', role = 'candidat
 function authenticateLocalUser(email, password) {
   const user = findUserByEmail(email);
   if (!user || !user.passwordHash) return null;
+  if (user.status === 'suspended') {
+    const err = new Error('This account has been suspended by an administrator.');
+    err.code = 'ACCOUNT_SUSPENDED';
+    throw err;
+  }
   if (!verifyPassword(password, user.passwordHash)) return null;
   return sanitizeUser(user);
 }
@@ -535,7 +636,7 @@ function verifySignedResumeToken(token, secret) {
 
 // ====== INTERNAL JOBS ======
 function listInternalJobs({ includeInactive = false } = {}) {
-  return db.internalJobs.filter((j) => includeInactive || j.status === 'active');
+  return db.internalJobs.filter((j) => includeInactive || j.status === 'active' || j.status === 'Published');
 }
 
 function createInternalJob({ title, company, company_id, location, type, workMode, experienceLevel, salary, category, tags, description, createdBy }) {
@@ -818,16 +919,17 @@ function updateApplicationStatus({ actorUser, applicationId, newStatus, descript
   if (!app) throw new Error('Application not found.');
 
   const isAdmin = actorUser.role === 'admin';
-  const isRecruiter = actorUser.role === 'recruiter';
-  if (!isAdmin && !isRecruiter) {
-    throw new Error('Only authorized recruiters or admins can update application status.');
+  const isHiringMember = actorUser.role === 'recruiter' || actorUser.role === 'employer';
+  if (!isAdmin && !isHiringMember) {
+    throw new Error('Forbidden: only authorized employers, recruiters, or admins can update application status.');
   }
 
-  if (isRecruiter && !isAdmin) {
+  if (isHiringMember && !isAdmin) {
     const recruiterRec = db.recruiters.find((r) => r.user_id === actorUser.id);
+    const actorCompanyId = actorUser.companyId || recruiterRec?.company_id || '';
     const appCompanyId = app.job_snapshot?.company_id || '';
-    if (recruiterRec && appCompanyId && recruiterRec.company_id !== appCompanyId) {
-      throw new Error('Forbidden: recruiter does not belong to this company.');
+    if (!actorCompanyId || !appCompanyId || actorCompanyId !== appCompanyId) {
+      throw new Error('Forbidden: cross-company application status update denied.');
     }
   }
 
@@ -956,6 +1058,16 @@ function getAdminOverview() {
 
 module.exports = {
   APPLICATION_STATUSES,
+  getDb: () => db,
+  saveDb,
+  uid,
+  sanitizeUser,
+  hashPassword,
+  verifyPassword,
+  createNotification,
+  recordAuditLog,
+  addApplicationEvent,
+  enrichApplication,
   findUserById,
   findUserByEmail,
   upsertGoogleUser,

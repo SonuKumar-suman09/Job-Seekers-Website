@@ -563,8 +563,12 @@
                 connectRealtime();
                 refreshNotifications();
                 const recLink = document.getElementById('chRecruiterNavLink');
-                if (recLink && (me.user?.role === 'recruiter' || me.user?.role === 'admin')) {
+                if (recLink && ['employer', 'recruiter', 'admin'].includes(me.user?.role)) {
                     recLink.classList.remove('hidden');
+                }
+                const admLink = document.getElementById('chAdminNavLink');
+                if (admLink && me.user?.role === 'admin') {
+                    admLink.classList.remove('hidden');
                 }
             }
         } catch {}

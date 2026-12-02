@@ -5,6 +5,7 @@ const express = require('express');
 const companyStore = require('./services/companyStore');
 const platformDb = require('./services/platformDb');
 const realtimeHub = require('./services/realtimeHub');
+const createMarketplaceRouter = require('./routes/marketplaceRoutes');
 
 // Load local .env file if present (Node 20.12+ / 24+)
 const envPath = path.join(__dirname, '.env');
@@ -365,12 +366,7 @@ app.post('/api/auth/register', (req, res) => {
   }
 });
 
-app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body || {};
-  const user = platformDb.authenticateLocalUser(email, password);
-  if (!user) {
-    return res.status(401).json({ error: 'Invalid email or password.' });
-  }
+function issueSessionForUser(req, res, user, provider = 'local') {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const sessionPayload = {
     sub: user.id,
@@ -378,26 +374,42 @@ app.post('/api/auth/login', (req, res) => {
     email: user.email,
     picture: user.picture || '',
     role: user.role,
-    companyId: user.companyId,
-    provider: 'local',
+    companyId: user.companyId || null,
+    provider,
     iat: nowSeconds,
     exp: nowSeconds + SESSION_TTL_SECONDS
   };
   const token = signSession(sessionPayload);
   setSessionCookie(req, res, token, SESSION_TTL_SECONDS);
-  return res.json({
-    authenticated: true,
-    user: {
-      id: user.id,
-      sub: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      companyId: user.companyId,
-      provider: 'local',
-      loggedInAt: new Date(nowSeconds * 1000).toISOString()
+  return {
+    id: user.id,
+    sub: user.id,
+    name: user.name,
+    email: user.email,
+    picture: user.picture || '',
+    role: user.role,
+    companyId: user.companyId || null,
+    provider,
+    loggedInAt: new Date(nowSeconds * 1000).toISOString()
+  };
+}
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    const user = platformDb.authenticateLocalUser(email, password);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
-  });
+    const db = platformDb.getDb();
+    db.loginHistory.unshift({ id: platformDb.uid('log'), user_id: user.id, ip: req.ip, createdAt: new Date().toISOString() });
+    platformDb.saveDb();
+    const sessionUser = issueSessionForUser(req, res, user, 'local');
+    return res.json({ authenticated: true, user: sessionUser });
+  } catch (err) {
+    const code = err.code === 'ACCOUNT_SUSPENDED' ? 403 : 401;
+    return res.status(code).json({ error: err.message || 'Login failed.' });
+  }
 });
 
 // ====== REAL-TIME SSE STREAM ======
@@ -633,7 +645,7 @@ app.post('/api/notifications/read-all', requireAuth, (req, res) => {
 });
 
 // ====== RECRUITER & ADMIN ======
-app.get('/api/recruiter/applications', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+app.get('/api/recruiter/applications', requireAuth, requireRole('employer', 'recruiter', 'admin'), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const applications = platformDb.listApplicationsForRecruiter(req.user).map((a) => {
     let resumeDownloadUrl = null;
@@ -646,7 +658,7 @@ app.get('/api/recruiter/applications', requireAuth, requireRole('recruiter', 'ad
   return res.json({ applications, internalJobs: platformDb.listInternalJobs({ includeInactive: true }) });
 });
 
-app.post('/api/recruiter/jobs', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+app.post('/api/recruiter/jobs', requireAuth, requireRole('employer', 'recruiter', 'admin'), (req, res) => {
   try {
     const job = platformDb.createInternalJob({
       ...req.body,
@@ -659,7 +671,7 @@ app.post('/api/recruiter/jobs', requireAuth, requireRole('recruiter', 'admin'), 
   }
 });
 
-app.patch('/api/recruiter/applications/:id/status', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+app.patch('/api/recruiter/applications/:id/status', requireAuth, requireRole('employer', 'recruiter', 'admin'), (req, res) => {
   try {
     const { status, description, notes } = req.body || {};
     const result = platformDb.updateApplicationStatus({
@@ -1315,6 +1327,9 @@ async function probeMissingCompanies(companyNames, existingJobs) {
   }
   return results;
 }
+
+// Mount multi-role marketplace routes
+app.use(createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }));
 
 // Static files from current directory
 app.use(express.static(__dirname));

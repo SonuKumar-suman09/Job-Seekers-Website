@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Control Panel - CareerHub India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>* { font-family: 'Poppins', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <nav class="bg-slate-900 text-white sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center"><i class="fas fa-shield-alt text-sm"></i></span>
+        <span class="font-extrabold">CareerHub Platform Admin</span>
+      </div>
+      <div class="flex items-center gap-4 text-xs font-semibold">
+        <a href="home.html" class="hover:text-cyan-300">Marketplace</a>
+        <a href="employer.html" class="hover:text-cyan-300">Employer Portal</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <div id="admErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+    <div id="admStats" class="grid grid-cols-2 sm:grid-cols-5 gap-4"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Company Verification -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">Company Verifications</h2>
+        <div id="admCompanies" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Job Moderation -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">Job Approvals &amp; Moderation</h2>
+        <div id="admJobs" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Users & Account Suspension -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">Users &amp; Recruiters</h2>
+        <div id="admUsers" class="space-y-2 text-xs max-h-80 overflow-y-auto"></div>
+      </section>
+
+      <!-- Audit Logs & Reports -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">Audit Logs &amp; Reports</h2>
+        <div id="admAudit" class="space-y-2 text-xs max-h-80 overflow-y-auto"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    async function loadAdmin() {
+      const err = document.getElementById('admErr');
+      const res = await fetch('/api/admin/dashboard');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        err.textContent = data.error || 'Admin authentication required.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      const s = data.stats || {};
+      document.getElementById('admStats').innerHTML = [
+        ['Users', s.users], ['Companies', s.companies], ['Pending Verify', s.pendingVerifications],
+        ['Jobs', s.jobs], ['Applications', s.applications]
+      ].map(([k, v]) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">${k}</p>
+          <p class="text-xl font-extrabold text-slate-900">${v ?? 0}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('admCompanies').innerHTML = (data.companies || []).map((c) => `
+        <div class="p-3 rounded-xl border border-slate-200 flex flex-wrap justify-between items-center gap-2">
+          <div><strong>${esc(c.officialName)}</strong> <span class="px-2 py-0.5 rounded bg-slate-100">${esc(c.verificationStatus)}</span></div>
+          <div class="flex gap-1.5">
+            <button onclick="verifyCompany('${esc(c.id)}','verified')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Verify</button>
+            <button onclick="verifyCompany('${esc(c.id)}','rejected')" class="px-2.5 py-1 rounded bg-amber-500 text-white font-semibold">Reject</button>
+            <button onclick="verifyCompany('${esc(c.id)}','suspended')" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Suspend</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('admJobs').innerHTML = (data.jobs || []).map((j) => `
+        <div class="p-3 rounded-xl border border-slate-200 flex flex-wrap justify-between items-center gap-2">
+          <div><strong>${esc(j.title)}</strong> (${esc(j.company)}) <span class="px-2 py-0.5 rounded bg-slate-100">${esc(j.status)}</span></div>
+          <div class="flex gap-1.5">
+            <button onclick="moderateJob('${esc(j.id)}','Published')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Approve</button>
+            <button onclick="moderateJob('${esc(j.id)}','Rejected')" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Reject</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('admUsers').innerHTML = (data.users || []).map((u) => `
+        <div class="p-3 rounded-xl border border-slate-200 flex justify-between items-center">
+          <div><strong>${esc(u.name)}</strong> (${esc(u.role)}) • ${esc(u.email)} <span class="px-1.5 py-0.5 rounded bg-slate-100">${esc(u.status || 'active')}</span></div>
+          <button onclick="toggleUser('${esc(u.id)}','${u.status === 'suspended' ? 'active' : 'suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold">${u.status === 'suspended' ? 'Restore' : 'Suspend'}</button>
+        </div>
+      `).join('');
+
+      document.getElementById('admAudit').innerHTML = (data.auditLogs || []).map((a) => `
+        <div class="p-2.5 rounded-lg border border-slate-100 bg-slate-50">
+          <strong>${esc(a.action)}</strong> • ${esc(a.target_type)}:<code>${esc(a.target_id)}</code>
+          <span class="text-slate-400 ml-1">${new Date(a.created_at).toLocaleString('en-IN')}</span>
+        </div>
+      `).join('') || '<p class="text-slate-500">No audit events yet.</p>';
+    }
+
+    async function verifyCompany(id, verificationStatus) {
+      await fetch(`/api/admin/companies/${encodeURIComponent(id)}/verify`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ verificationStatus }) });
+      loadAdmin();
+    }
+    async function moderateJob(id, status) {
+      await fetch(`/api/admin/jobs/${encodeURIComponent(id)}/moderate`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      loadAdmin();
+    }
+    async function toggleUser(id, status) {
+      await fetch(`/api/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      loadAdmin();
+    }
+
+    document.addEventListener('DOMContentLoaded', loadAdmin);
+  </script>
+</body>
+</html>

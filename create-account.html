@@ -167,34 +167,99 @@
           </div>
         </div>
 
-        <!-- Collapsible Password Signup Info -->
-        <details class="group rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-700">
-            <span class="flex items-center gap-2">
-              <i class="fas fa-info-circle text-amber-500" aria-hidden="true"></i>
-              Email/password registration status
-            </span>
-            <i class="fas fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform" aria-hidden="true"></i>
-          </summary>
-          <div class="mt-3 pt-3 border-t border-slate-200 space-y-3">
-            <p class="text-xs text-slate-600 leading-relaxed">
-              Email/password registration is disabled because CareerHub does not store passwords in browser storage. Use Google Sign-In above to create your account securely.
-            </p>
-            <form id="signupForm" class="space-y-3 opacity-60">
-              <div>
-                <label for="fullName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-                <input type="text" id="fullName" name="fullName" disabled placeholder="Registration disabled" class="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-lg bg-slate-100 cursor-not-allowed">
-              </div>
-              <div>
-                <label for="email" class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-                <input type="email" id="email" name="email" disabled placeholder="you@example.com" class="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-lg bg-slate-100 cursor-not-allowed">
-              </div>
-              <button type="submit" disabled class="w-full py-2 bg-slate-400 text-white text-xs font-bold rounded-lg cursor-not-allowed">
-                Password Signup Unavailable
-              </button>
-            </form>
+        <!-- Multi-Role Registration (Candidate / Employer / Recruiter — Admin not selectable) -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold" id="roleTabs">
+            <button type="button" data-role-tab="candidate" class="py-1.5 rounded-lg bg-white text-blue-600 shadow-sm">Candidate</button>
+            <button type="button" data-role-tab="employer" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Employer</button>
+            <button type="button" data-role-tab="recruiter" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Recruiter</button>
           </div>
-        </details>
+          <form id="multiRoleSignupForm" class="space-y-2.5 text-xs">
+            <div id="roleFieldsCandidate" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="regCandName" placeholder="Full Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandEmail" type="email" placeholder="Email *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandPhone" placeholder="Phone (+91...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandCollege" placeholder="College / University" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandGradYear" placeholder="Graduation Year (2025)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandSkills" placeholder="Skills (React, Python)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandPass" type="password" placeholder="Password (min 6) *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regCandConfirm" type="password" placeholder="Confirm Password *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+            <div id="roleFieldsEmployer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="regEmpCompany" placeholder="Company Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpEmail" type="email" placeholder="Official Company Email *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpContact" placeholder="Contact Person *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpPhone" placeholder="Phone Number" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpWebsite" placeholder="Company Website (https://...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpIndustry" placeholder="Industry (IT / FinTech)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpSize" placeholder="Company Size (51-200)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpHq" placeholder="Headquarters (Bengaluru)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpPass" type="password" placeholder="Password (min 6) *" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+            <div id="roleFieldsRecruiter" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="regRecName" placeholder="Full Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regRecEmail" type="email" placeholder="Official Company Email *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regRecCompany" placeholder="Company Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regRecDesignation" placeholder="Designation (Talent Lead)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regRecPhone" placeholder="Phone Number" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regRecPass" type="password" placeholder="Password (min 6) *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition">
+              Create Account
+            </button>
+          </form>
+        </div>
+        <script>
+          (function () {
+            let activeRole = 'candidate';
+            const tabs = document.querySelectorAll('[data-role-tab]');
+            const panels = {
+              candidate: document.getElementById('roleFieldsCandidate'),
+              employer: document.getElementById('roleFieldsEmployer'),
+              recruiter: document.getElementById('roleFieldsRecruiter')
+            };
+            tabs.forEach((btn) => {
+              btn.addEventListener('click', () => {
+                activeRole = btn.getAttribute('data-role-tab');
+                tabs.forEach((t) => {
+                  const on = t === btn;
+                  t.className = on ? 'py-1.5 rounded-lg bg-white text-blue-600 shadow-sm' : 'py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+                });
+                Object.entries(panels).forEach(([k, el]) => el?.classList.toggle('hidden', k !== activeRole));
+              });
+            });
+            document.getElementById('multiRoleSignupForm').addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const errBox = document.getElementById('errorMessage');
+              const errTxt = document.getElementById('errorText');
+              const v = (id) => (document.getElementById(id)?.value || '').trim();
+              let endpoint = '/api/auth/register-candidate';
+              let body = {};
+              if (activeRole === 'candidate') {
+                if (v('regCandPass') !== v('regCandConfirm')) {
+                  errTxt.textContent = 'Passwords do not match.';
+                  errBox.classList.remove('hidden');
+                  return;
+                }
+                body = { name: v('regCandName'), email: v('regCandEmail'), phone: v('regCandPhone'), college: v('regCandCollege'), graduationYear: v('regCandGradYear'), skills: v('regCandSkills'), password: v('regCandPass') };
+              } else if (activeRole === 'employer') {
+                endpoint = '/api/auth/register-employer';
+                body = { companyName: v('regEmpCompany'), email: v('regEmpEmail'), contactPerson: v('regEmpContact'), phone: v('regEmpPhone'), website: v('regEmpWebsite'), industry: v('regEmpIndustry'), companySize: v('regEmpSize'), headquarters: v('regEmpHq'), password: v('regEmpPass') };
+              } else {
+                endpoint = '/api/auth/register-recruiter';
+                body = { fullName: v('regRecName'), email: v('regRecEmail'), companyName: v('regRecCompany'), designation: v('regRecDesignation'), phone: v('regRecPhone'), password: v('regRecPass') };
+              }
+              const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                errTxt.textContent = data.error || 'Registration failed.';
+                errBox.classList.remove('hidden');
+                return;
+              }
+              window.location.href = activeRole === 'candidate' ? 'home.html' : 'employer.html';
+            });
+          })();
+        </script>
 
         <!-- Guest Continuation -->
         <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">

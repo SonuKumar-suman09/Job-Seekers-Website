@@ -1,0 +1,992 @@
+const crypto = require('crypto');
+const path = require('path');
+const express = require('express');
+const platformDb = require('../services/platformDb');
+const realtimeHub = require('../services/realtimeHub');
+
+function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `company-${Date.now()}`;
+}
+
+function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }) {
+  const router = express.Router();
+
+  // ====== MULTI-ROLE REGISTRATION & PASSWORD RECOVERY ======
+  router.post('/api/auth/register-candidate', (req, res) => {
+    try {
+      const { name, email, phone, password, college, graduationYear, skills } = req.body || {};
+      const user = platformDb.registerLocalUser({ name, email, password, phone, role: 'candidate' });
+      const skillsList = Array.isArray(skills)
+        ? skills
+        : String(skills || '').split(',').map((s) => s.trim()).filter(Boolean);
+      platformDb.updateProfile(user.id, {
+        fullName: user.name,
+        phone: phone || '',
+        skills: skillsList,
+        education: {
+          university: String(college || '').trim(),
+          graduationYear: String(graduationYear || '').trim()
+        }
+      });
+      const db = platformDb.getDb();
+      db.loginHistory.unshift({ id: platformDb.uid('log'), user_id: user.id, ip: req.ip, createdAt: new Date().toISOString() });
+      platformDb.saveDb();
+      const sessionUser = issueSessionForUser(req, res, user, 'local');
+      return res.status(201).json({ authenticated: true, user: sessionUser });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Candidate registration failed.' });
+    }
+  });
+
+  router.post('/api/auth/register-employer', (req, res) => {
+    try {
+      const {
+        companyName, email, contactPerson, phone, website,
+        industry, companySize, headquarters, password
+      } = req.body || {};
+      if (!companyName || !email || !password) {
+        return res.status(400).json({ error: 'Company name, official email, and password are required.' });
+      }
+      const db = platformDb.getDb();
+      const companyId = platformDb.uid('cmp');
+      const baseSlug = slugify(companyName);
+      const uniqueSlug = db.employerCompanies.some((c) => c.slug === baseSlug)
+        ? `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`
+        : baseSlug;
+
+      const user = platformDb.registerLocalUser({
+        name: contactPerson || companyName,
+        email,
+        password,
+        phone,
+        role: 'employer',
+        companyId,
+        companyName
+      });
+
+      const now = new Date().toISOString();
+      const company = {
+        id: companyId,
+        slug: uniqueSlug,
+        officialName: String(companyName).trim(),
+        logoUrl: website ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(website)}&sz=128` : '',
+        coverUrl: '',
+        website: String(website || '').trim(),
+        industry: String(industry || 'Technology').trim(),
+        size: String(companySize || '11-50').trim(),
+        headquarters: String(headquarters || 'India').trim(),
+        foundedYear: '',
+        about: `${companyName} is hiring on CareerHub India.`,
+        description: '',
+        technologies: [],
+        benefits: [],
+        socialLinks: {},
+        officeLocations: [String(headquarters || 'India').trim()],
+        contactEmail: String(email).trim().toLowerCase(),
+        contactPhone: String(phone || '').trim(),
+        verificationStatus: 'pending',
+        ownerUserId: user.id,
+        createdAt: now,
+        updatedAt: now
+      };
+      db.employerCompanies.unshift(company);
+      db.companyMembers.push({
+        id: platformDb.uid('mem'),
+        companyId,
+        userId: user.id,
+        role: 'owner',
+        designation: 'Employer Owner',
+        status: 'active',
+        permissions: ['manage_company', 'create_job', 'review_applications', 'update_status', 'schedule_interview', 'manage_team'],
+        createdAt: now
+      });
+      db.subscriptions.push({
+        id: platformDb.uid('sub'),
+        companyId,
+        plan: 'Free Employer',
+        status: 'active',
+        maxActiveJobs: 5,
+        billingActive: false,
+        createdAt: now
+      });
+      platformDb.saveDb();
+      const sessionUser = issueSessionForUser(req, res, user, 'local');
+      return res.status(201).json({ authenticated: true, user: sessionUser, company });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Employer registration failed.' });
+    }
+  });
+
+  router.post('/api/auth/register-recruiter', (req, res) => {
+    try {
+      const { fullName, email, companyName, designation, phone, password } = req.body || {};
+      if (!fullName || !email || !companyName || !password) {
+        return res.status(400).json({ error: 'Full name, official email, company name, and password are required.' });
+      }
+      const db = platformDb.getDb();
+      const existingCompany = db.employerCompanies.find(
+        (c) => c.officialName.toLowerCase() === String(companyName).trim().toLowerCase()
+      );
+      const companyId = existingCompany ? existingCompany.id : platformDb.uid('cmp');
+      const user = platformDb.registerLocalUser({
+        name: fullName,
+        email,
+        password,
+        phone,
+        role: 'recruiter',
+        companyId,
+        companyName
+      });
+      const now = new Date().toISOString();
+      if (!existingCompany) {
+        db.employerCompanies.unshift({
+          id: companyId,
+          slug: `${slugify(companyName)}-${crypto.randomBytes(2).toString('hex')}`,
+          officialName: String(companyName).trim(),
+          logoUrl: '',
+          coverUrl: '',
+          website: '',
+          industry: 'Technology',
+          size: '11-50',
+          headquarters: 'India',
+          foundedYear: '',
+          about: `${companyName} recruiting team on CareerHub.`,
+          description: '',
+          technologies: [],
+          benefits: [],
+          socialLinks: {},
+          officeLocations: ['India'],
+          contactEmail: String(email).trim().toLowerCase(),
+          contactPhone: String(phone || '').trim(),
+          verificationStatus: 'pending',
+          ownerUserId: user.id,
+          createdAt: now,
+          updatedAt: now
+        });
+        db.subscriptions.push({
+          id: platformDb.uid('sub'),
+          companyId,
+          plan: 'Free Employer',
+          status: 'active',
+          maxActiveJobs: 5,
+          billingActive: false,
+          createdAt: now
+        });
+      }
+      db.companyMembers.push({
+        id: platformDb.uid('mem'),
+        companyId,
+        userId: user.id,
+        role: 'recruiter',
+        designation: String(designation || 'Talent Acquisition').trim(),
+        status: 'active',
+        permissions: ['create_job', 'review_applications', 'update_status', 'schedule_interview'],
+        createdAt: now
+      });
+      platformDb.saveDb();
+      const sessionUser = issueSessionForUser(req, res, user, 'local');
+      return res.status(201).json({ authenticated: true, user: sessionUser });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Recruiter registration failed.' });
+    }
+  });
+
+  router.post('/api/auth/forgot-password', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const user = platformDb.findUserByEmail(email);
+    if (!user) {
+      return res.json({ ok: true, message: 'If that email exists, a reset token has been generated.' });
+    }
+    const db = platformDb.getDb();
+    const token = crypto.randomBytes(16).toString('hex');
+    db.passwordResets.unshift({
+      token,
+      userId: user.id,
+      expiresAt: Date.now() + 30 * 60 * 1000
+    });
+    platformDb.saveDb();
+    return res.json({ ok: true, message: 'Password reset token generated.', resetTokenPreview: token });
+  });
+
+  router.post('/api/auth/reset-password', (req, res) => {
+    const { token, newPassword } = req.body || {};
+    if (!token || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ error: 'Valid reset token and password (min 6 chars) required.' });
+    }
+    const db = platformDb.getDb();
+    const rec = db.passwordResets.find((r) => r.token === token && r.expiresAt > Date.now());
+    if (!rec) return res.status(400).json({ error: 'Reset token is invalid or expired.' });
+    const user = platformDb.findUserById(rec.userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    user.passwordHash = platformDb.hashPassword(newPassword);
+    user.updatedAt = new Date().toISOString();
+    db.passwordResets = db.passwordResets.filter((r) => r.token !== token);
+    platformDb.saveDb();
+    return res.json({ ok: true, message: 'Password updated successfully.' });
+  });
+
+  router.get('/api/auth/login-history', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const history = db.loginHistory.filter((h) => h.user_id === req.user.id).slice(0, 20);
+    return res.json({ history });
+  });
+
+  // ====== PUBLIC COMPANY PROFILES & JOB VIEW TRACKING ======
+  router.get('/api/marketplace/companies', (req, res) => {
+    const db = platformDb.getDb();
+    const list = db.employerCompanies.map((c) => ({
+      ...c,
+      activeJobsCount: db.internalJobs.filter((j) => j.company_id === c.id && (j.status === 'active' || j.status === 'Published')).length
+    }));
+    return res.json({ companies: list });
+  });
+
+  router.get('/api/marketplace/companies/:slug', (req, res) => {
+    const db = platformDb.getDb();
+    const slug = String(req.params.slug || '').toLowerCase();
+    const company = db.employerCompanies.find((c) => c.slug.toLowerCase() === slug || c.id === req.params.slug);
+    if (!company) return res.status(404).json({ error: 'Company profile not found.' });
+    const jobs = db.internalJobs.filter((j) => j.company_id === company.id && (j.status === 'active' || j.status === 'Published'));
+    return res.json({ company, jobs });
+  });
+
+  router.post('/api/jobs/:id/view', (req, res) => {
+    const db = platformDb.getDb();
+    const job = db.internalJobs.find((j) => j.id === req.params.id);
+    if (job) {
+      job.views = (job.views || 0) + 1;
+      platformDb.saveDb();
+    }
+    return res.json({ ok: true });
+  });
+
+  router.post('/api/jobs/:id/report', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const report = {
+      id: platformDb.uid('rep'),
+      jobId: req.params.id,
+      reporterId: req.user.id,
+      reason: String(req.body?.reason || 'Suspicious or inaccurate listing').slice(0, 500),
+      status: 'open',
+      createdAt: new Date().toISOString()
+    };
+    db.jobReports.unshift(report);
+    platformDb.saveDb();
+    return res.status(201).json({ report });
+  });
+
+  // ====== TENANT ISOLATION HELPER ======
+  function getAuthorizedCompanyId(user) {
+    if (!user) return null;
+    if (user.role === 'admin') return user.companyId || 'cmp-careerhub-labs';
+    return user.companyId || null;
+  }
+
+  function assertCompanyAccess(user, targetCompanyId) {
+    if (user.role === 'admin') return true;
+    const myCompany = getAuthorizedCompanyId(user);
+    return Boolean(myCompany && targetCompanyId && myCompany === targetCompanyId);
+  }
+
+  // ====== EMPLOYER & RECRUITER PORTAL ======
+  const empAuth = [requireAuth, requireRole('employer', 'recruiter', 'admin')];
+
+  router.get('/api/employer/overview', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId) || null;
+    const jobs = db.internalJobs.filter((j) => j.company_id === companyId);
+    const activeJobs = jobs.filter((j) => j.status === 'active' || j.status === 'Published');
+    const apps = db.applications.filter((a) => a.application_type === 'internal' && a.job_snapshot?.company_id === companyId);
+    const interviews = db.interviews.filter((i) => i.companyId === companyId);
+    const totalViews = jobs.reduce((sum, j) => sum + (j.views || 0), 0);
+    const subscription = db.subscriptions.find((s) => s.companyId === companyId) || { plan: 'Free Employer', maxActiveJobs: 5, billingActive: false };
+
+    const pipeline = {};
+    for (const st of platformDb.APPLICATION_STATUSES) pipeline[st] = 0;
+    for (const a of apps) pipeline[a.status] = (pipeline[a.status] || 0) + 1;
+
+    return res.json({
+      company,
+      subscription,
+      metrics: {
+        totalJobsPosted: jobs.length,
+        activeJobs: activeJobs.length,
+        totalApplications: apps.length,
+        newApplications: (pipeline.Submitted || 0) + (pipeline['Under Review'] || 0),
+        shortlistedCandidates: pipeline.Shortlisted || 0,
+        interviewsScheduled: interviews.filter((i) => i.status === 'Scheduled' || i.status === 'Rescheduled').length,
+        hiredCandidates: pipeline.Selected || 0,
+        jobViews: totalViews,
+        conversionRate: totalViews > 0 ? Number(((apps.length / totalViews) * 100).toFixed(1)) : 0
+      },
+      pipeline
+    });
+  });
+
+  router.get('/api/employer/company', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId) || null;
+    return res.json({ company });
+  });
+
+  router.put('/api/employer/company', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId);
+    if (!company) return res.status(404).json({ error: 'Company not found.' });
+    const fields = [
+      'officialName', 'logoUrl', 'coverUrl', 'website', 'industry', 'size',
+      'headquarters', 'foundedYear', 'about', 'description', 'contactEmail', 'contactPhone'
+    ];
+    for (const f of fields) {
+      if (req.body?.[f] !== undefined) company[f] = String(req.body[f] || '').trim();
+    }
+    if (Array.isArray(req.body?.technologies)) company.technologies = req.body.technologies;
+    if (Array.isArray(req.body?.benefits)) company.benefits = req.body.benefits;
+    if (Array.isArray(req.body?.officeLocations)) company.officeLocations = req.body.officeLocations;
+    if (req.body?.socialLinks && typeof req.body.socialLinks === 'object') company.socialLinks = req.body.socialLinks;
+    company.updatedAt = new Date().toISOString();
+    platformDb.saveDb();
+    return res.json({ company });
+  });
+
+  router.get('/api/employer/team', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const members = db.companyMembers
+      .filter((m) => m.companyId === companyId)
+      .map((m) => {
+        const u = platformDb.findUserById(m.userId);
+        return { ...m, name: u?.name || 'Member', email: u?.email || '' };
+      });
+    return res.json({ members });
+  });
+
+  router.get('/api/employer/jobs', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const jobs = db.internalJobs.filter((j) => j.company_id === companyId);
+    return res.json({ jobs });
+  });
+
+  router.post('/api/employer/jobs', ...empAuth, (req, res) => {
+    try {
+      const db = platformDb.getDb();
+      const companyId = getAuthorizedCompanyId(req.user);
+      const company = db.employerCompanies.find((c) => c.id === companyId);
+      const b = req.body || {};
+      if (!b.title || !b.location || !b.description) {
+        return res.status(400).json({ error: 'Job title, location, and description are required.' });
+      }
+      const allowedInitialStatuses = ['Draft', 'Pending Approval', 'Published'];
+      const status = allowedInitialStatuses.includes(b.status) ? b.status : 'Published';
+      const job = {
+        id: platformDb.uid('int'),
+        title: String(b.title).trim(),
+        company_id: companyId,
+        company: company?.officialName || b.company || 'Employer',
+        logo: company?.logoUrl || '',
+        department: String(b.department || 'Engineering').trim(),
+        category: String(b.category || 'Technology').trim(),
+        description: String(b.description).trim().slice(0, 260),
+        fullDescription: String(b.description).trim(),
+        responsibilities: String(b.responsibilities || '').trim(),
+        requiredQualifications: String(b.requiredQualifications || '').trim(),
+        preferredQualifications: String(b.preferredQualifications || '').trim(),
+        tags: Array.isArray(b.requiredSkills)
+          ? b.requiredSkills
+          : String(b.requiredSkills || b.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
+        experienceLevel: String(b.experienceLevel || '1–3 Years'),
+        minExp: Number(b.minExp || 0),
+        maxExp: Number(b.maxExp || 3),
+        education: String(b.educationRequirements || 'Any Qualification'),
+        type: String(b.employmentType || 'Full-Time'),
+        employmentType: String(b.employmentType || 'Full-time'),
+        workMode: String(b.workMode || 'Work from Office'),
+        vacancies: Number(b.vacancies || 1),
+        salary: b.salaryMin && b.salaryMax ? `₹${b.salaryMin}–${b.salaryMax} LPA` : (b.salary || 'Not Disclosed'),
+        salaryMin: b.salaryMin || null,
+        salaryMax: b.salaryMax || null,
+        salaryPeriod: b.salaryPeriod || 'Annual',
+        location: String(b.location).trim(),
+        deadline: b.deadline || null,
+        allowFreshers: Boolean(b.allowFreshers),
+        allowInternships: Boolean(b.allowInternships),
+        acceptRemote: Boolean(b.acceptRemote),
+        resumeRequired: b.resumeRequired !== false,
+        coverLetterRequired: Boolean(b.coverLetterRequired),
+        screeningQuestions: Array.isArray(b.screeningQuestions) ? b.screeningQuestions : [],
+        visibility: b.visibility || 'public',
+        source: 'CareerHub Direct',
+        application_type: 'internal',
+        status,
+        views: 0,
+        created_by: req.user.id,
+        isRemote: String(b.workMode || '').toLowerCase() === 'remote',
+        isLive: true,
+        postedAt: new Date().toISOString()
+      };
+      db.internalJobs.unshift(job);
+      platformDb.saveDb();
+      return res.status(201).json({ job });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/api/employer/jobs/:id/status', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const job = db.internalJobs.find((j) => j.id === req.params.id);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+    if (!assertCompanyAccess(req.user, job.company_id)) {
+      return res.status(403).json({ error: 'Forbidden: job belongs to another company.' });
+    }
+    const nextStatus = String(req.body?.status || '');
+    const allowed = ['Draft', 'Pending Approval', 'Published', 'Paused', 'Closed'];
+    if (!allowed.includes(nextStatus)) {
+      return res.status(400).json({ error: 'Invalid job status.' });
+    }
+    job.status = nextStatus;
+    platformDb.saveDb();
+    return res.json({ job });
+  });
+
+  router.post('/api/employer/jobs/:id/duplicate', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const job = db.internalJobs.find((j) => j.id === req.params.id);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+    if (!assertCompanyAccess(req.user, job.company_id)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    const copy = {
+      ...job,
+      id: platformDb.uid('int'),
+      title: `${job.title} (Copy)`,
+      status: 'Draft',
+      views: 0,
+      postedAt: new Date().toISOString()
+    };
+    db.internalJobs.unshift(copy);
+    platformDb.saveDb();
+    return res.status(201).json({ job: copy });
+  });
+
+  // Candidate Search (scoped strictly to company's applicants for privacy)
+  router.get('/api/employer/candidates/search', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const q = String(req.query.q || '').toLowerCase();
+    const skill = String(req.query.skills || '').toLowerCase();
+    const location = String(req.query.location || '').toLowerCase();
+    const resumeOnly = req.query.resumeAvailable === 'true';
+
+    const companyApps = db.applications.filter(
+      (a) => a.application_type === 'internal' && (req.user.role === 'admin' || a.job_snapshot?.company_id === companyId)
+    );
+    const seenUsers = new Set();
+    const candidates = [];
+    for (const app of companyApps) {
+      if (seenUsers.has(app.user_id)) continue;
+      seenUsers.add(app.user_id);
+      const p = app.submitted_data?.personal || {};
+      const prof = app.submitted_data?.professional || {};
+      const edu = app.submitted_data?.education || {};
+      const skills = prof.skills || [];
+      if (q && !`${p.fullName} ${skills.join(' ')} ${edu.university}`.toLowerCase().includes(q)) continue;
+      if (skill && !skills.some((s) => s.toLowerCase().includes(skill))) continue;
+      if (location && !String(p.location || '').toLowerCase().includes(location)) continue;
+      if (resumeOnly && !app.resume_id) continue;
+      candidates.push({
+        userId: app.user_id,
+        applicationId: app.id,
+        name: p.fullName || 'Candidate',
+        location: p.location || 'India',
+        skills,
+        experienceLevel: prof.experienceLevel || '—',
+        expectedSalary: prof.expectedSalary || '—',
+        education: edu.degree || edu.highestQualification || '—',
+        graduationYear: edu.graduationYear || '—',
+        hasResume: Boolean(app.resume_id),
+        latestStatus: app.status
+      });
+    }
+    return res.json({ candidates });
+  });
+
+  // Private Recruiter Notes (never exposed to candidates)
+  router.get('/api/employer/applications/:id/notes', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const app = db.applications.find((a) => a.id === req.params.id);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    if (!assertCompanyAccess(req.user, app.job_snapshot?.company_id)) {
+      return res.status(403).json({ error: 'Forbidden: cross-company access denied.' });
+    }
+    const notes = db.applicationNotes.filter((n) => n.applicationId === app.id);
+    return res.json({ notes });
+  });
+
+  router.post('/api/employer/applications/:id/notes', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const app = db.applications.find((a) => a.id === req.params.id);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    if (!assertCompanyAccess(req.user, app.job_snapshot?.company_id)) {
+      return res.status(403).json({ error: 'Forbidden: cross-company access denied.' });
+    }
+    const text = String(req.body?.note || '').trim();
+    if (!text) return res.status(400).json({ error: 'Note text is required.' });
+    const note = {
+      id: platformDb.uid('note'),
+      applicationId: app.id,
+      companyId: app.job_snapshot?.company_id || getAuthorizedCompanyId(req.user),
+      authorId: req.user.id,
+      authorName: req.user.name,
+      note: text,
+      createdAt: new Date().toISOString()
+    };
+    db.applicationNotes.unshift(note);
+    platformDb.saveDb();
+    return res.status(201).json({ note });
+  });
+
+  // ====== INTERVIEW SCHEDULING ======
+  router.get('/api/employer/interviews', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const interviews = db.interviews.filter((i) => req.user.role === 'admin' || i.companyId === companyId);
+    return res.json({ interviews });
+  });
+
+  router.post('/api/employer/interviews', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const b = req.body || {};
+    const app = db.applications.find((a) => a.id === b.applicationId);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    if (!assertCompanyAccess(req.user, app.job_snapshot?.company_id)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    if (!b.date || !b.startTime || !b.interviewType) {
+      return res.status(400).json({ error: 'Interview date, start time, and type are required.' });
+    }
+    const now = new Date().toISOString();
+    const interview = {
+      id: platformDb.uid('intv'),
+      applicationId: app.id,
+      jobId: app.job_id,
+      jobTitle: app.job_snapshot?.title || 'Role',
+      companyName: app.job_snapshot?.company || 'Company',
+      companyId: app.job_snapshot?.company_id || getAuthorizedCompanyId(req.user),
+      candidateId: app.user_id,
+      candidateName: app.submitted_data?.personal?.fullName || 'Candidate',
+      interviewerName: String(b.interviewerName || req.user.name).trim(),
+      interviewType: String(b.interviewType).trim(),
+      date: String(b.date),
+      startTime: String(b.startTime),
+      endTime: String(b.endTime || ''),
+      meetingLink: String(b.meetingLink || '').trim(),
+      instructions: String(b.instructions || '').trim(),
+      notes: String(b.notes || '').trim(),
+      status: 'Scheduled',
+      feedback: '',
+      createdBy: req.user.id,
+      createdAt: now,
+      updatedAt: now
+    };
+    db.interviews.unshift(interview);
+
+    // Update application status to Interview Scheduled
+    const prevStatus = app.status;
+    app.status = 'Interview Scheduled';
+    app.updated_at = now;
+    platformDb.addApplicationEvent(
+      app.id,
+      prevStatus,
+      'Interview Scheduled',
+      `${interview.interviewType} scheduled for ${interview.date} at ${interview.startTime} with ${interview.interviewerName}.`,
+      `${req.user.role}:${req.user.name}`,
+      interview.instructions
+    );
+    const notif = platformDb.createNotification({
+      userId: app.user_id,
+      applicationId: app.id,
+      title: 'Interview Scheduled',
+      message: `${interview.interviewType} for ${interview.jobTitle} on ${interview.date} at ${interview.startTime}.`,
+      type: 'success'
+    });
+    platformDb.saveDb();
+
+    const counts = platformDb.getDashboardCounts(app.user_id);
+    realtimeHub.emitToUser(app.user_id, 'application:status_changed', { application: platformDb.enrichApplication(app), counts });
+    realtimeHub.emitToUser(app.user_id, 'interview:scheduled', { interview });
+    realtimeHub.emitToUser(app.user_id, 'notification:new', { notification: notif });
+    return res.status(201).json({ interview });
+  });
+
+  router.patch('/api/employer/interviews/:id', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const interview = db.interviews.find((i) => i.id === req.params.id);
+    if (!interview) return res.status(404).json({ error: 'Interview not found.' });
+    if (!assertCompanyAccess(req.user, interview.companyId)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    const { status, date, startTime, endTime, meetingLink, feedback } = req.body || {};
+    if (date) interview.date = String(date);
+    if (startTime) interview.startTime = String(startTime);
+    if (endTime !== undefined) interview.endTime = String(endTime);
+    if (meetingLink !== undefined) interview.meetingLink = String(meetingLink);
+    if (feedback !== undefined) interview.feedback = String(feedback);
+    if (status) interview.status = String(status);
+    interview.updatedAt = new Date().toISOString();
+
+    const notif = platformDb.createNotification({
+      userId: interview.candidateId,
+      applicationId: interview.applicationId,
+      title: `Interview ${interview.status}`,
+      message: `${interview.interviewType} for ${interview.jobTitle}: ${interview.date} ${interview.startTime}`,
+      type: 'info'
+    });
+    platformDb.saveDb();
+    realtimeHub.emitToUser(interview.candidateId, 'interview:rescheduled', { interview });
+    realtimeHub.emitToUser(interview.candidateId, 'notification:new', { notification: notif });
+    return res.json({ interview });
+  });
+
+  router.get('/api/candidate/interviews', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const interviews = db.interviews.filter((i) => i.candidateId === req.user.id);
+    return res.json({ interviews });
+  });
+
+  // ====== ASSESSMENTS ======
+  router.get('/api/employer/assessments', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const assessments = db.assessments.filter((a) => req.user.role === 'admin' || a.companyId === companyId);
+    const submissions = db.assessmentSubmissions.filter((s) => assessments.some((a) => a.id === s.assessmentId));
+    return res.json({ assessments, submissions });
+  });
+
+  router.post('/api/employer/assessments', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const { title, description, jobId, deadline, questions } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'Assessment title is required.' });
+    const assessment = {
+      id: platformDb.uid('asm'),
+      companyId,
+      jobId: jobId || null,
+      title: String(title).trim(),
+      description: String(description || '').trim(),
+      deadline: deadline || null,
+      questions: Array.isArray(questions) ? questions : [],
+      createdBy: req.user.id,
+      createdAt: new Date().toISOString()
+    };
+    db.assessments.unshift(assessment);
+    platformDb.saveDb();
+    return res.status(201).json({ assessment });
+  });
+
+  router.post('/api/employer/assessments/:id/assign', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const asm = db.assessments.find((a) => a.id === req.params.id);
+    if (!asm) return res.status(404).json({ error: 'Assessment not found.' });
+    if (!assertCompanyAccess(req.user, asm.companyId)) return res.status(403).json({ error: 'Forbidden.' });
+    const app = db.applications.find((a) => a.id === req.body?.applicationId);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+
+    const submission = {
+      id: platformDb.uid('subm'),
+      assessmentId: asm.id,
+      assessmentTitle: asm.title,
+      applicationId: app.id,
+      candidateId: app.user_id,
+      answers: {},
+      score: null,
+      status: 'Assigned',
+      assignedAt: new Date().toISOString(),
+      submittedAt: null
+    };
+    db.assessmentSubmissions.unshift(submission);
+    const prev = app.status;
+    app.status = 'Assessment';
+    app.updated_at = new Date().toISOString();
+    platformDb.addApplicationEvent(app.id, prev, 'Assessment', `Assigned assessment: ${asm.title}`, `${req.user.role}:${req.user.name}`);
+    const notif = platformDb.createNotification({
+      userId: app.user_id,
+      applicationId: app.id,
+      title: 'Assessment Assigned',
+      message: `Please complete "${asm.title}" for ${app.job_snapshot?.title || 'your application'}.`,
+      type: 'info'
+    });
+    platformDb.saveDb();
+    realtimeHub.emitToUser(app.user_id, 'assessment:assigned', { submission });
+    realtimeHub.emitToUser(app.user_id, 'notification:new', { notification: notif });
+    return res.status(201).json({ submission });
+  });
+
+  router.get('/api/candidate/assessments', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const submissions = db.assessmentSubmissions
+      .filter((s) => s.candidateId === req.user.id)
+      .map((s) => ({
+        ...s,
+        assessment: db.assessments.find((a) => a.id === s.assessmentId) || null
+      }));
+    return res.json({ submissions });
+  });
+
+  router.post('/api/candidate/assessments/:submissionId/submit', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const sub = db.assessmentSubmissions.find((s) => s.id === req.params.submissionId && s.candidateId === req.user.id);
+    if (!sub) return res.status(404).json({ error: 'Assessment assignment not found.' });
+    sub.answers = req.body?.answers || {};
+    sub.status = 'Submitted';
+    sub.submittedAt = new Date().toISOString();
+    platformDb.saveDb();
+    return res.json({ submission: sub });
+  });
+
+  // ====== MESSAGING SYSTEM ======
+  router.get('/api/messages/conversations', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const list = db.conversations.filter(
+      (c) => c.candidateId === req.user.id || c.recruiterId === req.user.id || req.user.role === 'admin'
+    );
+    return res.json({ conversations: list });
+  });
+
+  router.post('/api/messages/conversations', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const { applicationId, subject, initialMessage } = req.body || {};
+    const app = db.applications.find((a) => a.id === applicationId);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    const isParticipant = app.user_id === req.user.id || ['employer', 'recruiter', 'admin'].includes(req.user.role);
+    if (!isParticipant) return res.status(403).json({ error: 'Forbidden.' });
+
+    const now = new Date().toISOString();
+    let conv = db.conversations.find((c) => c.applicationId === app.id);
+    if (!conv) {
+      conv = {
+        id: platformDb.uid('conv'),
+        applicationId: app.id,
+        companyId: app.job_snapshot?.company_id || '',
+        candidateId: app.user_id,
+        recruiterId: req.user.id === app.user_id ? '' : req.user.id,
+        subject: subject || `${app.job_snapshot?.title || 'Application'} • ${app.job_snapshot?.company || ''}`,
+        updatedAt: now
+      };
+      db.conversations.unshift(conv);
+    }
+    if (initialMessage) {
+      const msg = {
+        id: platformDb.uid('msg'),
+        conversationId: conv.id,
+        senderId: req.user.id,
+        senderName: req.user.name,
+        senderRole: req.user.role,
+        body: String(initialMessage).trim(),
+        readBy: [req.user.id],
+        createdAt: now
+      };
+      db.messages.push(msg);
+      conv.updatedAt = now;
+      const targetUserId = req.user.id === conv.candidateId ? conv.recruiterId : conv.candidateId;
+      if (targetUserId) {
+        const notif = platformDb.createNotification({
+          userId: targetUserId,
+          applicationId: app.id,
+          title: 'New Message',
+          message: `${req.user.name}: ${msg.body.slice(0, 80)}`,
+          type: 'info'
+        });
+        realtimeHub.emitToUser(targetUserId, 'message:new', { conversationId: conv.id, message: msg });
+        realtimeHub.emitToUser(targetUserId, 'notification:new', { notification: notif });
+      }
+    }
+    platformDb.saveDb();
+    return res.status(201).json({ conversation: conv });
+  });
+
+  router.get('/api/messages/conversations/:id', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const conv = db.conversations.find((c) => c.id === req.params.id);
+    if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
+    if (conv.candidateId !== req.user.id && conv.recruiterId !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    const messages = db.messages.filter((m) => m.conversationId === conv.id);
+    return res.json({ conversation: conv, messages });
+  });
+
+  router.post('/api/messages/conversations/:id', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const conv = db.conversations.find((c) => c.id === req.params.id);
+    if (!conv) return res.status(404).json({ error: 'Conversation not found.' });
+    if (conv.candidateId !== req.user.id && conv.recruiterId !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    const body = String(req.body?.body || '').trim();
+    if (!body) return res.status(400).json({ error: 'Message body is required.' });
+    const msg = {
+      id: platformDb.uid('msg'),
+      conversationId: conv.id,
+      senderId: req.user.id,
+      senderName: req.user.name,
+      senderRole: req.user.role,
+      body,
+      readBy: [req.user.id],
+      createdAt: new Date().toISOString()
+    };
+    db.messages.push(msg);
+    conv.updatedAt = msg.createdAt;
+    const targetUserId = req.user.id === conv.candidateId ? conv.recruiterId : conv.candidateId;
+    if (targetUserId) {
+      realtimeHub.emitToUser(targetUserId, 'message:new', { conversationId: conv.id, message: msg });
+    }
+    platformDb.saveDb();
+    return res.status(201).json({ message: msg });
+  });
+
+  // ====== ADMIN CONTROL PANEL ======
+  const adminAuth = [requireAuth, requireRole('admin')];
+
+  router.get('/api/admin/dashboard', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    return res.json({
+      stats: {
+        users: db.users.length,
+        candidates: db.users.filter((u) => u.role === 'candidate').length,
+        employers: db.users.filter((u) => u.role === 'employer').length,
+        recruiters: db.recruiters.length,
+        companies: db.employerCompanies.length,
+        pendingVerifications: db.employerCompanies.filter((c) => c.verificationStatus === 'pending').length,
+        jobs: db.internalJobs.length,
+        pendingJobs: db.internalJobs.filter((j) => j.status === 'Pending Approval').length,
+        applications: db.applications.length,
+        openReports: db.jobReports.filter((r) => r.status === 'open').length
+      },
+      users: db.users.map(platformDb.sanitizeUser),
+      companies: db.employerCompanies,
+      recruiters: db.recruiters,
+      jobs: db.internalJobs,
+      reports: db.jobReports,
+      subscriptions: db.subscriptions,
+      auditLogs: db.auditLogs.slice(0, 100)
+    });
+  });
+
+  router.patch('/api/admin/users/:id/status', ...adminAuth, (req, res) => {
+    const user = platformDb.findUserById(req.params.id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    const status = req.body?.status === 'suspended' ? 'suspended' : 'active';
+    user.status = status;
+    user.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_USER_STATUS',
+      targetType: 'user',
+      targetId: user.id,
+      details: { status }
+    });
+    platformDb.saveDb();
+    return res.json({ user: platformDb.sanitizeUser(user) });
+  });
+
+  router.patch('/api/admin/companies/:id/verify', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const company = db.employerCompanies.find((c) => c.id === req.params.id);
+    if (!company) return res.status(404).json({ error: 'Company not found.' });
+    const allowed = ['verified', 'rejected', 'suspended', 'pending'];
+    const status = allowed.includes(req.body?.verificationStatus) ? req.body.verificationStatus : 'verified';
+    company.verificationStatus = status;
+    company.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_COMPANY_VERIFY',
+      targetType: 'company',
+      targetId: company.id,
+      details: { verificationStatus: status }
+    });
+    platformDb.saveDb();
+    return res.json({ company });
+  });
+
+  router.patch('/api/admin/recruiters/:id/status', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const rec = db.recruiters.find((r) => r.id === req.params.id);
+    if (!rec) return res.status(404).json({ error: 'Recruiter not found.' });
+    rec.status = req.body?.status === 'suspended' ? 'suspended' : 'active';
+    if (Array.isArray(req.body?.permissions)) rec.permissions = req.body.permissions;
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_RECRUITER_UPDATE',
+      targetType: 'recruiter',
+      targetId: rec.id,
+      details: { status: rec.status }
+    });
+    platformDb.saveDb();
+    return res.json({ recruiter: rec });
+  });
+
+  router.patch('/api/admin/jobs/:id/moderate', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const job = db.internalJobs.find((j) => j.id === req.params.id);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+    const allowed = ['Published', 'Rejected', 'Closed', 'Paused'];
+    if (allowed.includes(req.body?.status)) {
+      job.status = req.body.status;
+    }
+    if (req.body?.featured !== undefined) {
+      job.featured = Boolean(req.body.featured);
+    }
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_JOB_MODERATE',
+      targetType: 'job',
+      targetId: job.id,
+      details: { status: job.status, featured: job.featured }
+    });
+    if (job.created_by) {
+      const notif = platformDb.createNotification({
+        userId: job.created_by,
+        title: `Job ${job.status}`,
+        message: `Your job listing "${job.title}" is now ${job.status}.`,
+        type: job.status === 'Published' ? 'success' : 'info'
+      });
+      realtimeHub.emitToUser(job.created_by, 'job:moderated', { job });
+      realtimeHub.emitToUser(job.created_by, 'notification:new', { notification: notif });
+    }
+    platformDb.saveDb();
+    return res.json({ job });
+  });
+
+  router.patch('/api/admin/reports/:id', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const rep = db.jobReports.find((r) => r.id === req.params.id);
+    if (!rep) return res.status(404).json({ error: 'Report not found.' });
+    rep.status = req.body?.status || 'resolved';
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_REPORT_UPDATE',
+      targetType: 'report',
+      targetId: rep.id,
+      details: { status: rep.status }
+    });
+    platformDb.saveDb();
+    return res.json({ report: rep });
+  });
+
+  // Public company profile route (/companies/:slug)
+  router.get('/companies/:slug', (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'company.html'));
+  });
+
+  return router;
+}
+
+module.exports = createMarketplaceRouter;

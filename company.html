@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Company Profile - CareerHub India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>* { font-family: 'Poppins', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <a href="/home.html" class="flex items-center gap-2 font-bold text-slate-900">
+        <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center"><i class="fas fa-arrow-left text-xs"></i></span>
+        <span>CareerHub Jobs</span>
+      </a>
+      <div id="authContainer" class="flex items-center gap-2"></div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-6">
+    <div id="cmpErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+    <div id="cmpMain" class="hidden space-y-6">
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <img id="cmpLogo" src="" alt="" class="w-16 h-16 rounded-2xl border border-slate-200 object-contain bg-white p-1.5" />
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 id="cmpName" class="text-2xl font-extrabold text-slate-900">Company</h1>
+                <span id="cmpBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+              </div>
+              <p id="cmpMeta" class="text-sm text-slate-600 mt-1"></p>
+            </div>
+          </div>
+          <a id="cmpWebsite" href="#" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            Visit Website <i class="fas fa-external-link-alt ml-1"></i>
+          </a>
+        </div>
+        <p id="cmpAbout" class="text-sm text-slate-700 mt-4 leading-relaxed"></p>
+        <div id="cmpTags" class="flex flex-wrap gap-2 mt-4"></div>
+      </section>
+
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-4">Active Job Openings (<span id="cmpJobCount">0</span>)</h2>
+        <div id="cmpJobs" class="space-y-3"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/auth.js"></script>
+  <script>
+    const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const slug = new URLSearchParams(window.location.search).get('slug') || (pathParts[0] === 'companies' ? pathParts[1] : '');
+
+    async function loadCompany() {
+      const err = document.getElementById('cmpErr');
+      if (!slug) {
+        err.textContent = 'Company slug missing.';
+        err.classList.remove('hidden');
+        return;
+      }
+      const res = await fetch(`/api/marketplace/companies/${encodeURIComponent(slug)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        err.textContent = data.error || 'Company not found.';
+        err.classList.remove('hidden');
+        return;
+      }
+      const c = data.company;
+      const jobs = data.jobs || [];
+      document.getElementById('cmpMain').classList.remove('hidden');
+      document.getElementById('cmpName').textContent = c.officialName;
+      document.getElementById('cmpBadge').textContent = c.verificationStatus === 'verified' ? 'Verified Employer' : 'Verification Pending';
+      document.getElementById('cmpMeta').textContent = `${c.industry || 'Tech'} • ${c.headquarters || 'India'} • ${c.size || ''} employees`;
+      document.getElementById('cmpAbout').textContent = c.about || c.description || '';
+      const logo = document.getElementById('cmpLogo');
+      if (c.logoUrl) logo.src = c.logoUrl; else logo.classList.add('hidden');
+      const web = document.getElementById('cmpWebsite');
+      if (c.website) web.href = c.website; else web.classList.add('hidden');
+
+      const tags = [...(c.technologies || []), ...(c.benefits || []), ...(c.officeLocations || [])];
+      document.getElementById('cmpTags').innerHTML = tags.map((t) => `<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold">${esc(t)}</span>`).join('');
+      document.getElementById('cmpJobCount').textContent = jobs.length;
+      document.getElementById('cmpJobs').innerHTML = jobs.length
+        ? jobs.map((j) => `
+          <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">${esc(j.title)}</h3>
+              <p class="text-xs text-slate-600">${esc(j.location)} • ${esc(j.type)} • ${esc(j.salary || 'Competitive')}</p>
+            </div>
+            <a href="/home.html?companies=${encodeURIComponent(c.officialName)}" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Apply on CareerHub</a>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-slate-500">No active vacancies published right now.</p>';
+    }
+    document.addEventListener('DOMContentLoaded', loadCompany);
+  </script>
+</body>
+</html>

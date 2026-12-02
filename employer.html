@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employer & Recruiter Dashboard - CareerHub India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>* { font-family: 'Poppins', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a href="home.html" class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold"><i class="fas fa-briefcase text-sm"></i></a>
+        <div>
+          <span class="font-extrabold text-slate-900 text-sm sm:text-base">CareerHub Employer &amp; Recruiter</span>
+          <span id="empCompanyBadge" class="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Loading...</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a id="publicCompanyLink" href="#" target="_blank" class="hidden text-xs font-semibold text-blue-600 hover:underline">Public Profile →</a>
+        <a href="home.html" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Marketplace</a>
+        <div id="authContainer"></div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
+    <!-- Sidebar -->
+    <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm h-fit space-y-1 text-xs font-semibold" id="empSidebar">
+      <button type="button" data-sec="overview" class="w-full text-left px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 flex items-center gap-2"><i class="fas fa-chart-pie w-4"></i> Overview</button>
+      <button type="button" data-sec="company" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-building w-4"></i> Company Profile</button>
+      <button type="button" data-sec="post-job" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-plus-circle w-4"></i> Post a Job</button>
+      <button type="button" data-sec="manage-jobs" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-list w-4"></i> Manage Jobs</button>
+      <button type="button" data-sec="ats" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-columns w-4"></i> Applications &amp; ATS</button>
+      <button type="button" data-sec="candidates" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-users w-4"></i> Candidate Search</button>
+      <button type="button" data-sec="interviews" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-calendar-alt w-4"></i> Interviews</button>
+      <button type="button" data-sec="assessments" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-code w-4"></i> Assessments</button>
+      <button type="button" data-sec="messages" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-comments w-4"></i> Messages</button>
+      <button type="button" data-sec="team" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-user-friends w-4"></i> Team Members</button>
+      <button type="button" data-sec="billing" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-credit-card w-4"></i> Subscription Plans</button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="lg:col-span-4 space-y-6">
+      <div id="empAuthError" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+
+      <!-- Overview & Analytics -->
+      <section data-panel="overview" class="space-y-6">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="empMetricsGrid"></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900 mb-3">Real-Time Hiring Pipeline Breakdown</h2>
+          <div id="empPipelineBars" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- Company Profile -->
+      <section data-panel="company" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Company Profile Management</h2>
+        <form id="empCompanyForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <input id="cmpOfficialName" placeholder="Official Company Name" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpWebsite" placeholder="Company Website" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpIndustry" placeholder="Industry" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpSize" placeholder="Company Size" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpHq" placeholder="Headquarters" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpFounded" placeholder="Founded Year" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpTech" placeholder="Technologies (comma-separated)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="cmpBenefits" placeholder="Benefits (comma-separated)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <textarea id="cmpAbout" rows="3" placeholder="About Company" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+          <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">Save Company Profile</button>
+        </form>
+      </section>
+
+      <!-- Post a Job -->
+      <section data-panel="post-job" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Post a Job on CareerHub</h2>
+        <form id="empPostJobForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <input id="pjTitle" required placeholder="Job Title *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjDepartment" placeholder="Department (Engineering)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjCategory" placeholder="Category (Technology)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjLocation" required placeholder="Location (Bengaluru / Remote India) *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <select id="pjType" class="px-3 py-2 border border-slate-300 rounded-lg"><option>Full-Time</option><option>Internship</option><option>Contract</option><option>Part-Time</option></select>
+          <select id="pjWorkMode" class="px-3 py-2 border border-slate-300 rounded-lg"><option>Hybrid</option><option>Work from Office</option><option>Remote</option></select>
+          <input id="pjExp" placeholder="Experience (0–2 Years / Fresher)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjSalMin" type="number" placeholder="Min Salary (LPA)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjSalMax" type="number" placeholder="Max Salary (LPA)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjSkills" placeholder="Required Skills (React, Node.js, SQL)" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="pjDeadline" type="date" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <textarea id="pjDesc" required rows="3" placeholder="Job Description & Responsibilities *" class="sm:col-span-3 px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+          <select id="pjStatus" class="px-3 py-2 border border-slate-300 rounded-lg">
+            <option value="Published">Publish Immediately</option>
+            <option value="Pending Approval">Submit for Admin Approval</option>
+            <option value="Draft">Save as Draft</option>
+          </select>
+          <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">Save Job Listing</button>
+        </form>
+      </section>
+
+      <!-- Manage Jobs -->
+      <section data-panel="manage-jobs" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Manage Company Jobs</h2>
+        <div id="empJobsList" class="space-y-3 text-xs"></div>
+      </section>
+
+      <!-- Applications & Kanban ATS -->
+      <section data-panel="ats" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Kanban Applicant Tracking System (ATS)</h2>
+        <div id="empKanbanBoard" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs"></div>
+      </section>
+
+      <!-- Candidate Search -->
+      <section data-panel="candidates" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <input id="candSearchQ" placeholder="Search applicant name, skills, university..." class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+          <button type="button" onclick="searchCompanyCandidates()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">Search Applicants</button>
+        </div>
+        <div id="empCandResults" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Interviews -->
+      <section data-panel="interviews" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Interview Scheduling</h2>
+        <form id="empInterviewForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs border-b border-slate-200 pb-4">
+          <input id="intvAppId" required placeholder="Application ID (APP-...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <select id="intvType" class="px-3 py-2 border border-slate-300 rounded-lg">
+            <option>Technical Interview</option><option>HR Interview</option><option>Managerial Interview</option><option>Video Interview</option><option>Phone Interview</option><option>In-Person Interview</option>
+          </select>
+          <input id="intvInterviewer" placeholder="Interviewer Name" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="intvDate" type="date" required class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="intvStart" type="time" required class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="intvLink" placeholder="Authorized Meeting Link (optional)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <button type="submit" class="sm:col-span-3 py-2 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700">Schedule Interview &amp; Notify Candidate</button>
+        </form>
+        <div id="empInterviewsList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Assessments -->
+      <section data-panel="assessments" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Online Assessments</h2>
+        <form id="empAsmForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs border-b border-slate-200 pb-4">
+          <input id="asmTitle" required placeholder="Assessment Title (e.g. DSA & React Test)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="asmDeadline" type="date" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <button type="submit" class="py-2 rounded-lg bg-blue-600 text-white font-bold">Create Assessment</button>
+        </form>
+        <div id="empAsmList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Messages -->
+      <section data-panel="messages" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Candidate Messaging</h2>
+        <form id="empMsgStartForm" class="flex flex-wrap gap-2 text-xs border-b border-slate-200 pb-4">
+          <input id="msgAppId" required placeholder="Application ID (APP-...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="msgBody" required placeholder="Write message to candidate..." class="flex-1 px-3 py-2 border border-slate-300 rounded-lg" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold">Send Message</button>
+        </form>
+        <div id="empConversations" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Team -->
+      <section data-panel="team" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold text-slate-900">Company Team Members</h2>
+        <div id="empTeamList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- Billing / Subscriptions -->
+      <section data-panel="billing" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Subscription Architecture (Billing Inactive)</h2>
+        <p class="text-xs text-slate-600">Current Plan: <strong id="empCurrentPlan">Free Employer</strong> • Live payment collection is disabled until explicitly enabled.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div class="p-4 rounded-xl border-2 border-blue-600 bg-blue-50/40"><h3 class="font-extrabold">Free Employer</h3><p class="mt-1 text-slate-600">Up to 5 active jobs &amp; basic ATS.</p></div>
+          <div class="p-4 rounded-xl border border-slate-200"><h3 class="font-extrabold">Professional Employer</h3><p class="mt-1 text-slate-600">Unlimited jobs, analytics &amp; interview scheduler.</p></div>
+          <div class="p-4 rounded-xl border border-slate-200"><h3 class="font-extrabold">Enterprise</h3><p class="mt-1 text-slate-600">Multi-recruiter RBAC &amp; bulk hiring reports.</p></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="auth.js"></script>
+  <script src="employer.js"></script>
+</body>
+</html>
