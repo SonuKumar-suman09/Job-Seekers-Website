@@ -775,6 +775,12 @@ function saveDraftOrSubmitApplication({
     if (!personal.fullName || !personal.email || !personal.phone) {
       throw new Error('Full Name, Email Address, and Phone Number are required.');
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(personal.email).trim())) {
+      throw new Error('Please enter a valid email address.');
+    }
+    if (String(personal.phone).replace(/\D/g, '').length < 8) {
+      throw new Error('Please enter a valid phone number.');
+    }
     if (!submittedData.consentAccepted) {
       throw new Error('You must accept the declaration checkbox before submitting.');
     }

@@ -562,6 +562,13 @@ app.get('/api/applications', requireAuth, (req, res) => {
   return res.json({ applications, counts });
 });
 
+app.get('/api/applications/draft/:jobId', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const drafts = platformDb.listApplicationsForUser(req.user.id, 'Draft');
+  const draft = drafts.find((d) => String(d.job_id) === String(req.params.jobId)) || null;
+  return res.json({ draft });
+});
+
 app.get('/api/applications/:id', requireAuth, (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const appRecord = platformDb.getApplicationByIdForActor(req.params.id, req.user);

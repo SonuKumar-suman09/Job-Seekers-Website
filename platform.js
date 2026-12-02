@@ -145,139 +145,603 @@
         }
     }
 
-    // ====== IN-PLATFORM APPLICATION MODAL ======
+    // ====== 5-STEP GUIDED IN-PLATFORM APPLICATION WIZARD ======
+    const WIZARD_STEPS = [
+        { num: 1, short: 'Personal', title: 'Personal Information', subtitle: 'Tell us about yourself' },
+        { num: 2, short: 'Education & Pro', title: 'Education & Professional Details', subtitle: 'Academic background, experience & skills' },
+        { num: 3, short: 'Resume & Docs', title: 'Resume & Documents', subtitle: 'Upload or select your resume (PDF, DOC, DOCX)' },
+        { num: 4, short: 'Job Questions', title: 'Job-Specific Questions', subtitle: 'Role alignment, compensation & screening' },
+        { num: 5, short: 'Review & Submit', title: 'Review & Submit', subtitle: 'Verify all details before final submission' }
+    ];
+
     let currentModalJob = null;
     let userResumesCache = [];
+    let currentStep = 1;
+    let autoSaveTimer = null;
+    let isSubmittingWizard = false;
+    let wizardState = createEmptyWizardState();
+
+    function createEmptyWizardState() {
+        return {
+            personal: { fullName: '', email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '' },
+            education: { highestQualification: 'B.Tech', university: '', degree: '', specialization: '', graduationYear: '2025', cgpa: '' },
+            professional: { experienceLevel: 'Fresher', employmentStatus: 'Actively Looking', skills: [], workExperienceSummary: '', previousInternship: '' },
+            resumeId: null,
+            coverLetter: '',
+            coverLetterFileName: '',
+            questions: { whyThisJob: '', relevantExperience: '', expectedSalary: '', noticePeriod: 'Immediate', workModePreference: 'Hybrid', screeningAnswers: {} },
+            saveToProfile: true,
+            consentAccepted: false
+        };
+    }
 
     function ensureApplicationModalDom() {
         if (document.getElementById('chApplyModal')) return;
         const wrap = document.createElement('div');
         wrap.id = 'chApplyModal';
-        wrap.className = 'fixed inset-0 z-[70] hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6';
+        wrap.className = 'fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 md:p-6';
         wrap.innerHTML = `
-            <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
-                    <div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 mb-1">
-                            <i class="fas fa-shield-alt"></i> Apply Directly on CareerHub
-                        </span>
-                        <h2 id="chApplyJobTitle" class="text-lg font-extrabold text-slate-900">Job Application</h2>
-                        <p id="chApplyJobMeta" class="text-xs text-slate-600"></p>
+            <div class="bg-white w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+                <!-- Header + Progress -->
+                <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-slate-50 shrink-0 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span id="chWizardStepPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">Step 1 of 5</span>
+                                <span id="chWizardRestoredBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Draft Restored</span>
+                            </div>
+                            <h2 id="chApplyJobTitle" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Apply for Role</h2>
+                            <p id="chApplyJobMeta" class="text-xs text-slate-600 truncate"></p>
+                        </div>
+                        <button type="button" id="chApplyCloseBtn" aria-label="Close application wizard" class="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-                    <button type="button" id="chApplyCloseBtn" class="w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center">
-                        <i class="fas fa-times"></i>
-                    </button>
+
+                    <!-- 5-Segment Progress Bar -->
+                    <div id="chWizardBars" class="grid grid-cols-5 gap-1.5"></div>
+
+                    <!-- Step Indicators -->
+                    <div id="chWizardIndicators" class="flex items-center justify-between gap-1 overflow-x-auto pb-0.5"></div>
                 </div>
 
-                <form id="chApplyForm" class="flex-1 overflow-y-auto p-5 space-y-5">
-                    <div id="chApplyError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
-                    <div id="chApplySuccess" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-2"></div>
+                <!-- Step Body -->
+                <div id="chWizardBody" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                    <div id="chApplyError" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
+                    <div id="chApplySuccess" class="hidden"></div>
 
-                    <div id="chApplyFieldsWrap" class="space-y-5">
-                        <!-- Personal Info -->
-                        <section class="space-y-3">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-600">1. Personal Information</h3>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label><input id="appFullName" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label><input id="appEmail" type="email" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label><input id="appPhone" required placeholder="+91 98765 43210" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Current Location *</label><input id="appLocation" required placeholder="Bengaluru, India" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn Profile</label><input id="appLinkedin" placeholder="https://linkedin.com/in/..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">GitHub Profile</label><input id="appGithub" placeholder="https://github.com/..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">Portfolio Website</label><input id="appPortfolio" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                            </div>
-                        </section>
-
-                        <!-- Education -->
-                        <section class="space-y-3">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-600">2. Education</h3>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Highest Qualification</label><input id="appQualification" placeholder="B.Tech / MCA" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">University / College</label><input id="appUniversity" placeholder="IIT / NIT / State Univ" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Graduation Year</label><input id="appGradYear" placeholder="2025" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Degree</label><input id="appDegree" placeholder="B.Tech" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Specialization</label><input id="appSpecialization" placeholder="Computer Science" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">CGPA / Percentage</label><input id="appCgpa" placeholder="8.5 CGPA" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                            </div>
-                        </section>
-
-                        <!-- Professional -->
-                        <section class="space-y-3">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-600">3. Professional Information</h3>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Experience Level</label><input id="appExpLevel" placeholder="Fresher / 1-3 Years" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Employment Status</label><input id="appEmpStatus" placeholder="Actively Looking" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Notice Period</label><input id="appNotice" placeholder="Immediate / 30 days" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">Relevant Skills (comma-separated)</label><input id="appSkills" placeholder="React, Node.js, SQL, Python" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Previous Internship</label><input id="appInternship" placeholder="Company / Role" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Current Salary (Optional)</label><input id="appCurrentSalary" placeholder="₹6 LPA" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Expected Salary</label><input id="appExpectedSalary" placeholder="₹10-14 LPA" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                            </div>
-                        </section>
-
-                        <!-- Resume -->
-                        <section class="space-y-3">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-600">4. Resume (PDF / DOCX, max 5 MB) *</h3>
-                            <div id="chResumeList" class="space-y-2"></div>
-                            <div class="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50">
-                                <input id="chResumeFileInput" type="file" accept=".pdf,.doc,.docx" class="text-xs" />
-                                <button type="button" id="chUploadResumeBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
-                                    Upload & Select Resume
-                                </button>
-                            </div>
-                        </section>
-
-                        <!-- Additional -->
-                        <section class="space-y-3">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-600">5. Additional Details</h3>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Cover Letter</label><textarea id="appCoverLetter" rows="3" placeholder="Brief introduction..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Why do you want this job?</label><textarea id="appMotivation" rows="2" placeholder="Share what excites you about this role..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
-                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Additional Information</label><input id="appExtraInfo" placeholder="Availability, certifications, etc." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" /></div>
-                            <label class="flex items-center gap-2 text-xs text-slate-700">
-                                <input id="appSaveProfile" type="checkbox" checked class="rounded" />
-                                Save personal, education, and professional details to my profile for future applications
-                            </label>
-                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                                <input id="appConsent" type="checkbox" required class="rounded" />
-                                I confirm that all submitted information is accurate and authorize CareerHub to share it with the hiring team for this role. *
-                            </label>
-                        </section>
+                    <div id="chWizardStepHeader" class="pb-2 border-b border-slate-100">
+                        <p id="chWizardStepEyebrow" class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600"></p>
+                        <h3 id="chWizardStepHeading" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5"></h3>
                     </div>
 
-                    <div id="chApplyPreviewBox" class="hidden p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-2 text-xs text-slate-800"></div>
-                </form>
+                    <!-- Step 1: Personal -->
+                    <div id="chStep1" class="ch-step space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-600">*</span></label><input id="wizFullName" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Your full name" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email Address <span class="text-rose-600">*</span></label><input id="wizEmail" type="email" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="you@example.com" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number <span class="text-rose-600">*</span></label><input id="wizPhone" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="+91 98765 43210" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Current Location <span class="text-rose-600">*</span></label><input id="wizLocation" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Bengaluru, Karnataka" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn Profile <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizLinkedin" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://linkedin.com/in/..." /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">GitHub Profile <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizGithub" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://github.com/..." /></div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">Portfolio Website <span class="text-slate-400 font-normal">(Optional)</span></label><input id="wizPortfolio" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://yourportfolio.dev" /></div>
+                        </div>
+                    </div>
 
-                <div id="chApplyFooter" class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-                    <button type="button" id="chSaveDraftBtn" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">
-                        Save as Draft
-                    </button>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="chPreviewBtn" class="px-4 py-2 rounded-lg border border-blue-600 text-blue-600 font-semibold text-xs sm:text-sm hover:bg-blue-50">
-                            Preview Application
-                        </button>
-                        <button type="submit" form="chApplyForm" id="chSubmitApplyBtn" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-sm">
-                            Submit Application
-                        </button>
+                    <!-- Step 2: Education & Professional -->
+                    <div id="chStep2" class="ch-step hidden space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Highest Education <span class="text-rose-600">*</span></label>
+                                <select id="wizQualification" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="B.Tech">B.Tech</option><option value="B.E.">B.E.</option><option value="BCA">BCA</option><option value="MCA">MCA</option>
+                                    <option value="M.Tech">M.Tech</option><option value="B.Sc">B.Sc</option><option value="M.Sc">M.Sc</option><option value="MBA">MBA</option>
+                                    <option value="Diploma">Diploma</option><option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">College / University <span class="text-rose-600">*</span></label><input id="wizUniversity" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="IIT / NIT / University Name" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Degree</label><input id="wizDegree" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="B.Tech in CSE" /></div>
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Specialization</label><input id="wizSpecialization" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Computer Science / AI" /></div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Graduation Year</label>
+                                <select id="wizGradYear" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                    <option value="2028">2028</option><option value="2027">2027</option><option value="2026">2026</option>
+                                    <option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022 or earlier</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Experience Level <span class="text-rose-600">*</span></label>
+                                <select id="wizExpLevel" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                    <option value="Fresher">Fresher (0 Years)</option><option value="Internship">Internship</option>
+                                    <option value="0–1 Years">0–1 Years</option><option value="0–2 Years">0–2 Years</option>
+                                    <option value="1–3 Years">1–3 Years</option><option value="3–5 Years">3–5 Years</option>
+                                    <option value="5–8 Years">5–8 Years</option><option value="8+ Years">8+ Years</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Current Employment Status</label>
+                                <select id="wizEmpStatus" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                    <option value="Student / Fresher">Student / Fresher</option>
+                                    <option value="Actively Looking">Actively Looking</option>
+                                    <option value="Employed - Open to Offers">Employed - Open to Offers</option>
+                                    <option value="Immediate Joiner">Immediate Joiner</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Skills Chips -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-semibold text-slate-700">Technical Skills <span class="text-rose-600">*</span></label>
+                            <div id="wizSkillsChips" class="flex flex-wrap gap-1.5"></div>
+                            <div class="flex gap-2">
+                                <input id="wizSkillInput" class="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Type a skill (e.g. React, Python) and press Add" />
+                                <button type="button" id="wizAddSkillBtn" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Add</button>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 pt-1" id="wizQuickSkills">
+                                ${['React', 'Node.js', 'Python', 'Java', 'SQL', 'TypeScript', 'AWS', 'Machine Learning'].map((sk) =>
+                                    `<button type="button" data-quick-skill="${sk}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-[11px] font-semibold border border-slate-200">+ ${sk}</button>`
+                                ).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Relevant Work Experience (hidden for Fresher/Internship) -->
+                        <div id="wizExpSummaryWrap" class="hidden">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Relevant Work Experience</label>
+                            <textarea id="wizWorkExp" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Summarize your past roles, key projects, and measurable impact..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Resume & Documents -->
+                    <div id="chStep3" class="ch-step hidden space-y-4">
+                        <div id="wizDropZone" class="p-5 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/40 hover:bg-blue-50/70 transition text-center cursor-pointer space-y-2">
+                            <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto"><i class="fas fa-cloud-upload-alt text-lg"></i></div>
+                            <p class="text-sm font-bold text-slate-800">Drag &amp; drop your resume here, or click to browse</p>
+                            <p class="text-xs text-slate-500">PDF, DOC, or DOCX • Max 5 MB • Stored privately with signed access</p>
+                            <input id="chResumeFileInput" type="file" accept=".pdf,.doc,.docx" class="hidden" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Saved Resumes</h4>
+                            <div id="chResumeList" class="space-y-2"></div>
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs font-semibold text-slate-700">Cover Letter <span class="text-slate-400 font-normal">(Optional)</span></label>
+                                <label class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">
+                                    <i class="fas fa-paperclip mr-1"></i>Attach File
+                                    <input id="wizCoverFile" type="file" accept=".pdf,.doc,.docx,.txt" class="hidden" />
+                                </label>
+                            </div>
+                            <p id="wizCoverFileName" class="hidden text-xs text-emerald-700 font-semibold"></p>
+                            <textarea id="wizCoverLetter" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Optional note to the hiring manager..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Job-Specific Questions -->
+                    <div id="chStep4" class="ch-step hidden space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Why are you interested in this position? <span class="text-rose-600">*</span></label>
+                            <textarea id="wizWhyJob" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Share what excites you about this role and company..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">What relevant skills or experience do you have? <span class="text-rose-600">*</span></label>
+                            <textarea id="wizRelExp" rows="3" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="Highlight projects, internships, or production experience matching this job..."></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Expected Salary (INR)</label><input id="wizExpectedSalary" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm" placeholder="e.g. ₹10–14 LPA" /></div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Notice Period / Availability</label>
+                                <select id="wizNoticePeriod" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                                    <option value="Immediate">Immediate</option><option value="15 Days">15 Days</option>
+                                    <option value="30 Days">30 Days</option><option value="60 Days">60 Days</option><option value="90 Days">90 Days</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work Mode Preference</label>
+                            <div class="flex flex-wrap gap-2" id="wizWorkModeRadios">
+                                ${['Remote', 'Hybrid', 'Work from Office', 'Flexible'].map((m) => `
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                                        <input type="radio" name="wizWorkMode" value="${m}" /> ${m}
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div id="wizCustomScreeningWrap" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Step 5: Review & Submit -->
+                    <div id="chStep5" class="ch-step hidden space-y-4">
+                        <div id="wizReviewSummary" class="space-y-3"></div>
+                        <label class="flex items-start gap-2.5 text-xs text-slate-700 pt-1">
+                            <input id="wizSaveProfile" type="checkbox" checked class="mt-0.5 rounded" />
+                            <span>Save my personal, education, and skills information to my CareerHub profile for future applications.</span>
+                        </label>
+                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs font-semibold text-slate-800">
+                            <input id="wizConsent" type="checkbox" class="mt-0.5 rounded" />
+                            <span>I confirm that all information provided in this application is accurate and complete. <span class="text-rose-600">*</span></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Sticky Footer -->
+                <div id="chApplyFooter" class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 shrink-0 space-y-2">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span id="chDraftStatusText" class="text-slate-500 font-medium">Draft saved automatically</span>
+                        <span id="chProgressBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Progress 20%</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="chWizBackBtn" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">
+                                ← Back
+                            </button>
+                            <button type="button" id="chSaveDraftBtn" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">
+                                Save Draft
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <button type="button" id="chWizNextBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm">
+                                Continue →
+                            </button>
+                            <button type="button" id="chWizSubmitBtn" class="hidden px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm">
+                                Submit Application
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         `;
         document.body.appendChild(wrap);
 
+        // Bind events
         document.getElementById('chApplyCloseBtn').addEventListener('click', closeApplicationModal);
-        document.getElementById('chUploadResumeBtn').addEventListener('click', handleInlineResumeUpload);
-        document.getElementById('chSaveDraftBtn').addEventListener('click', () => submitApplicationForm(true));
-        document.getElementById('chPreviewBtn').addEventListener('click', toggleApplicationPreview);
-        document.getElementById('chApplyForm').addEventListener('submit', (e) => {
+        document.getElementById('chWizBackBtn').addEventListener('click', () => goToStep(currentStep - 1, false));
+        document.getElementById('chWizNextBtn').addEventListener('click', () => {
+            syncDomToState();
+            if (validateStep(currentStep)) {
+                scheduleAutoDraftSave();
+                goToStep(currentStep + 1, false);
+            }
+        });
+        document.getElementById('chSaveDraftBtn').addEventListener('click', () => {
+            syncDomToState();
+            submitApplicationForm(true, false);
+        });
+        document.getElementById('chWizSubmitBtn').addEventListener('click', () => {
+            syncDomToState();
+            if (validateStep(5)) submitApplicationForm(false, false);
+        });
+
+        // Skills builder
+        const addSkillFromInput = () => {
+            const inp = document.getElementById('wizSkillInput');
+            const val = (inp?.value || '').trim();
+            if (!val) return;
+            if (!wizardState.professional.skills.some((s) => s.toLowerCase() === val.toLowerCase())) {
+                wizardState.professional.skills.push(val);
+                renderSkillChips();
+                scheduleAutoDraftSave();
+            }
+            inp.value = '';
+        };
+        document.getElementById('wizAddSkillBtn').addEventListener('click', addSkillFromInput);
+        document.getElementById('wizSkillInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); addSkillFromInput(); }
+        });
+        document.querySelectorAll('[data-quick-skill]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const sk = btn.getAttribute('data-quick-skill');
+                if (sk && !wizardState.professional.skills.some((s) => s.toLowerCase() === sk.toLowerCase())) {
+                    wizardState.professional.skills.push(sk);
+                    renderSkillChips();
+                    scheduleAutoDraftSave();
+                }
+            });
+        });
+
+        // Experience level conditional field
+        document.getElementById('wizExpLevel').addEventListener('change', (e) => {
+            const isFresher = e.target.value === 'Fresher' || e.target.value === 'Internship';
+            document.getElementById('wizExpSummaryWrap').classList.toggle('hidden', isFresher);
+        });
+
+        // Drag & drop + file input
+        const dropZone = document.getElementById('wizDropZone');
+        const fileInp = document.getElementById('chResumeFileInput');
+        dropZone.addEventListener('click', () => fileInp.click());
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-blue-600', 'bg-blue-100/50'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-blue-600', 'bg-blue-100/50'); });
+        dropZone.addEventListener('drop', (e) => {
             e.preventDefault();
-            submitApplicationForm(false);
+            dropZone.classList.remove('border-blue-600', 'bg-blue-100/50');
+            if (e.dataTransfer?.files?.[0]) handleResumeFile(e.dataTransfer.files[0]);
+        });
+        fileInp.addEventListener('change', () => {
+            if (fileInp.files?.[0]) handleResumeFile(fileInp.files[0]);
+        });
+
+        // Optional cover letter file
+        document.getElementById('wizCoverFile').addEventListener('change', (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            wizardState.coverLetterFileName = f.name;
+            const lbl = document.getElementById('wizCoverFileName');
+            lbl.textContent = `Attached: ${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)`;
+            lbl.classList.remove('hidden');
+            scheduleAutoDraftSave();
+        });
+
+        // Auto-save on input changes
+        document.getElementById('chWizardBody').addEventListener('input', () => {
+            syncDomToState();
+            scheduleAutoDraftSave();
         });
     }
 
     function closeApplicationModal() {
         const modal = document.getElementById('chApplyModal');
         if (modal) modal.classList.add('hidden');
+        clearTimeout(autoSaveTimer);
         currentModalJob = null;
+    }
+
+    function renderWizardChrome() {
+        const meta = WIZARD_STEPS[currentStep - 1];
+        document.getElementById('chWizardStepPill').textContent = `Step ${currentStep} of 5`;
+        document.getElementById('chWizardStepEyebrow').textContent = meta.title.toUpperCase();
+        document.getElementById('chWizardStepHeading').textContent = meta.subtitle;
+
+        const pct = currentStep * 20;
+        document.getElementById('chProgressBadge').textContent = `Progress ${pct}%`;
+
+        document.getElementById('chWizardBars').innerHTML = WIZARD_STEPS.map((s) => `
+            <div class="h-1.5 rounded-full transition-all duration-300 ${s.num < currentStep ? 'bg-emerald-500' : s.num === currentStep ? 'bg-blue-600' : 'bg-slate-200'}"></div>
+        `).join('');
+
+        document.getElementById('chWizardIndicators').innerHTML = WIZARD_STEPS.map((s) => {
+            const done = s.num < currentStep;
+            const active = s.num === currentStep;
+            return `
+                <button type="button" data-jump-step="${s.num}" ${s.num <= currentStep ? '' : 'disabled'}
+                    class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${active ? 'bg-blue-50 text-blue-700' : done ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-400 cursor-default'}">
+                    <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-emerald-500 text-white' : active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'}">
+                        ${done ? '✓' : s.num}
+                    </span>
+                    <span class="hidden sm:inline">${s.short}</span>
+                </button>
+            `;
+        }).join('');
+
+        document.querySelectorAll('[data-jump-step]').forEach((b) => {
+            b.addEventListener('click', () => {
+                const target = Number(b.getAttribute('data-jump-step'));
+                if (target < currentStep) {
+                    syncDomToState();
+                    goToStep(target, false);
+                }
+            });
+        });
+
+        for (let i = 1; i <= 5; i++) {
+            document.getElementById(`chStep${i}`)?.classList.toggle('hidden', i !== currentStep);
+        }
+        document.getElementById('chWizBackBtn').classList.toggle('hidden', currentStep === 1);
+        document.getElementById('chWizNextBtn').classList.toggle('hidden', currentStep === 5);
+        document.getElementById('chWizSubmitBtn').classList.toggle('hidden', currentStep !== 5);
+    }
+
+    function goToStep(step, skipReview = false) {
+        currentStep = Math.max(1, Math.min(5, step));
+        document.getElementById('chApplyError')?.classList.add('hidden');
+        if (currentStep === 5 && !skipReview) renderReviewSummary();
+        renderWizardChrome();
+        const body = document.getElementById('chWizardBody');
+        if (body) body.scrollTop = 0;
+    }
+
+    function showWizardError(msg) {
+        const box = document.getElementById('chApplyError');
+        if (!box) return;
+        box.textContent = msg;
+        box.classList.remove('hidden');
+        document.getElementById('chWizardBody')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function validateStep(step) {
+        if (step === 1) {
+            const p = wizardState.personal;
+            if (!p.fullName || !p.email || !p.phone || !p.location) {
+                showWizardError('Please fill in Full Name, Email Address, Phone Number, and Current Location.');
+                return false;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) {
+                showWizardError('Please enter a valid email address.');
+                return false;
+            }
+            if (p.phone.replace(/\D/g, '').length < 8) {
+                showWizardError('Please enter a valid phone number (at least 8 digits).');
+                return false;
+            }
+        } else if (step === 2) {
+            if (!wizardState.education.highestQualification || !wizardState.education.university) {
+                showWizardError('Please enter your Highest Education and College / University.');
+                return false;
+            }
+            if (wizardState.professional.skills.length === 0) {
+                showWizardError('Please add at least one technical skill.');
+                return false;
+            }
+        } else if (step === 3) {
+            if (!wizardState.resumeId) {
+                showWizardError('Please upload or select a resume before continuing.');
+                return false;
+            }
+        } else if (step === 4) {
+            if (!wizardState.questions.whyThisJob || !wizardState.questions.relevantExperience) {
+                showWizardError('Please answer why you are interested in this position and your relevant skills/experience.');
+                return false;
+            }
+            const customQs = Array.isArray(currentModalJob?.screeningQuestions) ? currentModalJob.screeningQuestions : [];
+            for (let idx = 0; idx < customQs.length; idx++) {
+                const q = customQs[idx];
+                if (q.required && !String(wizardState.questions.screeningAnswers[`q_${idx}`] || '').trim()) {
+                    showWizardError(`Please answer required screening question: "${q.question || q.label}"`);
+                    return false;
+                }
+            }
+        } else if (step === 5) {
+            if (!wizardState.consentAccepted) {
+                showWizardError('Please confirm the accuracy declaration checkbox before submitting.');
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function renderSkillChips() {
+        const host = document.getElementById('wizSkillsChips');
+        if (!host) return;
+        host.innerHTML = wizardState.professional.skills.map((sk, idx) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
+                ${escapeSafe(sk)}
+                <button type="button" data-rm-skill="${idx}" class="hover:text-rose-600 font-bold">×</button>
+            </span>
+        `).join('');
+        host.querySelectorAll('[data-rm-skill]').forEach((b) => {
+            b.addEventListener('click', () => {
+                wizardState.professional.skills.splice(Number(b.getAttribute('data-rm-skill')), 1);
+                renderSkillChips();
+                scheduleAutoDraftSave();
+            });
+        });
+    }
+
+    function renderScreeningQuestions() {
+        const host = document.getElementById('wizCustomScreeningWrap');
+        if (!host) return;
+        const qs = Array.isArray(currentModalJob?.screeningQuestions) ? currentModalJob.screeningQuestions : [];
+        if (!qs.length) { host.innerHTML = ''; return; }
+        host.innerHTML = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 pt-2 border-t border-slate-100">Employer Screening Questions</h4>` + qs.map((q, idx) => {
+            const key = `q_${idx}`;
+            const cur = wizardState.questions.screeningAnswers[key] || '';
+            const reqMark = q.required ? '<span class="text-rose-600">*</span>' : '';
+            if (q.type === 'select' && Array.isArray(q.options)) {
+                return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${escapeSafe(q.question || q.label)} ${reqMark}</label>
+                    <select data-sq="${key}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm bg-white">${q.options.map((o) => `<option value="${escapeSafe(o)}" ${cur === o ? 'selected' : ''}>${escapeSafe(o)}</option>`).join('')}</select></div>`;
+            }
+            return `<div><label class="block text-xs font-semibold text-slate-700 mb-1">${escapeSafe(q.question || q.label)} ${reqMark}</label>
+                <input data-sq="${key}" value="${escapeSafe(cur)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm" /></div>`;
+        }).join('');
+    }
+
+    function syncDomToState() {
+        const val = (id) => (document.getElementById(id)?.value || '').trim();
+        wizardState.personal = {
+            fullName: val('wizFullName'),
+            email: val('wizEmail'),
+            phone: val('wizPhone'),
+            location: val('wizLocation'),
+            linkedin: val('wizLinkedin'),
+            github: val('wizGithub'),
+            portfolio: val('wizPortfolio')
+        };
+        wizardState.education = {
+            highestQualification: val('wizQualification'),
+            university: val('wizUniversity'),
+            degree: val('wizDegree'),
+            specialization: val('wizSpecialization'),
+            graduationYear: val('wizGradYear'),
+            cgpa: wizardState.education.cgpa || ''
+        };
+        wizardState.professional.experienceLevel = val('wizExpLevel') || 'Fresher';
+        wizardState.professional.employmentStatus = val('wizEmpStatus') || 'Actively Looking';
+        wizardState.professional.workExperienceSummary = val('wizWorkExp');
+
+        const selectedRes = document.querySelector('input[name="selectedResumeId"]:checked')?.value;
+        if (selectedRes) wizardState.resumeId = selectedRes;
+        wizardState.coverLetter = val('wizCoverLetter');
+
+        wizardState.questions.whyThisJob = val('wizWhyJob');
+        wizardState.questions.relevantExperience = val('wizRelExp');
+        wizardState.questions.expectedSalary = val('wizExpectedSalary');
+        wizardState.questions.noticePeriod = val('wizNoticePeriod') || 'Immediate';
+        const wm = document.querySelector('input[name="wizWorkMode"]:checked')?.value;
+        if (wm) wizardState.questions.workModePreference = wm;
+
+        document.querySelectorAll('[data-sq]').forEach((el) => {
+            wizardState.questions.screeningAnswers[el.getAttribute('data-sq')] = el.value.trim();
+        });
+
+        wizardState.saveToProfile = Boolean(document.getElementById('wizSaveProfile')?.checked);
+        wizardState.consentAccepted = Boolean(document.getElementById('wizConsent')?.checked);
+    }
+
+    function applyStateToDom() {
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        set('wizFullName', wizardState.personal.fullName);
+        set('wizEmail', wizardState.personal.email);
+        set('wizPhone', wizardState.personal.phone);
+        set('wizLocation', wizardState.personal.location);
+        set('wizLinkedin', wizardState.personal.linkedin);
+        set('wizGithub', wizardState.personal.github);
+        set('wizPortfolio', wizardState.personal.portfolio);
+
+        set('wizQualification', wizardState.education.highestQualification || 'B.Tech');
+        set('wizUniversity', wizardState.education.university);
+        set('wizDegree', wizardState.education.degree);
+        set('wizSpecialization', wizardState.education.specialization);
+        set('wizGradYear', wizardState.education.graduationYear || '2025');
+        set('wizExpLevel', wizardState.professional.experienceLevel || 'Fresher');
+        set('wizEmpStatus', wizardState.professional.employmentStatus || 'Actively Looking');
+        set('wizWorkExp', wizardState.professional.workExperienceSummary);
+
+        const isFresher = wizardState.professional.experienceLevel === 'Fresher' || wizardState.professional.experienceLevel === 'Internship';
+        document.getElementById('wizExpSummaryWrap')?.classList.toggle('hidden', isFresher);
+        renderSkillChips();
+
+        set('wizCoverLetter', wizardState.coverLetter);
+        set('wizWhyJob', wizardState.questions.whyThisJob);
+        set('wizRelExp', wizardState.questions.relevantExperience);
+        set('wizExpectedSalary', wizardState.questions.expectedSalary);
+        set('wizNoticePeriod', wizardState.questions.noticePeriod || 'Immediate');
+        document.querySelectorAll('input[name="wizWorkMode"]').forEach((r) => {
+            r.checked = r.value === (wizardState.questions.workModePreference || 'Hybrid');
+        });
+        renderScreeningQuestions();
+    }
+
+    function renderReviewSummary() {
+        const r = userResumesCache.find((x) => x.id === wizardState.resumeId);
+        const p = wizardState.personal;
+        const e = wizardState.education;
+        const pr = wizardState.professional;
+        const q = wizardState.questions;
+        document.getElementById('wizReviewSummary').innerHTML = `
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
+                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">1. Personal Information</strong><button type="button" data-edit-step="1" class="text-blue-600 font-bold hover:underline">Edit</button></div>
+                <p><strong>Name:</strong> ${escapeSafe(p.fullName)} • <strong>Email:</strong> ${escapeSafe(p.email)}</p>
+                <p><strong>Phone:</strong> ${escapeSafe(p.phone)} • <strong>Location:</strong> ${escapeSafe(p.location)}</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
+                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">2. Education &amp; Professional</strong><button type="button" data-edit-step="2" class="text-blue-600 font-bold hover:underline">Edit</button></div>
+                <p><strong>Education:</strong> ${escapeSafe(e.highestQualification)} (${escapeSafe(e.graduationYear)}) — ${escapeSafe(e.university)}</p>
+                <p><strong>Experience:</strong> ${escapeSafe(pr.experienceLevel)} • <strong>Skills:</strong> ${escapeSafe(pr.skills.join(', '))}</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
+                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">3. Resume &amp; Documents</strong><button type="button" data-edit-step="3" class="text-blue-600 font-bold hover:underline">Edit</button></div>
+                <p><strong>Selected Resume:</strong> ${escapeSafe(r ? `${r.file_name} (${Math.max(1, Math.round((r.file_size || 0) / 1024))} KB)` : 'None')}</p>
+                ${wizardState.coverLetterFileName ? `<p><strong>Cover Letter File:</strong> ${escapeSafe(wizardState.coverLetterFileName)}</p>` : ''}
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
+                <div class="flex justify-between items-center mb-1"><strong class="text-slate-900 text-sm">4. Job-Specific Answers</strong><button type="button" data-edit-step="4" class="text-blue-600 font-bold hover:underline">Edit</button></div>
+                <p><strong>Expected Salary:</strong> ${escapeSafe(q.expectedSalary || 'Not specified')} • <strong>Notice:</strong> ${escapeSafe(q.noticePeriod)} • <strong>Mode:</strong> ${escapeSafe(q.workModePreference)}</p>
+                <p class="line-clamp-2"><strong>Motivation:</strong> ${escapeSafe(q.whyThisJob)}</p>
+            </div>
+        `;
+        document.querySelectorAll('[data-edit-step]').forEach((b) => {
+            b.addEventListener('click', () => goToStep(Number(b.getAttribute('data-edit-step')), true));
+        });
     }
 
     async function loadUserResumes() {
@@ -288,34 +752,56 @@
         const data = await res.json();
         userResumesCache = data.resumes || [];
         if (!userResumesCache.length) {
-            host.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">No resumes uploaded yet. Upload a PDF/DOCX below.</p>';
+            wizardState.resumeId = null;
+            host.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">No resumes saved yet. Upload a PDF, DOC, or DOCX above.</p>';
             return;
         }
-        host.innerHTML = userResumesCache.map((r, idx) => `
-            <label class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
-                <span class="flex items-center gap-2 min-w-0">
-                    <input type="radio" name="selectedResumeId" value="${escapeSafe(r.id)}" ${(r.is_default || idx === 0) ? 'checked' : ''} />
-                    <span class="font-semibold text-slate-800 truncate">${escapeSafe(r.file_name)}</span>
-                    ${r.is_default ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Default</span>' : ''}
-                </span>
-                <span class="flex items-center gap-2 shrink-0">
-                    <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Preview</a>
-                    <a href="${escapeSafe(r.signedDownloadUrl)}" class="text-slate-600 hover:underline">Download</a>
-                </span>
-            </label>
-        `).join('');
+        if (!wizardState.resumeId || !userResumesCache.some((r) => r.id === wizardState.resumeId)) {
+            const def = userResumesCache.find((r) => r.is_default) || userResumesCache[0];
+            wizardState.resumeId = def.id;
+        }
+        host.innerHTML = userResumesCache.map((r) => {
+            const kb = Math.max(1, Math.round((r.file_size || 0) / 1024));
+            const checked = r.id === wizardState.resumeId ? 'checked' : '';
+            return `
+                <label class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${checked ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200'} hover:bg-slate-50 cursor-pointer text-xs">
+                    <span class="flex items-center gap-2 min-w-0">
+                        <input type="radio" name="selectedResumeId" value="${escapeSafe(r.id)}" ${checked} />
+                        <span class="font-bold text-slate-800 truncate">${escapeSafe(r.file_name)}</span>
+                        <span class="text-slate-500">(${kb} KB)</span>
+                        ${r.is_default ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Default</span>' : ''}
+                    </span>
+                    <span class="flex items-center gap-2.5 shrink-0">
+                        <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Preview</a>
+                        <a href="${escapeSafe(r.signedDownloadUrl)}" class="text-slate-600 hover:underline">Download</a>
+                        <button type="button" data-del-resume="${escapeSafe(r.id)}" class="text-rose-600 hover:underline font-semibold">Remove</button>
+                    </span>
+                </label>
+            `;
+        }).join('');
+
+        host.querySelectorAll('input[name="selectedResumeId"]').forEach((r) => {
+            r.addEventListener('change', () => { wizardState.resumeId = r.value; scheduleAutoDraftSave(); });
+        });
+        host.querySelectorAll('[data-del-resume]').forEach((btn) => {
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                const id = btn.getAttribute('data-del-resume');
+                await fetch(`/api/resumes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                if (wizardState.resumeId === id) wizardState.resumeId = null;
+                await loadUserResumes();
+            });
+        });
     }
 
-    async function handleInlineResumeUpload() {
-        const input = document.getElementById('chResumeFileInput');
-        const errBox = document.getElementById('chApplyError');
-        if (!input || !input.files || !input.files[0]) {
-            if (errBox) { errBox.textContent = 'Select a PDF or DOCX file first.'; errBox.classList.remove('hidden'); }
+    async function handleResumeFile(file) {
+        const ext = file.name.split('.').pop()?.toLowerCase();
+        if (!['pdf', 'doc', 'docx'].includes(ext || '')) {
+            showWizardError('Only PDF, DOC, and DOCX resume files are supported.');
             return;
         }
-        const file = input.files[0];
         if (file.size > 5 * 1024 * 1024) {
-            if (errBox) { errBox.textContent = 'Resume file must be 5 MB or smaller.'; errBox.classList.remove('hidden'); }
+            showWizardError('Resume file must be 5 MB or smaller.');
             return;
         }
         const base64Content = await new Promise((resolve, reject) => {
@@ -331,166 +817,141 @@
         });
         const data = await res.json();
         if (!res.ok) {
-            if (errBox) { errBox.textContent = data.error || 'Resume upload failed.'; errBox.classList.remove('hidden'); }
+            showWizardError(data.error || 'Resume upload failed.');
             return;
         }
-        if (errBox) errBox.classList.add('hidden');
-        input.value = '';
+        document.getElementById('chApplyError')?.classList.add('hidden');
+        wizardState.resumeId = data.resume.id;
         await loadUserResumes();
+        scheduleAutoDraftSave();
     }
 
-    function collectFormPayload() {
-        const v = (id) => (document.getElementById(id)?.value || '').trim();
-        const selectedResume = document.querySelector('input[name="selectedResumeId"]:checked')?.value || null;
-        return {
-            resumeId: selectedResume,
-            saveToProfile: Boolean(document.getElementById('appSaveProfile')?.checked),
-            submittedData: {
-                personal: {
-                    fullName: v('appFullName'),
-                    email: v('appEmail'),
-                    phone: v('appPhone'),
-                    location: v('appLocation'),
-                    linkedin: v('appLinkedin'),
-                    github: v('appGithub'),
-                    portfolio: v('appPortfolio')
-                },
-                education: {
-                    highestQualification: v('appQualification'),
-                    university: v('appUniversity'),
-                    graduationYear: v('appGradYear'),
-                    degree: v('appDegree'),
-                    specialization: v('appSpecialization'),
-                    cgpa: v('appCgpa')
-                },
-                professional: {
-                    experienceLevel: v('appExpLevel'),
-                    employmentStatus: v('appEmpStatus'),
-                    noticePeriod: v('appNotice'),
-                    skills: v('appSkills').split(',').map((s) => s.trim()).filter(Boolean),
-                    previousInternship: v('appInternship'),
-                    currentSalary: v('appCurrentSalary'),
-                    expectedSalary: v('appExpectedSalary')
-                },
-                coverLetter: v('appCoverLetter'),
-                whyThisJob: v('appMotivation'),
-                additionalInfo: v('appExtraInfo'),
-                consentAccepted: Boolean(document.getElementById('appConsent')?.checked)
-            }
-        };
+    function scheduleAutoDraftSave() {
+        clearTimeout(autoSaveTimer);
+        const st = document.getElementById('chDraftStatusText');
+        if (st) st.textContent = 'Saving draft...';
+        autoSaveTimer = setTimeout(() => {
+            submitApplicationForm(true, true);
+        }, 900);
     }
 
-    function toggleApplicationPreview() {
-        const box = document.getElementById('chApplyPreviewBox');
-        const fields = document.getElementById('chApplyFieldsWrap');
-        const btn = document.getElementById('chPreviewBtn');
-        if (!box || !fields || !btn) return;
-        const showingPreview = !box.classList.contains('hidden');
-        if (showingPreview) {
-            box.classList.add('hidden');
-            fields.classList.remove('hidden');
-            btn.textContent = 'Preview Application';
-            return;
-        }
-        const payload = collectFormPayload();
-        const p = payload.submittedData.personal;
-        const r = userResumesCache.find((x) => x.id === payload.resumeId);
-        box.innerHTML = `
-            <h4 class="font-extrabold text-sm text-slate-900">Application Preview</h4>
-            <p><strong>Candidate:</strong> ${escapeSafe(p.fullName)} (${escapeSafe(p.email)} • ${escapeSafe(p.phone)})</p>
-            <p><strong>Location:</strong> ${escapeSafe(p.location)}</p>
-            <p><strong>Skills:</strong> ${escapeSafe(payload.submittedData.professional.skills.join(', ') || 'None specified')}</p>
-            <p><strong>Resume:</strong> ${escapeSafe(r ? r.file_name : 'Not selected')}</p>
-            <p><strong>Motivation:</strong> ${escapeSafe(payload.submittedData.whyThisJob || '—')}</p>
-        `;
-        fields.classList.add('hidden');
-        box.classList.remove('hidden');
-        btn.textContent = 'Back to Edit';
-    }
-
-    async function submitApplicationForm(isDraft) {
+    async function submitApplicationForm(isDraft, silentAutoSave = false) {
         if (!currentModalJob) return;
-        const errBox = document.getElementById('chApplyError');
-        const okBox = document.getElementById('chApplySuccess');
-        if (errBox) errBox.classList.add('hidden');
+        if (!isDraft && isSubmittingWizard) return;
+        if (!isDraft) {
+            isSubmittingWizard = true;
+            const btn = document.getElementById('chWizSubmitBtn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Submitting...'; }
+        }
 
-        const payload = collectFormPayload();
-        if (payload.saveToProfile) {
+        if (wizardState.saveToProfile && !silentAutoSave) {
             fetch('/api/profile', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    fullName: payload.submittedData.personal.fullName,
-                    phone: payload.submittedData.personal.phone,
-                    location: payload.submittedData.personal.location,
-                    linkedin: payload.submittedData.personal.linkedin,
-                    github: payload.submittedData.personal.github,
-                    portfolio: payload.submittedData.personal.portfolio,
-                    education: payload.submittedData.education,
-                    skills: payload.submittedData.professional.skills,
+                    fullName: wizardState.personal.fullName,
+                    phone: wizardState.personal.phone,
+                    location: wizardState.personal.location,
+                    linkedin: wizardState.personal.linkedin,
+                    github: wizardState.personal.github,
+                    portfolio: wizardState.personal.portfolio,
+                    education: wizardState.education,
+                    skills: wizardState.professional.skills,
                     experience: {
-                        level: payload.submittedData.professional.experienceLevel,
-                        employmentStatus: payload.submittedData.professional.employmentStatus,
-                        previousInternship: payload.submittedData.professional.previousInternship,
-                        currentSalary: payload.submittedData.professional.currentSalary,
-                        expectedSalary: payload.submittedData.professional.expectedSalary,
-                        noticePeriod: payload.submittedData.professional.noticePeriod
+                        level: wizardState.professional.experienceLevel,
+                        employmentStatus: wizardState.professional.employmentStatus,
+                        expectedSalary: wizardState.questions.expectedSalary,
+                        noticePeriod: wizardState.questions.noticePeriod
                     },
-                    defaultCoverLetter: payload.submittedData.coverLetter
+                    defaultCoverLetter: wizardState.coverLetter
                 })
             }).catch(() => {});
         }
 
-        const res = await fetch('/api/applications', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                jobId: currentModalJob.id,
-                jobSnapshot: {
-                    title: currentModalJob.title,
-                    company: currentModalJob.company,
-                    company_id: currentModalJob.company_id || '',
-                    location: currentModalJob.location,
-                    logo: currentModalJob.logo || '',
-                    salary: currentModalJob.salary || 'Not Disclosed',
-                    type: currentModalJob.type || 'Full-Time',
-                    source: currentModalJob.source || 'CareerHub Direct',
-                    description: currentModalJob.description || ''
-                },
-                applicationType: 'internal',
-                resumeId: payload.resumeId,
-                submittedData: payload.submittedData,
-                isDraft
-            })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            if (errBox) {
-                errBox.textContent = data.error || 'Could not save application.';
-                errBox.classList.remove('hidden');
+        try {
+            const res = await fetch('/api/applications', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jobId: currentModalJob.id,
+                    jobSnapshot: {
+                        title: currentModalJob.title,
+                        company: currentModalJob.company,
+                        company_id: currentModalJob.company_id || '',
+                        location: currentModalJob.location,
+                        logo: currentModalJob.logo || '',
+                        salary: currentModalJob.salary || 'Not Disclosed',
+                        type: currentModalJob.type || 'Full-Time',
+                        source: currentModalJob.source || 'CareerHub Direct',
+                        description: currentModalJob.description || ''
+                    },
+                    applicationType: 'internal',
+                    resumeId: wizardState.resumeId,
+                    submittedData: {
+                        wizardStep: currentStep,
+                        personal: wizardState.personal,
+                        education: wizardState.education,
+                        professional: wizardState.professional,
+                        coverLetter: wizardState.coverLetter,
+                        coverLetterFileName: wizardState.coverLetterFileName,
+                        whyThisJob: wizardState.questions.whyThisJob,
+                        relevantExperience: wizardState.questions.relevantExperience,
+                        screeningAnswers: wizardState.questions.screeningAnswers,
+                        consentAccepted: wizardState.consentAccepted
+                    },
+                    isDraft
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (!silentAutoSave) showWizardError(data.error || 'Could not save application.');
+                return;
             }
-            return;
-        }
 
-        document.getElementById('chApplyFieldsWrap')?.classList.add('hidden');
-        document.getElementById('chApplyPreviewBox')?.classList.add('hidden');
-        document.getElementById('chApplyFooter')?.classList.add('hidden');
-        if (okBox) {
-            okBox.classList.remove('hidden');
-            okBox.innerHTML = `
-                <h4 class="font-extrabold text-base">${isDraft ? 'Draft Saved!' : 'Application Submitted Successfully!'}</h4>
-                <p class="text-xs">Application ID: <strong class="font-mono">${escapeSafe(data.application.id)}</strong></p>
-                <div class="flex flex-wrap gap-2 pt-2">
-                    <a href="application.html?id=${encodeURIComponent(data.application.id)}" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
-                        View Application & Timeline
-                    </a>
-                    <button type="button" onclick="document.getElementById('chApplyCloseBtn').click()" class="px-4 py-2 rounded-lg border border-emerald-400 text-emerald-800 text-xs font-semibold">
-                        Back to Jobs
-                    </button>
-                </div>
-            `;
+            if (isDraft) {
+                const st = document.getElementById('chDraftStatusText');
+                if (st) st.textContent = silentAutoSave ? 'Draft saved automatically' : 'Draft saved to your account';
+                notifyListeners('application:created', data);
+                return;
+            }
+
+            // Final submission success screen
+            clearTimeout(autoSaveTimer);
+            document.querySelectorAll('.ch-step').forEach((el) => el.classList.add('hidden'));
+            document.getElementById('chWizardStepHeader')?.classList.add('hidden');
+            document.getElementById('chApplyFooter')?.classList.add('hidden');
+            const okBox = document.getElementById('chApplySuccess');
+            if (okBox) {
+                okBox.classList.remove('hidden');
+                okBox.className = 'p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-4 text-center';
+                okBox.innerHTML = `
+                    <div class="w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto text-2xl shadow-md"><i class="fas fa-check"></i></div>
+                    <div>
+                        <h3 class="text-xl font-extrabold text-slate-900">Application Submitted!</h3>
+                        <p class="text-xs text-slate-600 mt-1">${escapeSafe(currentModalJob.title)} at <strong>${escapeSafe(currentModalJob.company)}</strong></p>
+                        <p class="text-xs text-slate-500 mt-0.5">Submitted ${new Date().toLocaleString('en-IN')}</p>
+                    </div>
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-emerald-300">
+                        <span class="text-xs text-slate-500">Application ID:</span>
+                        <code class="font-bold text-sm text-emerald-700">${escapeSafe(data.application.id)}</code>
+                        <button type="button" onclick="navigator.clipboard?.writeText('${escapeSafe(data.application.id)}')" class="text-xs font-bold text-blue-600 hover:underline ml-1">Copy</button>
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-3 pt-2">
+                        <a href="application.html?id=${encodeURIComponent(data.application.id)}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm">
+                            View Application Status
+                        </a>
+                        <button type="button" onclick="document.getElementById('chApplyCloseBtn').click()" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50">
+                            Back to Dashboard
+                        </button>
+                    </div>
+                `;
+            }
+            notifyListeners('application:created', data);
+        } finally {
+            isSubmittingWizard = false;
+            const btn = document.getElementById('chWizSubmitBtn');
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Application'; }
         }
-        notifyListeners('application:created', data);
     }
 
     async function openInternalApplicationModal(job) {
@@ -503,44 +964,69 @@
 
         ensureApplicationModalDom();
         currentModalJob = job;
+        wizardState = createEmptyWizardState();
+        currentStep = 1;
 
-        document.getElementById('chApplyFieldsWrap')?.classList.remove('hidden');
-        document.getElementById('chApplyPreviewBox')?.classList.add('hidden');
+        document.getElementById('chWizardStepHeader')?.classList.remove('hidden');
         document.getElementById('chApplyFooter')?.classList.remove('hidden');
         document.getElementById('chApplyError')?.classList.add('hidden');
         document.getElementById('chApplySuccess')?.classList.add('hidden');
-        document.getElementById('chPreviewBtn').textContent = 'Preview Application';
-        document.getElementById('chApplyJobTitle').textContent = job.title;
+        document.getElementById('chWizardRestoredBadge')?.classList.add('hidden');
+        document.getElementById('chApplyJobTitle').textContent = `Apply for ${job.title}`;
         document.getElementById('chApplyJobMeta').textContent = `${job.company} • ${job.location} • ${job.salary || 'Competitive'}`;
 
+        // 1. Load saved profile
         const profRes = await fetch('/api/profile', { headers: { Accept: 'application/json' } });
         if (profRes.ok) {
             const { profile } = await profRes.json();
-            const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-            set('appFullName', profile.fullName || me.user?.name);
-            set('appEmail', profile.email || me.user?.email);
-            set('appPhone', profile.phone);
-            set('appLocation', profile.location);
-            set('appLinkedin', profile.linkedin);
-            set('appGithub', profile.github);
-            set('appPortfolio', profile.portfolio);
-            set('appQualification', profile.education?.highestQualification);
-            set('appUniversity', profile.education?.university);
-            set('appGradYear', profile.education?.graduationYear);
-            set('appDegree', profile.education?.degree);
-            set('appSpecialization', profile.education?.specialization);
-            set('appCgpa', profile.education?.cgpa);
-            set('appExpLevel', profile.experience?.level);
-            set('appEmpStatus', profile.experience?.employmentStatus);
-            set('appNotice', profile.experience?.noticePeriod);
-            set('appSkills', (profile.skills || []).join(', '));
-            set('appInternship', profile.experience?.previousInternship);
-            set('appCurrentSalary', profile.experience?.currentSalary);
-            set('appExpectedSalary', profile.experience?.expectedSalary);
-            set('appCoverLetter', profile.defaultCoverLetter);
+            wizardState.personal = {
+                fullName: profile.fullName || me.user?.name || '',
+                email: profile.email || me.user?.email || '',
+                phone: profile.phone || '',
+                location: profile.location || '',
+                linkedin: profile.linkedin || '',
+                github: profile.github || '',
+                portfolio: profile.portfolio || ''
+            };
+            wizardState.education = {
+                highestQualification: profile.education?.highestQualification || 'B.Tech',
+                university: profile.education?.university || '',
+                degree: profile.education?.degree || '',
+                specialization: profile.education?.specialization || '',
+                graduationYear: profile.education?.graduationYear || '2025',
+                cgpa: profile.education?.cgpa || ''
+            };
+            wizardState.professional.experienceLevel = profile.experience?.level || 'Fresher';
+            wizardState.professional.employmentStatus = profile.experience?.employmentStatus || 'Actively Looking';
+            wizardState.professional.skills = Array.isArray(profile.skills) ? [...profile.skills] : [];
+            wizardState.coverLetter = profile.defaultCoverLetter || '';
+            wizardState.questions.expectedSalary = profile.experience?.expectedSalary || '';
+            wizardState.questions.noticePeriod = profile.experience?.noticePeriod || 'Immediate';
+        }
+
+        // 2. Restore server draft for this job if present
+        const draftRes = await fetch(`/api/applications/draft/${encodeURIComponent(job.id)}`, { headers: { Accept: 'application/json' } });
+        if (draftRes.ok) {
+            const { draft } = await draftRes.json();
+            if (draft && draft.submitted_data) {
+                const sd = draft.submitted_data;
+                if (sd.personal) wizardState.personal = { ...wizardState.personal, ...sd.personal };
+                if (sd.education) wizardState.education = { ...wizardState.education, ...sd.education };
+                if (sd.professional) wizardState.professional = { ...wizardState.professional, ...sd.professional };
+                if (draft.resume_id) wizardState.resumeId = draft.resume_id;
+                if (sd.coverLetter !== undefined) wizardState.coverLetter = sd.coverLetter;
+                if (sd.coverLetterFileName) wizardState.coverLetterFileName = sd.coverLetterFileName;
+                if (sd.whyThisJob) wizardState.questions.whyThisJob = sd.whyThisJob;
+                if (sd.relevantExperience) wizardState.questions.relevantExperience = sd.relevantExperience;
+                if (sd.screeningAnswers) wizardState.questions.screeningAnswers = sd.screeningAnswers;
+                if (sd.wizardStep >= 1 && sd.wizardStep <= 5) currentStep = sd.wizardStep;
+                document.getElementById('chWizardRestoredBadge')?.classList.remove('hidden');
+            }
         }
 
         await loadUserResumes();
+        applyStateToDom();
+        goToStep(currentStep, false);
         document.getElementById('chApplyModal').classList.remove('hidden');
     }
 
