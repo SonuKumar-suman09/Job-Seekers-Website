@@ -20,7 +20,18 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
 }
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// Security headers for all responses
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 const jsonSmallParser = express.json({
   limit: '16kb',
   verify: (req, res, buf) => {
@@ -1477,11 +1488,44 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
+const authRateMap = new Map();
+function authRateLimit(req, res, next) {
+  const ip = req.ip || 'local';
+  const now = Date.now();
+  const entry = authRateMap.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + 60000;
+  }
+  entry.count += 1;
+  authRateMap.set(ip, entry);
+  if (entry.count > 20) {
+    return res.status(429).json({ error: 'Too many authentication attempts. Please wait a minute and try again.' });
+  }
+  next();
+}
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/register-candidate', '/api/auth/register-employer', '/api/auth/register-recruiter', '/api/auth/forgot-password', '/api/auth/reset-password'], authRateLimit);
+
 // Mount multi-role marketplace routes
 app.use(createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }));
 
-// Static files from current directory
-app.use(express.static(__dirname));
+// Block non-public directories, server source, DB files, and dotfiles before static serving
+const BLOCKED_STATIC_PREFIXES = ['/data/', '/private_uploads/', '/services/', '/routes/', '/migrations/', '/scripts/', '/tests/', '/.'];
+const BLOCKED_STATIC_EXACT = new Set(['/server.js', '/package.json', '/package-lock.json']);
+app.use((req, res, next) => {
+  const p = (req.path || '').toLowerCase();
+  if (
+    BLOCKED_STATIC_EXACT.has(p) ||
+    BLOCKED_STATIC_PREFIXES.some((prefix) => p === prefix.slice(0, -1) || p.startsWith(prefix)) ||
+    /\.(json|sql|md|log|env|bak|yml|yaml)$/i.test(p)
+  ) {
+    return res.status(404).send('Not found');
+  }
+  return next();
+});
+
+// Static files from current directory (dotfiles denied)
+app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));

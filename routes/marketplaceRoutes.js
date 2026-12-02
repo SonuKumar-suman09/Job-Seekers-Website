@@ -215,7 +215,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       expiresAt: Date.now() + 30 * 60 * 1000
     });
     platformDb.saveDb();
-    return res.json({ ok: true, message: 'Password reset token generated.', resetTokenPreview: token });
+    return res.json({ ok: true, message: 'If that email exists, a reset token has been generated.' });
   });
 
   router.post('/api/auth/reset-password', (req, res) => {
