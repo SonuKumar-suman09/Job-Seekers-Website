@@ -1,6 +1,9 @@
 {
   "version": 2,
   "functions": {
+    "server.js": {
+      "includeFiles": "**"
+    },
     "api/index.js": {
       "includeFiles": "**"
     }
