@@ -1510,12 +1510,14 @@ app.use(['/api/auth/login', '/api/auth/register', '/api/auth/register-candidate'
 app.use(createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }));
 
 // Block non-public directories, server source, DB files, and dotfiles before static serving
-const BLOCKED_STATIC_PREFIXES = ['/data/', '/private_uploads/', '/services/', '/routes/', '/migrations/', '/scripts/', '/tests/', '/.'];
+const BLOCKED_STATIC_PREFIXES = ['/data/', '/private_uploads/', '/services/', '/routes/', '/migrations/', '/scripts/', '/tests/'];
 const BLOCKED_STATIC_EXACT = new Set(['/server.js', '/package.json', '/package-lock.json']);
 app.use((req, res, next) => {
   const p = (req.path || '').toLowerCase();
   if (
     BLOCKED_STATIC_EXACT.has(p) ||
+    p.startsWith('/.') ||
+    p.includes('/.') ||
     BLOCKED_STATIC_PREFIXES.some((prefix) => p === prefix.slice(0, -1) || p.startsWith(prefix)) ||
     /\.(json|sql|md|log|env|bak|yml|yaml)$/i.test(p)
   ) {
