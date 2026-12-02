@@ -531,19 +531,34 @@ function updateProfile(userId, patch, sessionUser = null) {
 const ALLOWED_RESUME_EXTENSIONS = new Set(['.pdf', '.docx', '.doc']);
 const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB
 
-function saveResume({ userId, fileName, fileType, base64Content, makeDefault = false }) {
+function saveResume({ userId, fileName, fileType, buffer: rawBuffer, base64Content, makeDefault = false }) {
   const cleanName = path.basename(String(fileName || 'resume.pdf')).replace(/[^a-zA-Z0-9._-]/g, '_');
   const ext = path.extname(cleanName).toLowerCase();
   if (!ALLOWED_RESUME_EXTENSIONS.has(ext)) {
     throw new Error('Only PDF, DOC, and DOCX resume files are allowed.');
   }
-  const rawB64 = String(base64Content || '').replace(/^data:[^;]+;base64,/, '');
-  const buffer = Buffer.from(rawB64, 'base64');
-  if (!buffer.length) throw new Error('Resume file is empty.');
+
+  let buffer = Buffer.isBuffer(rawBuffer) ? rawBuffer : null;
+  if (!buffer) {
+    const rawB64 = String(base64Content || '').replace(/^data:[^;]+;base64,/, '');
+    buffer = Buffer.from(rawB64, 'base64');
+  }
+  if (!buffer || !buffer.length) throw new Error('Resume file is empty.');
   if (buffer.length > MAX_RESUME_BYTES) throw new Error('Resume exceeds 5 MB size limit.');
 
+  // Validate actual file signature (magic bytes), not just extension
   if (ext === '.pdf' && buffer.slice(0, 4).toString('utf8') !== '%PDF') {
     throw new Error('Invalid PDF file signature.');
+  }
+  if (ext === '.docx' && !(buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04)) {
+    throw new Error('Invalid DOCX file signature.');
+  }
+  if (ext === '.doc') {
+    const isOle2 = buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0;
+    const isRtf = buffer.slice(0, 5).toString('utf8') === '{\\rtf';
+    if (!isOle2 && !isRtf) {
+      throw new Error('Invalid DOC file signature.');
+    }
   }
 
   ensureDirs();
@@ -552,25 +567,38 @@ function saveResume({ userId, fileName, fileType, base64Content, makeDefault = f
   const fullPath = path.join(RESUME_DIR, storageKey);
   fs.writeFileSync(fullPath, buffer);
 
-  const userResumes = db.resumes.filter((r) => r.user_id === userId);
-  const shouldDefault = makeDefault || userResumes.length === 0;
-  if (shouldDefault) {
-    userResumes.forEach((r) => { r.is_default = false; });
-  }
+  try {
+    const userResumes = db.resumes.filter((r) => r.user_id === userId);
+    const shouldDefault = makeDefault || userResumes.length === 0;
+    if (shouldDefault) {
+      userResumes.forEach((r) => { r.is_default = false; });
+    }
 
-  const record = {
-    id,
-    user_id: userId,
-    file_name: cleanName,
-    file_type: String(fileType || (ext === '.pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')),
-    file_size: buffer.length,
-    storage_key: storageKey,
-    is_default: shouldDefault,
-    created_at: new Date().toISOString()
-  };
-  db.resumes.unshift(record);
-  saveDb();
-  return record;
+    const defaultMime = ext === '.pdf'
+      ? 'application/pdf'
+      : ext === '.doc'
+        ? 'application/msword'
+        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    const record = {
+      id,
+      user_id: userId,
+      file_name: cleanName,
+      file_type: String(fileType || defaultMime),
+      file_size: buffer.length,
+      storage_key: storageKey,
+      is_default: shouldDefault,
+      created_at: new Date().toISOString()
+    };
+    db.resumes.unshift(record);
+    saveDb();
+    return record;
+  } catch (err) {
+    try {
+      if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
+    } catch {}
+    throw err;
+  }
 }
 
 function listResumesForUser(userId) {

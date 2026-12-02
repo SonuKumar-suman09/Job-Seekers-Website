@@ -19,7 +19,11 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '16kb' }));
+const jsonSmallParser = express.json({ limit: '16kb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/resumes' && req.method === 'POST') return next();
+  return jsonSmallParser(req, res, next);
+});
 
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const IS_GOOGLE_CONFIGURED =
@@ -456,16 +460,95 @@ app.get('/api/resumes', requireAuth, (req, res) => {
   return res.json({ resumes: list });
 });
 
-app.post('/api/resumes', requireAuth, express.json({ limit: '8mb' }), (req, res) => {
-  try {
-    const { fileName, fileType, base64Content, makeDefault } = req.body || {};
-    const record = platformDb.saveResume({
-      userId: req.user.id,
-      fileName,
-      fileType,
-      base64Content,
-      makeDefault: Boolean(makeDefault)
+function parseMultipartResume(rawBody, contentType) {
+  const match = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  if (!match) throw new Error('Invalid multipart boundary.');
+  const boundary = `--${match[1] || match[2]}`;
+  const boundaryBuf = Buffer.from(boundary, 'latin1');
+
+  let file = null;
+  let makeDefault = true;
+  let pos = rawBody.indexOf(boundaryBuf);
+  while (pos !== -1) {
+    const start = pos + boundaryBuf.length;
+    if (rawBody.slice(start, start + 2).toString('latin1') === '--') break;
+    const partStart = rawBody[start] === 0x0d && rawBody[start + 1] === 0x0a ? start + 2 : start;
+    const nextPos = rawBody.indexOf(boundaryBuf, partStart);
+    if (nextPos === -1) break;
+
+    const part = rawBody.slice(partStart, nextPos - 2); // strip trailing \r\n
+    const headerEnd = part.indexOf(Buffer.from('\r\n\r\n', 'latin1'));
+    if (headerEnd !== -1) {
+      const headersText = part.slice(0, headerEnd).toString('utf8');
+      const bodyBuf = part.slice(headerEnd + 4);
+      const nameMatch = headersText.match(/name="([^"]+)"/i);
+      const filenameMatch = headersText.match(/filename="([^"]+)"/i);
+      const typeMatch = headersText.match(/Content-Type:\s*([^\r\n]+)/i);
+      const fieldName = nameMatch ? nameMatch[1] : '';
+      if (filenameMatch && (fieldName === 'resume' || !file)) {
+        file = {
+          fileName: filenameMatch[1],
+          fileType: typeMatch ? typeMatch[1].trim() : '',
+          buffer: bodyBuf
+        };
+      } else if (fieldName === 'makeDefault') {
+        makeDefault = bodyBuf.toString('utf8').trim() !== 'false';
+      }
+    }
+    pos = nextPos;
+  }
+  return { file, makeDefault };
+}
+
+const jsonResumeParser = express.json({ limit: '8mb' });
+const rawMultipartParser = express.raw({ type: 'multipart/form-data', limit: '6mb' });
+
+app.post('/api/resumes', requireAuth, (req, res, next) => {
+  const ct = String(req.headers['content-type'] || '').toLowerCase();
+  if (ct.startsWith('multipart/form-data')) {
+    return rawMultipartParser(req, res, (err) => {
+      if (err) {
+        const status = err.type === 'entity.too.large' ? 413 : 400;
+        return res.status(status).json({ error: status === 413 ? 'Resume exceeds 5 MB size limit.' : err.message });
+      }
+      return next();
     });
+  }
+  return jsonResumeParser(req, res, (err) => {
+    if (err) {
+      const status = err.type === 'entity.too.large' ? 413 : 400;
+      return res.status(status).json({ error: status === 413 ? 'Resume exceeds 5 MB size limit.' : err.message });
+    }
+    return next();
+  });
+}, (req, res) => {
+  try {
+    let payload;
+    const ct = String(req.headers['content-type'] || '').toLowerCase();
+    if (ct.startsWith('multipart/form-data') && Buffer.isBuffer(req.body)) {
+      const parsed = parseMultipartResume(req.body, req.headers['content-type']);
+      if (!parsed.file) {
+        return res.status(400).json({ error: 'No resume file was received in the "resume" field.' });
+      }
+      payload = {
+        userId: req.user.id,
+        fileName: parsed.file.fileName,
+        fileType: parsed.file.fileType,
+        buffer: parsed.file.buffer,
+        makeDefault: parsed.makeDefault
+      };
+    } else {
+      const { fileName, fileType, base64Content, makeDefault } = req.body || {};
+      payload = {
+        userId: req.user.id,
+        fileName,
+        fileType,
+        base64Content,
+        makeDefault: makeDefault !== false
+      };
+    }
+
+    const record = platformDb.saveResume(payload);
     const token = platformDb.createSignedResumeToken(record.id, req.user.id, SESSION_SECRET, 600);
     return res.status(201).json({
       resume: {

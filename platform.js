@@ -293,12 +293,15 @@
 
                     <!-- Step 3: Resume & Documents -->
                     <div id="chStep3" class="ch-step hidden space-y-4">
-                        <div id="wizDropZone" class="p-5 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/40 hover:bg-blue-50/70 transition text-center cursor-pointer space-y-2">
+                        <div id="wizDropZone" class="p-5 rounded-2xl border-2 border-dashed border-blue-400/70 bg-blue-50/40 hover:bg-blue-50/80 transition text-center cursor-pointer space-y-2">
                             <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto"><i class="fas fa-cloud-upload-alt text-lg"></i></div>
                             <p class="text-sm font-bold text-slate-800">Drag &amp; drop your resume here, or click to browse</p>
-                            <p class="text-xs text-slate-500">PDF, DOC, or DOCX • Max 5 MB • Stored privately with signed access</p>
-                            <input id="chResumeFileInput" type="file" accept=".pdf,.doc,.docx" class="hidden" />
+                            <p class="text-xs text-slate-500">PDF, DOC, or DOCX • Maximum 5 MB • Private signed storage</p>
+                            <input id="chResumeFileInput" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
                         </div>
+
+                        <!-- Live Upload State Card (Selected / Uploading / Success / Error + Retry) -->
+                        <div id="wizUploadStatusCard" class="hidden"></div>
 
                         <div class="space-y-2">
                             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Saved Resumes</h4>
@@ -309,7 +312,7 @@
                             <div class="flex items-center justify-between">
                                 <label class="block text-xs font-semibold text-slate-700">Cover Letter <span class="text-slate-400 font-normal">(Optional)</span></label>
                                 <label class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">
-                                    <i class="fas fa-paperclip mr-1"></i>Attach File
+                                    <i class="fas fa-paperclip mr-1"></i>Attach cover letter
                                     <input id="wizCoverFile" type="file" accept=".pdf,.doc,.docx,.txt" class="hidden" />
                                 </label>
                             </div>
@@ -458,7 +461,9 @@
             if (e.dataTransfer?.files?.[0]) handleResumeFile(e.dataTransfer.files[0]);
         });
         fileInp.addEventListener('change', () => {
-            if (fileInp.files?.[0]) handleResumeFile(fileInp.files[0]);
+            const f = fileInp.files?.[0];
+            fileInp.value = '';
+            if (f) handleResumeFile(f);
         });
 
         // Optional cover letter file
@@ -573,6 +578,10 @@
                 return false;
             }
         } else if (step === 3) {
+            if (isUploadingResume) {
+                showWizardError('Please wait for your resume upload to finish.');
+                return false;
+            }
             if (!wizardState.resumeId) {
                 showWizardError('Please upload or select a resume before continuing.');
                 return false;
@@ -744,6 +753,80 @@
         });
     }
 
+    let isUploadingResume = false;
+    let lastPendingResumeFile = null;
+
+    function formatFileSize(bytes) {
+        const b = Number(bytes || 0);
+        if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+        return `${Math.max(1, Math.round(b / 1024))} KB`;
+    }
+
+    function renderUploadStatusCard(state, info = {}) {
+        const card = document.getElementById('wizUploadStatusCard');
+        const nextBtn = document.getElementById('chWizNextBtn');
+        if (!card) return;
+
+        if (state === 'empty') {
+            card.classList.add('hidden');
+            card.innerHTML = '';
+            if (nextBtn) nextBtn.disabled = false;
+            return;
+        }
+
+        card.classList.remove('hidden');
+        if (state === 'uploading') {
+            if (nextBtn) nextBtn.disabled = true;
+            const pct = Math.min(100, Math.max(5, Number(info.progress || 0)));
+            card.className = 'p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 space-y-2 text-xs';
+            card.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-900 truncate"><i class="fas fa-spinner fa-spin text-blue-600 mr-1.5"></i>${escapeSafe(info.fileName)} (${formatFileSize(info.fileSize)})</span>
+                    <span class="font-bold text-blue-700">${pct}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-blue-100 overflow-hidden">
+                    <div class="h-full bg-blue-600 transition-all duration-150" style="width:${pct}%"></div>
+                </div>
+            `;
+        } else if (state === 'success') {
+            if (nextBtn) nextBtn.disabled = false;
+            const r = info.resume;
+            card.className = 'p-3.5 rounded-xl border border-emerald-300 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-3 text-xs';
+            card.innerHTML = `
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"><i class="fas fa-file-alt"></i></span>
+                    <div class="min-w-0">
+                        <p class="font-bold text-slate-900 truncate">${escapeSafe(r.file_name)}</p>
+                        <p class="text-[11px] text-emerald-700 font-semibold">${formatFileSize(r.file_size)} • Uploaded &amp; verified ✓</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <a href="${escapeSafe(r.signedDownloadUrl)}&preview=1" target="_blank" rel="noopener" class="font-bold text-blue-600 hover:underline">Preview</a>
+                    <button type="button" id="wizReplaceResumeBtn" class="font-bold text-slate-700 hover:underline">Replace</button>
+                    <button type="button" id="wizRemoveUploadedBtn" class="font-bold text-rose-600 hover:underline">Remove</button>
+                </div>
+            `;
+            document.getElementById('wizReplaceResumeBtn')?.addEventListener('click', () => document.getElementById('chResumeFileInput')?.click());
+            document.getElementById('wizRemoveUploadedBtn')?.addEventListener('click', async () => {
+                await fetch(`/api/resumes/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+                if (wizardState.resumeId === r.id) wizardState.resumeId = null;
+                renderUploadStatusCard('empty');
+                await loadUserResumes();
+                scheduleAutoDraftSave();
+            });
+        } else if (state === 'error') {
+            if (nextBtn) nextBtn.disabled = false;
+            card.className = 'p-3.5 rounded-xl border border-rose-300 bg-rose-50 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800';
+            card.innerHTML = `
+                <span class="font-semibold"><i class="fas fa-exclamation-triangle mr-1.5"></i>${escapeSafe(info.message || 'Upload failed.')}</span>
+                ${lastPendingResumeFile ? '<button type="button" id="wizRetryUploadBtn" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700">Retry</button>' : ''}
+            `;
+            document.getElementById('wizRetryUploadBtn')?.addEventListener('click', () => {
+                if (lastPendingResumeFile) handleResumeFile(lastPendingResumeFile);
+            });
+        }
+    }
+
     async function loadUserResumes() {
         const host = document.getElementById('chResumeList');
         if (!host) return;
@@ -761,14 +844,14 @@
             wizardState.resumeId = def.id;
         }
         host.innerHTML = userResumesCache.map((r) => {
-            const kb = Math.max(1, Math.round((r.file_size || 0) / 1024));
             const checked = r.id === wizardState.resumeId ? 'checked' : '';
+            const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
             return `
                 <label class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${checked ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200'} hover:bg-slate-50 cursor-pointer text-xs">
                     <span class="flex items-center gap-2 min-w-0">
                         <input type="radio" name="selectedResumeId" value="${escapeSafe(r.id)}" ${checked} />
                         <span class="font-bold text-slate-800 truncate">${escapeSafe(r.file_name)}</span>
-                        <span class="text-slate-500">(${kb} KB)</span>
+                        <span class="text-slate-500">(${formatFileSize(r.file_size)}${dateStr ? ` • ${dateStr}` : ''})</span>
                         ${r.is_default ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Default</span>' : ''}
                     </span>
                     <span class="flex items-center gap-2.5 shrink-0">
@@ -790,40 +873,69 @@
                 await fetch(`/api/resumes/${encodeURIComponent(id)}`, { method: 'DELETE' });
                 if (wizardState.resumeId === id) wizardState.resumeId = null;
                 await loadUserResumes();
+                scheduleAutoDraftSave();
             });
         });
     }
 
-    async function handleResumeFile(file) {
+    function handleResumeFile(file) {
+        if (!file || isUploadingResume) return;
         const ext = file.name.split('.').pop()?.toLowerCase();
         if (!['pdf', 'doc', 'docx'].includes(ext || '')) {
+            lastPendingResumeFile = null;
+            renderUploadStatusCard('error', { message: 'Only PDF, DOC, and DOCX resume files are supported.' });
             showWizardError('Only PDF, DOC, and DOCX resume files are supported.');
             return;
         }
+        if (file.size === 0) {
+            lastPendingResumeFile = null;
+            renderUploadStatusCard('error', { message: 'Selected file is empty.' });
+            return;
+        }
         if (file.size > 5 * 1024 * 1024) {
+            lastPendingResumeFile = null;
+            renderUploadStatusCard('error', { message: 'Resume file exceeds the 5 MB limit.' });
             showWizardError('Resume file must be 5 MB or smaller.');
             return;
         }
-        const base64Content = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ''));
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-        });
-        const res = await fetch('/api/resumes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fileName: file.name, fileType: file.type, base64Content, makeDefault: true })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            showWizardError(data.error || 'Resume upload failed.');
-            return;
-        }
+
         document.getElementById('chApplyError')?.classList.add('hidden');
-        wizardState.resumeId = data.resume.id;
-        await loadUserResumes();
-        scheduleAutoDraftSave();
+        lastPendingResumeFile = file;
+        isUploadingResume = true;
+        renderUploadStatusCard('uploading', { fileName: file.name, fileSize: file.size, progress: 10 });
+
+        const formData = new FormData();
+        formData.append('resume', file);
+        formData.append('makeDefault', 'true');
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/resumes', true);
+        xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable) {
+                const pct = Math.round((ev.loaded / ev.total) * 95);
+                renderUploadStatusCard('uploading', { fileName: file.name, fileSize: file.size, progress: pct });
+            }
+        };
+        xhr.onload = async () => {
+            isUploadingResume = false;
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+            if (xhr.status >= 200 && xhr.status < 300 && data.resume?.id) {
+                wizardState.resumeId = data.resume.id;
+                renderUploadStatusCard('success', { resume: data.resume });
+                await loadUserResumes();
+                scheduleAutoDraftSave();
+            } else {
+                const msg = data.error || `Upload failed (HTTP ${xhr.status}).`;
+                renderUploadStatusCard('error', { message: msg });
+                showWizardError(msg);
+            }
+        };
+        xhr.onerror = () => {
+            isUploadingResume = false;
+            renderUploadStatusCard('error', { message: 'Network error while uploading resume. Please retry.' });
+        };
+        xhr.send(formData);
     }
 
     function scheduleAutoDraftSave() {
@@ -966,6 +1078,9 @@
         currentModalJob = job;
         wizardState = createEmptyWizardState();
         currentStep = 1;
+        isUploadingResume = false;
+        lastPendingResumeFile = null;
+        renderUploadStatusCard('empty');
 
         document.getElementById('chWizardStepHeader')?.classList.remove('hidden');
         document.getElementById('chApplyFooter')?.classList.remove('hidden');
