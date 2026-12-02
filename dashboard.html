@@ -3,563 +3,230 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Dashboard - CareerHub | Job Applications & Stats</title>
-  
-  <!-- Tailwind CSS -->
+  <title>Candidate Portal - CareerHub India</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-        theme: {
-            extend: {
-                colors: {
-                    primary: '#0066cc',
-                    secondary: '#00d4ff',
-                }
-            }
-        }
-    }
-  </script>
-  
-  <!-- Font Awesome 6 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  
-  <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <style>
-    * { font-family: 'Poppins', sans-serif; }
-    .gradient-primary { background: linear-gradient(135deg, #0066cc 0%, #00d4ff 100%); }
-    .gradient-purple { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-    .gradient-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-    .gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-    .premium-shadow { box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1); }
-    .stat-card { 
-      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-      overflow: hidden;
-    }
-    .stat-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: -100%;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-      transition: left 0.5s;
-    }
-    .stat-card:hover::before {
-      left: 100%;
-    }
-    .stat-card:hover { 
-      transform: translateY(-8px) scale(1.02); 
-      box-shadow: 0 20px 60px rgba(0, 102, 204, 0.2); 
-    }
-    .skill-badge {
-      transition: all 0.3s ease;
-      cursor: pointer;
-    }
-    .skill-badge:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-    .profile-photo-container {
-      position: relative;
-      transition: all 0.3s ease;
-    }
-    .profile-photo-container:hover {
-      transform: scale(1.05);
-    }
-    @keyframes fadeInUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-    .animate-fade-in {
-      animation: fadeInUp 0.6s ease-out;
-    }
-    .experience-card {
-      transition: all 0.3s ease;
-      border-left: 3px solid transparent;
-    }
-    .experience-card:hover {
-      border-left-color: #0066cc;
-      background: linear-gradient(to right, #f8fafc, white);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-  </style>
+  <style>* { font-family: 'Poppins', sans-serif; }</style>
 </head>
-<body class="bg-gradient-to-br from-slate-50 to-slate-100">
-  <!-- Flagship SaaS Navigation -->
-  <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-sm" aria-label="Main navigation">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <a href="index.html" class="flex items-center gap-2.5 text-slate-900 font-bold text-xl hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl">
-        <div class="w-9 h-9 gradient-primary rounded-xl flex items-center justify-center text-white shadow-sm">
-          <i class="fas fa-rocket text-sm" aria-hidden="true"></i>
-        </div>
-        <span class="tracking-tight">CareerHub</span>
-      </a>
-      
-      <div class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
-        <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
-          <i class="fas fa-home text-xs" aria-hidden="true"></i> Home
+<body class="bg-slate-50 min-h-screen">
+  <!-- Top Navigation -->
+  <nav class="bg-white/95 backdrop-blur-xl border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="flex items-center gap-2 font-bold text-slate-900 text-lg">
+          <span class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center"><i class="fas fa-rocket text-sm"></i></span>
+          <span>CareerHub</span>
         </a>
-        <a href="home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
-          <i class="fas fa-briefcase text-xs" aria-hidden="true"></i> Live Jobs
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-        </a>
-        <a href="dashboard.html" aria-current="page" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-50 text-blue-600 shadow-sm transition flex items-center gap-2">
-          <i class="fas fa-chart-line text-xs" aria-hidden="true"></i> Account Centre
-        </a>
+        <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Candidate Portal</span>
       </div>
-      
-      <div id="authContainer" class="flex items-center gap-2.5">
-        <a href="login.html" class="px-4 py-2 text-sm border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition">
-          Login
-        </a>
+
+      <div class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+        <a href="index.html" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Home</a>
+        <a href="home.html" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Find Jobs</a>
+        <a href="dashboard.html" class="px-3 py-1.5 rounded-lg bg-white text-blue-600 shadow-sm">Candidate Portal</a>
+        <a id="chRecruiterNavLink" href="employer.html" class="hidden px-3 py-1.5 rounded-lg text-indigo-600 hover:bg-white">Employer / Recruiter</a>
+        <a id="chAdminNavLink" href="admin.html" class="hidden px-3 py-1.5 rounded-lg text-rose-600 hover:bg-white">Admin</a>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div class="relative">
+          <button type="button" id="chNotifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 flex items-center justify-center">
+            <i class="fas fa-bell text-sm"></i>
+            <span id="chNotifBadge" class="hidden absolute -top-1 -right-1 px-1.5 min-w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <div id="chNotifPanel" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <span class="text-xs font-bold text-slate-900">Notifications</span>
+              <button type="button" id="chNotifMarkAll" class="text-[11px] font-semibold text-blue-600 hover:underline">Mark all read</button>
+            </div>
+            <div id="chNotifList" class="max-h-80 overflow-y-auto"></div>
+          </div>
+        </div>
+        <div id="authContainer" class="flex items-center gap-2"></div>
       </div>
     </div>
   </nav>
 
-  <!-- Main Content: Professional Account Centre -->
-  <main class="min-h-screen py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto space-y-6 sm:space-y-8">
-      <!-- Page Title & Quick Action -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-widest text-blue-600 mb-1">Account Centre</p>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Profile, Applications &amp; Security</h1>
-        </div>
-        <div class="flex items-center gap-3">
-          <a href="home.html" class="px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl hover:shadow-md transition flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-            <i class="fas fa-bolt text-xs" aria-hidden="true"></i>Explore Live Jobs
-          </a>
-        </div>
-      </div>
+  <!-- Guest Sign-in Prompt -->
+  <div id="candGuestGate" class="hidden max-w-xl mx-auto my-12 p-6 bg-white rounded-2xl border border-slate-200 shadow-sm text-center space-y-4">
+    <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-xl"><i class="fas fa-user-shield"></i></div>
+    <h1 class="text-xl font-extrabold text-slate-900">Sign in to access your Candidate Portal</h1>
+    <p class="text-xs text-slate-600">Manage your profile, resumes, real-time application timelines, interviews, assessments, and AI Career Assistant.</p>
+    <div class="flex justify-center gap-3">
+      <a href="login.html?redirect=dashboard.html" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Sign In</a>
+      <a href="create-account.html" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Create Account</a>
+    </div>
+  </div>
 
-      <!-- Sign-In Status Banner (shown when not signed in with Google) -->
-      <div id="dashboardAuthBanner" class="p-4 sm:p-5 bg-white border border-blue-200 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5 text-sm text-slate-700">
-          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-            <i class="fas fa-shield-alt text-base" aria-hidden="true"></i>
-          </div>
-          <div>
-            <p class="font-bold text-slate-900">Local Guest Session</p>
-            <p class="text-xs text-slate-600 mt-0.5">Sign in with Google to verify your identity and attach your Google profile to this Account Centre.</p>
-          </div>
-        </div>
-        <a href="login.html?redirect=%2Fdashboard.html" class="px-4 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 transition flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-700">
-          <i class="fab fa-google" aria-hidden="true"></i>Sign in with Google
-        </a>
-      </div>
+  <!-- Authenticated Candidate Workspace -->
+  <div id="candWorkspace" class="hidden max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
+    <!-- 13-Item Candidate Sidebar -->
+    <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm h-fit space-y-1 text-xs font-semibold" id="candSidebar">
+      <button type="button" data-csec="overview" class="w-full text-left px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 flex items-center gap-2.5"><i class="fas fa-home w-4"></i> Dashboard</button>
+      <a href="home.html" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-search w-4"></i> Find Jobs</a>
+      <button type="button" data-csec="saved" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span class="flex items-center gap-2.5"><i class="fas fa-bookmark w-4"></i> Saved Jobs</span><span id="sbSavedCount" class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px]">0</span></button>
+      <button type="button" data-csec="applications" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span class="flex items-center gap-2.5"><i class="fas fa-file-alt w-4"></i> My Applications</span><span id="sbAppsCount" class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px]">0</span></button>
+      <button type="button" data-csec="resumes" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-file-pdf w-4"></i> Resume Manager</button>
+      <button type="button" data-csec="profile" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-user w-4"></i> My Profile</button>
+      <button type="button" data-csec="notifications" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center justify-between"><span class="flex items-center gap-2.5"><i class="fas fa-bell w-4"></i> Notifications</span><span id="sbNotifCount" class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px]">0</span></button>
+      <button type="button" data-csec="messages" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-comments w-4"></i> Messages</button>
+      <button type="button" data-csec="interviews" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-calendar-check w-4"></i> Interview Schedule</button>
+      <button type="button" data-csec="assessments" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-laptop-code w-4"></i> Assessments</button>
+      <button type="button" data-csec="ai" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-brain w-4"></i> AI Career Assistant</button>
+      <button type="button" data-csec="settings" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"><i class="fas fa-cog w-4"></i> Settings</button>
+      <button type="button" id="candLogoutBtn" class="w-full text-left px-3 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 flex items-center gap-2.5"><i class="fas fa-sign-out-alt w-4"></i> Logout</button>
+    </aside>
 
-      <!-- Professional Account Header Card -->
-      <section aria-label="Account Overview" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <!-- Executive Aurora Cover Banner -->
-        <div class="h-32 sm:h-36 bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 relative px-6 sm:px-8 pt-5 flex justify-end items-start">
-          <div class="absolute inset-0 opacity-30" style="background-image: radial-gradient(circle at 18% 45%, #38bdf8 0%, transparent 45%), radial-gradient(circle at 82% 40%, #818cf8 0%, transparent 45%);"></div>
-          <span class="relative z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white backdrop-blur-md border border-white/20">
-            <i class="fas fa-sparkles text-cyan-300 text-[10px]" aria-hidden="true"></i>
-            CareerHub Workspace
-          </span>
-        </div>
-
-        <div class="px-6 pb-6 pt-4 sm:px-8 sm:pb-8">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-            <div class="flex flex-col sm:flex-row sm:items-center gap-5">
-              <button type="button" aria-label="Change profile photo" class="profile-photo-container -mt-16 sm:-mt-20 w-24 h-24 sm:w-28 sm:h-28 bg-slate-100 rounded-2xl flex items-center justify-center text-4xl flex-shrink-0 overflow-hidden border-4 border-white shadow-xl cursor-pointer hover:ring-2 hover:ring-blue-500 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" onclick="document.getElementById('quickPhotoInput')?.click() || editProfile()">
-                <img id="profilePhoto" src="" alt="Profile photo" class="w-full h-full object-cover hidden">
-                <i id="profilePhotoIcon" class="fas fa-user text-slate-400" aria-hidden="true"></i>
-              </button>
-
-              <div class="space-y-1.5">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <h2 id="seekerName" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Guest User</h2>
-                  <span id="accountStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                    Guest Mode
-                  </span>
-                </div>
-                <p id="seekerEmail" class="text-sm text-slate-600 flex items-center gap-2">
-                  <i class="fas fa-envelope text-blue-600" aria-hidden="true"></i>
-                  <span id="seekerEmailText">Not signed in</span>
-                </p>
-                <p id="seekerTitle" class="text-sm text-slate-700 flex items-center gap-2">
-                  <i class="fas fa-briefcase text-indigo-600" aria-hidden="true"></i>
-                  <span id="seekerBioText">Job Seeker | Career Enthusiast</span>
-                </p>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <button type="button" onclick="editProfile()" class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 shadow-sm transition flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                <i class="fas fa-pen text-xs" aria-hidden="true"></i> Edit Profile
-              </button>
-              <button type="button" onclick="exportDashboardData()" class="px-4 py-2.5 bg-white border border-slate-300 text-slate-700 text-sm font-semibold rounded-xl hover:bg-slate-50 transition flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                <i class="fas fa-download text-xs text-slate-500" aria-hidden="true"></i> Export Data
-              </button>
+    <!-- Main Panels -->
+    <main class="lg:col-span-4 space-y-6">
+      <!-- 1. Dashboard Overview -->
+      <section data-cpanel="overview" class="space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <img id="candAvatar" src="" alt="" class="w-12 h-12 rounded-full border border-slate-200 object-cover hidden" />
+            <div>
+              <h1 id="candWelcomeTitle" class="text-lg font-extrabold text-slate-900">Welcome back</h1>
+              <p id="candWelcomeSub" class="text-xs text-slate-600"></p>
             </div>
           </div>
+          <div class="w-full sm:w-56 space-y-1">
+            <div class="flex justify-between text-xs font-bold"><span class="text-slate-600">Profile Completion</span><span id="profCompPct" class="text-blue-600">0%</span></div>
+            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="profCompBar" class="h-full bg-blue-600 transition-all duration-300" style="width:0%"></div></div>
+          </div>
+        </div>
 
-          <!-- Account Metadata Strip -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-7 pt-6 border-t border-slate-100">
-            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-200 transition">
-              <div class="w-10 h-10 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-center text-emerald-600">
-                <i class="fas fa-phone" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-xs text-slate-500 font-medium">Phone</p>
-                <p id="seekerPhone" class="font-semibold text-sm text-slate-900">Not provided</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-rose-200 transition">
-              <div class="w-10 h-10 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-center text-rose-600">
-                <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-xs text-slate-500 font-medium">Location</p>
-                <p id="seekerLocation" class="font-semibold text-sm text-slate-900">Bengaluru, Karnataka</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-indigo-200 transition">
-              <div class="w-10 h-10 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-center text-indigo-600">
-                <i class="fas fa-calendar-check" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-xs text-slate-500 font-medium">Active Since</p>
-                <p id="memberSince" class="font-semibold text-sm text-slate-900">Feb 2026</p>
-              </div>
-            </div>
+        <div id="candMetricsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="text-sm font-extrabold text-slate-900">Recent Application Activity</h2>
+            <div id="candRecentActivity" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="text-sm font-extrabold text-slate-900">Recommended Jobs</h2>
+            <div id="candRecommendedJobs" class="space-y-2 text-xs"></div>
           </div>
         </div>
       </section>
 
-      <!-- Interactive Account Centre Sub-Nav Tabs -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm flex flex-wrap gap-1.5" role="tablist" aria-label="Account Centre sections">
-        <button type="button" role="tab" data-account-tab="overview" aria-selected="true" onclick="setAccountTab('overview')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow-sm transition flex items-center justify-center gap-2">
-          <i class="fas fa-th-large" aria-hidden="true"></i>Overview
-        </button>
-        <button type="button" role="tab" data-account-tab="pipeline" aria-selected="false" onclick="setAccountTab('pipeline')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
-          <i class="fas fa-stream" aria-hidden="true"></i>Pipeline &amp; Saved
-        </button>
-        <button type="button" role="tab" data-account-tab="skills" aria-selected="false" onclick="setAccountTab('skills')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
-          <i class="fas fa-sliders-h" aria-hidden="true"></i>Skills &amp; Preferences
-        </button>
-        <button type="button" role="tab" data-account-tab="security" aria-selected="false" onclick="setAccountTab('security')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-2">
-          <i class="fas fa-shield-alt" aria-hidden="true"></i>Security &amp; Data
-        </button>
-      </div>
+      <!-- 2. Saved Jobs -->
+      <section data-cpanel="saved" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Saved Jobs</h2>
+        <div id="candSavedList" class="space-y-3 text-xs"></div>
+      </section>
 
-      <!-- TAB 1: OVERVIEW -->
-      <div data-account-panel="overview" class="space-y-6">
-        <!-- Clean Executive KPI Grid (Interactive) -->
-        <section aria-label="Account Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-blue-600 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applications</span>
-              <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-file-alt" aria-hidden="true"></i>
-              </div>
-            </div>
-            <p class="text-3xl font-bold text-slate-900" id="totalApps">0</p>
-            <p class="text-xs text-slate-500 mt-1">View pipeline →</p>
-          </button>
-
-          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-rose-500 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Jobs</span>
-              <div class="w-9 h-9 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-bookmark" aria-hidden="true"></i>
-              </div>
-            </div>
-            <p class="text-3xl font-bold text-slate-900" id="savedCount">0</p>
-            <p class="text-xs text-slate-500 mt-1">Bookmarked roles →</p>
-          </button>
-
-          <button type="button" onclick="setAccountTab('pipeline')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Applied</span>
-              <div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-check-circle" aria-hidden="true"></i>
-              </div>
-            </div>
-            <p class="text-3xl font-bold text-slate-900" id="appliedCount">0</p>
-            <p class="text-xs text-slate-500 mt-1">Confirmed applications →</p>
-          </button>
-
-          <button type="button" onclick="setAccountTab('skills')" class="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Profile Strength</span>
-              <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-user-check" aria-hidden="true"></i>
-              </div>
-            </div>
-            <div class="flex items-baseline justify-between mb-2">
-              <p class="text-3xl font-bold text-slate-900" id="profilePercent">75%</p>
-            </div>
-            <div id="profileBar" class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-              <div class="bg-indigo-600 h-2 rounded-full transition-all duration-700" style="width: 75%"></div>
-            </div>
-          </button>
-        </section>
-
-        <!-- Career Readiness Checklist & Activity Timeline -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i class="fas fa-tasks text-blue-600" aria-hidden="true"></i>
-                Readiness Checklist
-              </h3>
-            </div>
-            <div id="careerChecklist" class="space-y-2.5 text-sm"></div>
-          </section>
-
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i class="fas fa-paper-plane text-emerald-600" aria-hidden="true"></i>
-                Recent Applications
-              </h3>
-              <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Explore →</a>
-            </div>
-            <div id="recentApps" class="space-y-3">
-              <p class="text-slate-500 text-sm text-center py-6">No applications yet.</p>
-            </div>
-          </section>
-
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i class="fas fa-history text-indigo-600" aria-hidden="true"></i>
-                Activity Timeline
-              </h3>
-            </div>
-            <div id="timeline" class="space-y-4">
-              <p class="text-slate-500 text-sm text-center py-6">No recent activity.</p>
-            </div>
-          </section>
+      <!-- 3. My Applications -->
+      <section data-cpanel="applications" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold text-slate-900">My Applications</h2>
+          <select id="candAppStatusFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold">
+            <option value="">All Statuses</option>
+            <option>Draft</option><option>Pending</option><option>Submitted</option><option>Under Review</option>
+            <option>Shortlisted</option><option>Assessment</option><option>Interview Scheduled</option>
+            <option>Selected</option><option>Rejected</option><option>Withdrawn</option>
+          </select>
         </div>
-      </div>
+        <div id="candAppsList" class="space-y-3 text-xs"></div>
+      </section>
 
-      <!-- TAB 2: APPLICATION PIPELINE & SAVED JOBS -->
-      <div data-account-panel="pipeline" class="hidden space-y-6">
-        <!-- Stage Funnel Summary -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-funnel-dollar text-blue-600" aria-hidden="true"></i>
-              Application Pipeline Funnel
-            </h3>
-            <a href="home.html" class="px-3.5 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition">
-              + Find More Roles
-            </a>
-          </div>
-          <div id="pipelineSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-        </section>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i class="fas fa-layer-group text-indigo-600" aria-hidden="true"></i>
-                Tracked Pipeline
-              </h3>
-            </div>
-            <div id="pipelineAppsList" class="space-y-3">
-              <p class="text-slate-500 text-sm text-center py-6">No tracked applications yet.</p>
-            </div>
-          </section>
-
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i class="fas fa-bookmark text-rose-600" aria-hidden="true"></i>
-                Saved Jobs
-              </h3>
-              <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">Find More →</a>
-            </div>
-            <div id="savedJobsList" class="space-y-3">
-              <p class="text-slate-500 text-sm text-center py-6">No saved jobs yet.</p>
-            </div>
-          </section>
+      <!-- 4. Resume Manager -->
+      <section data-cpanel="resumes" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Resume Manager (Private Vault)</h2>
+        <div class="p-4 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/40 flex flex-wrap items-center justify-between gap-3">
+          <input id="candResumeUploadInput" type="file" accept=".pdf,.doc,.docx" class="text-xs" />
+          <button type="button" id="candResumeUploadBtn" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Upload Resume (PDF/DOC/DOCX)</button>
         </div>
-      </div>
+        <div id="candResumeMsg" class="hidden text-xs font-semibold"></div>
+        <div id="candResumesList" class="space-y-2.5 text-xs"></div>
+      </section>
 
-      <!-- TAB 3: SKILLS & PREFERENCES -->
-      <div data-account-panel="skills" class="hidden space-y-6">
-        <!-- Target Role & Career Preferences -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-bullseye text-blue-600" aria-hidden="true"></i>
-              Target Role &amp; Job Preferences
-            </h3>
-          </div>
-          <form id="careerPreferencesForm" onsubmit="saveCareerPreferences(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-            <div>
-              <label for="prefTargetRole" class="block text-xs font-semibold text-slate-700 mb-1.5">Target Role</label>
-              <input type="text" id="prefTargetRole" placeholder="e.g. Full-Stack Developer" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-            </div>
-            <div>
-              <label for="prefWorkMode" class="block text-xs font-semibold text-slate-700 mb-1.5">Preferred Work Mode</label>
-              <select id="prefWorkMode" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                <option value="Any">Any (Remote / Hybrid / On-site)</option>
-                <option value="Remote">Remote Only</option>
-                <option value="Hybrid">Hybrid</option>
-                <option value="On-site">On-site</option>
-              </select>
-            </div>
-            <div>
-              <button type="submit" class="w-full px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
-                <i class="fas fa-save mr-1.5" aria-hidden="true"></i>Save Preferences
-              </button>
-            </div>
-          </form>
-        </section>
+      <!-- 5. My Profile -->
+      <section data-cpanel="profile" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Candidate Profile</h2>
+        <form id="candProfileForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <input id="profName" placeholder="Full Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profPhone" placeholder="Phone (+91...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profLocation" placeholder="Current Location (Bengaluru)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profExpLevel" placeholder="Experience Level (Fresher / 1-3 Years)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profQual" placeholder="Highest Education (B.Tech / MCA)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profCollege" placeholder="College / University" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profGradYear" placeholder="Graduation Year (2025)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profSpec" placeholder="Specialization (CSE)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profSkills" placeholder="Skills (comma-separated: React, Python, SQL)" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profPrefRoles" placeholder="Preferred Job Roles (Software Engineer, AI Engineer)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profPrefLocs" placeholder="Preferred Locations (Bengaluru, Hyderabad, Remote)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profExpSalary" placeholder="Expected Salary (₹10–14 LPA)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profWorkMode" placeholder="Preferred Work Mode (Hybrid / Remote)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profLinkedin" placeholder="LinkedIn URL" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profGithub" placeholder="GitHub URL" class="px-3 py-2 border border-slate-300 rounded-lg" />
+          <input id="profPortfolio" placeholder="Portfolio URL" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg" />
+          <textarea id="profObjective" rows="2" placeholder="Career Objective / Summary" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+          <textarea id="profProjects" rows="2" placeholder="Key Projects & Certifications" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+          <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700">Save Profile</button>
+        </form>
+        <p id="profSaveStatus" class="hidden text-xs font-semibold text-emerald-700"></p>
+      </section>
 
-        <!-- Skills & Experience -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
-                <span class="w-9 h-9 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
-                  <i class="fas fa-star" aria-hidden="true"></i>
-                </span>
-                <span>Skills &amp; Expertise</span>
-              </h3>
-              <button type="button" onclick="addSkill()" class="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
-              </button>
-            </div>
-            <div id="skillsList" class="flex flex-wrap gap-2.5">
-              <span class="skill-badge px-4 py-2 bg-slate-50 text-slate-800 rounded-lg font-medium text-sm border border-slate-200">JavaScript</span>
-            </div>
-            <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
-              <i class="fas fa-info-circle" aria-hidden="true"></i>
-              Your skills power the live Skill Match % on the Jobs page
-            </p>
-          </section>
-
-          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
-                <span class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center">
-                  <i class="fas fa-briefcase" aria-hidden="true"></i>
-                </span>
-                <span>Experience &amp; Education</span>
-              </h3>
-              <button type="button" onclick="addExperience()" class="px-3.5 py-1.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-                <i class="fas fa-plus text-xs" aria-hidden="true"></i> Add
-              </button>
-            </div>
-            <div id="experienceList" class="space-y-3"></div>
-            <p class="text-slate-500 text-xs mt-5 flex items-center gap-1.5">
-              <i class="fas fa-info-circle" aria-hidden="true"></i>
-              Build your professional timeline
-            </p>
-          </section>
+      <!-- 6. Notifications -->
+      <section data-cpanel="notifications" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-base font-extrabold text-slate-900">Notifications</h2>
+          <button type="button" id="candMarkAllReadBtn" class="text-xs font-bold text-blue-600 hover:underline">Mark All as Read</button>
         </div>
-      </div>
+        <div id="candNotificationsList" class="space-y-2 text-xs"></div>
+      </section>
 
-      <!-- TAB 4: SECURITY & DATA -->
-      <div data-account-panel="security" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-lock text-slate-700" aria-hidden="true"></i>
-              Security &amp; Session
-            </h3>
-          </div>
-          <div class="space-y-3 text-sm">
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-              <span class="text-slate-600">Sign-In Method</span>
-              <span id="securityProviderText" class="font-semibold text-slate-900">Guest (Local)</span>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-              <span class="text-slate-600">Session Cookie</span>
-              <span class="font-semibold text-emerald-700">HttpOnly · SameSite=Lax</span>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-              <span class="text-slate-600">Password Auth</span>
-              <span class="font-semibold text-amber-700">Disabled (Google OAuth only)</span>
-            </div>
-          </div>
-        </section>
+      <!-- 7. Messages -->
+      <section data-cpanel="messages" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Recruiter Messages</h2>
+        <div id="candConversationsList" class="space-y-3 text-xs"></div>
+      </section>
 
-        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i class="fas fa-database text-blue-600" aria-hidden="true"></i>
-              Data &amp; Privacy Controls
-            </h3>
-          </div>
-          <p class="text-xs text-slate-600 mb-4 leading-relaxed">
-            Your profile, skills, saved jobs, and application stages are stored locally in this browser. Export a JSON backup anytime or reset your local workspace data.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <button type="button" onclick="exportDashboardData()" class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
-              <i class="fas fa-download mr-1.5" aria-hidden="true"></i>Export JSON Backup
-            </button>
-            <button type="button" onclick="resetLocalAccountData()" class="px-4 py-2.5 border border-red-300 bg-red-50 text-red-700 text-sm font-semibold rounded-xl hover:bg-red-100 transition">
-              <i class="fas fa-trash-alt mr-1.5" aria-hidden="true"></i>Reset Local Data
-            </button>
-          </div>
-        </section>
-      </div>
-    </div>
-  </main>
+      <!-- 8. Interview Schedule -->
+      <section data-cpanel="interviews" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Interview Schedule</h2>
+        <div id="candInterviewsList" class="space-y-3 text-xs"></div>
+      </section>
 
-  <!-- Footer -->
-  <footer class="bg-slate-900 text-gray-300 py-12 mt-20">
-    <div class="max-w-7xl mx-auto px-4">
-      <div class="grid md:grid-cols-4 gap-8 mb-8">
-        <div>
-          <h4 class="text-white font-bold mb-4 flex items-center gap-2">
-            <i class="fas fa-rocket text-cyan-400"></i>
-            CareerHub
-          </h4>
-          <p class="text-sm">Curated job discovery and application tracking</p>
+      <!-- 9. Assessments -->
+      <section data-cpanel="assessments" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Assigned Assessments</h2>
+        <div id="candAssessmentsList" class="space-y-3 text-xs"></div>
+      </section>
+
+      <!-- 10. AI Career Assistant -->
+      <section data-cpanel="ai" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+        <h2 class="text-base font-extrabold text-slate-900">AI Career Assistant</h2>
+        <div id="candCopilotBox" class="p-4 rounded-xl bg-blue-50/60 border border-blue-200 text-xs space-y-2"></div>
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase text-slate-600">AI Interview Coach</h3>
+          <div class="flex gap-2">
+            <input id="aiCoachRole" placeholder="Target Role (e.g. Full Stack Developer)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+            <button type="button" id="aiCoachBtn" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Generate Questions</button>
+          </div>
+          <div id="aiCoachResults" class="space-y-2 text-xs"></div>
         </div>
-        <div>
-          <h4 class="text-white font-bold mb-4">Quick Links</h4>
-          <ul class="text-sm space-y-2">
-            <li><a href="index.html" class="hover:text-white transition">Home</a></li>
-            <li><a href="home.html" class="hover:text-white transition">Jobs</a></li>
-            <li><a href="dashboard.html" class="hover:text-white transition">Dashboard</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="text-white font-bold mb-4">Support</h4>
-          <ul class="text-sm space-y-2">
-            <li><a href="#" class="hover:text-white transition">Contact Us</a></li>
-            <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
-            <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="text-white font-bold mb-4">Follow Us</h4>
-          <div class="flex gap-4 text-lg">
-            <a href="#" class="hover:text-cyan-400 transition"><i class="fab fa-facebook"></i></a>
-            <a href="#" class="hover:text-cyan-400 transition"><i class="fab fa-twitter"></i></a>
-            <a href="#" class="hover:text-cyan-400 transition"><i class="fab fa-linkedin"></i></a>
-            <a href="#" class="hover:text-cyan-400 transition"><i class="fab fa-instagram"></i></a>
-          </div>
-        </div>
-      </div>
-      <div class="border-t border-slate-700 pt-8 text-center">
-        <p>&copy; 2026 CareerHub. All rights reserved. | Made for India's Job Seekers</p>
-      </div>
-    </div>
-  </footer>
+      </section>
 
-<!-- Hidden File Input for Quick Photo Upload -->
-<input type="file" id="quickPhotoInput" accept="image/*" class="hidden" onchange="handleQuickPhotoUpload(event)">
+      <!-- 11. Settings -->
+      <section data-cpanel="settings" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Notification Preferences &amp; Login History</h2>
+        <div class="flex flex-wrap gap-4 text-xs">
+          <label class="flex items-center gap-2"><input id="prefInApp" type="checkbox" checked /> Real-time In-App Notifications</label>
+          <label class="flex items-center gap-2"><input id="prefEmail" type="checkbox" /> Email Notifications</label>
+          <button type="button" id="savePrefsBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">Save Preferences</button>
+        </div>
+        <div class="pt-3 border-t border-slate-100">
+          <h3 class="text-xs font-bold text-slate-700 mb-2">Recent Login History</h3>
+          <div id="candLoginHistory" class="space-y-1.5 text-xs text-slate-600"></div>
+        </div>
+      </section>
+    </main>
+  </div>
 
-<script src="auth.js"></script>
-<script src="dashboard.js"></script>
+  <script src="auth.js"></script>
+  <script src="platform.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>
