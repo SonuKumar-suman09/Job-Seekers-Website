@@ -33,7 +33,15 @@
         <button type="button" id="admSidebarToggle" title="Collapse sidebar" class="hidden lg:flex w-9 h-9 rounded-xl bg-[#14213D] border border-[#263653] text-[#A7B4CC] hover:text-white items-center justify-center">
           <i class="fas fa-columns text-xs"></i>
         </button>
-        <span class="w-9 h-9 rounded-xl bg-[#3978F6] text-white flex items-center justify-center shadow-sm"><i class="fas fa-shield-alt text-sm"></i></span>
+        <span class="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm shrink-0">
+          <svg viewBox="0 0 40 40" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs><linearGradient id="chLogoAdm" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="55%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>
+            <rect width="40" height="40" rx="11" fill="url(#chLogoAdm)"/>
+            <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" stroke="white" stroke-opacity="0.22" stroke-width="1.5"/>
+            <path d="M25.5 14.5A8 8 0 1 0 25.5 25.5" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M21 20H29M29 20L26 17M29 20L26 23" stroke="#A5F3FC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <div>
           <span class="font-extrabold text-sm sm:text-base text-[#F8FAFC]">CareerHub Admin</span>
           <span id="admRoleBadge" class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3978F6]/20 text-[#3978F6] border border-[#3978F6]/30 uppercase">Admin</span>

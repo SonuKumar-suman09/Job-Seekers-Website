@@ -65,13 +65,89 @@ document.querySelectorAll('#empSidebar [data-sec]').forEach((btn) => {
   });
 });
 
+async function switchToEmployerAccount() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  } catch {}
+  try {
+    localStorage.removeItem('careerhubSessionUser');
+    sessionStorage.removeItem('careerhubSessionUser');
+  } catch {}
+  window.location.href = 'login.html?redirect=employer.html';
+}
+window.switchToEmployerAccount = switchToEmployerAccount;
+
+function renderEmpAccessCard({ unauthenticated = false, user = null, message = '' }) {
+  const sidebar = document.getElementById('empSidebar');
+  const mainWs = document.getElementById('empMainWorkspace');
+  const badge = document.getElementById('empCompanyBadge');
+  const err = document.getElementById('empAuthError');
+
+  if (sidebar) sidebar.classList.add('hidden');
+  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.add('hidden'));
+  if (mainWs) {
+    mainWs.classList.remove('lg:col-span-4');
+    mainWs.classList.add('lg:col-span-5');
+  }
+
+  if (badge) {
+    badge.textContent = unauthenticated ? 'Sign In Required' : 'Access Restricted';
+    badge.className = 'hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+  }
+
+  const role = String(user?.role || '').toLowerCase();
+  const isCandidate = role === 'candidate';
+  const isAdmin = role === 'admin' || role === 'moderator' || role === 'support';
+  const primaryHref = isAdmin ? 'admin.html' : isCandidate ? 'dashboard.html' : 'login.html?redirect=employer.html';
+  const primaryLabel = isAdmin ? 'Go to Admin Control Panel' : isCandidate ? 'Go to Candidate Dashboard' : 'Sign In as Employer';
+
+  const accountSummary = user
+    ? `<p class="text-xs text-slate-500 mt-1">Currently signed in as <strong class="text-slate-700">${esc(user.name || user.email)}</strong> (${esc(user.email || '')}) &bull; Role: <span class="uppercase font-bold">${esc(user.role || 'user')}</span></p>`
+    : '';
+
+  err.className = 'max-w-xl mx-auto my-8 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm text-center space-y-4';
+  err.innerHTML = `
+    <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto text-lg">
+      <i class="fas ${unauthenticated ? 'fa-lock' : 'fa-user-shield'}"></i>
+    </div>
+    <div>
+      <h1 class="text-lg font-extrabold text-slate-900">${unauthenticated ? 'Employer & Recruiter Sign-In Required' : 'Employer Portal Access Restricted'}</h1>
+      <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
+        ${unauthenticated
+          ? 'Please sign in with an Employer or Recruiter account to post jobs, manage your company profile, and review applicants.'
+          : esc(message || 'Only Employer or Recruiter accounts can access the Employer Portal.')}
+      </p>
+      ${accountSummary}
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2 text-xs font-bold">
+      <a href="${primaryHref}" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition">${primaryLabel}</a>
+      <a href="home.html" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">Browse Live Jobs</a>
+      ${user ? `<button type="button" onclick="switchToEmployerAccount()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 transition">Switch to Employer Account</button>` : ''}
+    </div>
+  `;
+  err.classList.remove('hidden');
+}
+
 async function loadEmployerDashboard() {
   const err = document.getElementById('empAuthError');
   const ovRes = await fetch('/api/employer/overview');
   const ov = await ovRes.json().catch(() => ({}));
   if (!ovRes.ok) {
-    err.textContent = ov.error || 'Employer or Recruiter sign-in required.';
-    err.classList.remove('hidden');
+    let meUser = null;
+    try {
+      const meRes = await fetch('/api/auth/me', { credentials: 'include' });
+      if (meRes.ok) {
+        const meData = await meRes.json().catch(() => ({}));
+        meUser = meData.user || null;
+      }
+    } catch {}
+    renderEmpAccessCard({
+      unauthenticated: ovRes.status === 401 || !meUser,
+      user: meUser,
+      message: ovRes.status === 403
+        ? 'Your current account does not have Employer or Recruiter permissions for this workspace.'
+        : (ov.error || 'Employer or Recruiter sign-in required.')
+    });
     return;
   }
   err.classList.add('hidden');
