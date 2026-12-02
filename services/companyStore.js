@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'careerhub-data')
+  : path.join(__dirname, '..', 'data');
 const COMPANIES_FILE = path.join(DATA_DIR, 'companies.json');
 const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 
