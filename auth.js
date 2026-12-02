@@ -492,70 +492,248 @@ function requireAuth() {
 }
 
 // Safely update navigation bar based on verified auth state (no untrusted innerHTML interpolation)
+function getAccountMenuForRole(role) {
+    const r = String(role || 'candidate').toLowerCase();
+    if (['super_admin', 'admin', 'moderator', 'support'].includes(r)) {
+        return {
+            badgeText: r === 'super_admin' ? 'Super Admin' : r === 'moderator' ? 'Moderator' : r === 'support' ? 'Support Staff' : 'Admin Account',
+            badgeCls: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+            items: [
+                { label: 'Admin Dashboard', sub: 'Platform overview & tasks', href: 'admin.html', icon: 'fa-tachometer-alt' },
+                { label: 'User Management', sub: 'Search & moderate users', href: 'admin.html?sec=users', icon: 'fa-users' },
+                { label: 'Company Management', sub: 'Verify & manage employers', href: 'admin.html?sec=companies', icon: 'fa-building' },
+                { label: 'Job Moderation', sub: 'Approve & review listings', href: 'admin.html?sec=jobs', icon: 'fa-briefcase' },
+                { label: 'Platform Analytics', sub: 'Growth & CSV exports', href: 'admin.html?sec=analytics', icon: 'fa-chart-bar' },
+                { label: 'System Settings', sub: 'Moderation & platform rules', href: 'admin.html?sec=settings', icon: 'fa-cogs' }
+            ]
+        };
+    }
+    if (r === 'employer' || r === 'recruiter') {
+        return {
+            badgeText: r === 'employer' ? 'Employer Account' : 'Recruiter Account',
+            badgeCls: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+            items: [
+                { label: 'Company Profile', sub: 'Brand & verification details', href: 'employer.html?sec=company', icon: 'fa-building' },
+                { label: 'Recruiter Dashboard', sub: 'Overview & hiring metrics', href: 'employer.html', icon: 'fa-chart-pie' },
+                { label: 'Manage Jobs', sub: 'Edit, publish & boost jobs', href: 'employer.html?sec=manage-jobs', icon: 'fa-list' },
+                { label: 'Applicants / ATS', sub: 'Review candidates & stages', href: 'employer.html?sec=ats', icon: 'fa-columns' },
+                { label: 'Interviews', sub: 'Schedule & track interviews', href: 'employer.html?sec=interviews', icon: 'fa-calendar-alt' },
+                { label: 'Messages', sub: 'Candidate conversations', href: 'employer.html?sec=messages', icon: 'fa-comments' },
+                { label: 'Account Settings', sub: 'Profile & password settings', href: 'employer.html?sec=account', icon: 'fa-cog' }
+            ]
+        };
+    }
+    return {
+        badgeText: 'Candidate Account',
+        badgeCls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        items: [
+            { label: 'My Profile', sub: 'Manage personal information', href: 'dashboard.html?tab=profile', icon: 'fa-user' },
+            { label: 'Account Centre', sub: 'Your dashboard and activity', href: 'dashboard.html', icon: 'fa-th-large' },
+            { label: 'My Applications', sub: 'Track submitted applications', href: 'dashboard.html?tab=applications', icon: 'fa-file-alt' },
+            { label: 'Saved Jobs', sub: 'Your bookmarked openings', href: 'dashboard.html?tab=saved', icon: 'fa-bookmark' },
+            { label: 'Resume Manager', sub: 'Manage uploaded resumes', href: 'dashboard.html?tab=resumes', icon: 'fa-file-pdf' },
+            { label: 'Notifications', sub: 'Manage your alerts', href: 'dashboard.html?tab=notifications', icon: 'fa-bell' },
+            { label: 'Account Settings', sub: 'Privacy and preferences', href: 'dashboard.html?tab=settings', icon: 'fa-cog' }
+        ]
+    };
+}
+
+let activeAccountDropdownCleanup = null;
+
 function updateNavBarAuth(user) {
     const authContainer = document.getElementById('authContainer');
     if (!authContainer) return;
 
+    if (typeof activeAccountDropdownCleanup === 'function') {
+        activeAccountDropdownCleanup();
+        activeAccountDropdownCleanup = null;
+    }
+
     authContainer.replaceChildren();
 
     if (user) {
-        const shortName = user.name ? String(user.name).split(' ')[0] : 'User';
+        const fullName = String(user.name || 'User').trim();
+        const shortName = fullName.split(' ')[0] || 'User';
+        const initial = fullName.charAt(0).toUpperCase() || 'U';
+        const roleMeta = getAccountMenuForRole(user.role);
 
-        const wrapper = document.createElement('div');
-        wrapper.className = 'flex items-center gap-3';
+        const wrap = document.createElement('div');
+        wrap.className = 'relative';
 
-        const badge = document.createElement('div');
-        badge.className = 'flex items-center gap-2.5 px-3.5 py-2 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg border border-blue-200 shadow-sm';
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.id = 'chAccountTrigger';
+        trigger.setAttribute('aria-haspopup', 'menu');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('aria-label', `Open account menu for ${fullName}`);
+        trigger.className = 'flex items-center gap-2.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#263653] bg-[#14213D] hover:border-[#3978F6]/70 text-left transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3978F6]';
 
         const safePic = sanitizeUrl(user.picture);
         if (safePic) {
             const avatar = document.createElement('img');
             avatar.src = safePic;
             avatar.alt = `${shortName} profile photo`;
-            avatar.className = 'w-7 h-7 rounded-full object-cover border border-blue-300';
+            avatar.className = 'w-8 h-8 rounded-full object-cover border border-[#3978F6]/50 shrink-0';
             avatar.referrerPolicy = 'no-referrer';
-            badge.appendChild(avatar);
+            trigger.appendChild(avatar);
         } else {
-            const icon = document.createElement('i');
-            icon.className = 'fas fa-user-circle text-blue-600 text-xl';
-            icon.setAttribute('aria-hidden', 'true');
-            badge.appendChild(icon);
+            const avatarCircle = document.createElement('span');
+            avatarCircle.className = 'w-8 h-8 rounded-full bg-[#5B5CE6] text-white font-bold text-xs flex items-center justify-center shrink-0';
+            avatarCircle.textContent = initial;
+            trigger.appendChild(avatarCircle);
         }
 
         const textWrap = document.createElement('div');
-        textWrap.className = 'text-sm hidden sm:block';
+        textWrap.className = 'hidden sm:block min-w-0';
 
         const nameEl = document.createElement('p');
-        nameEl.className = 'font-bold text-slate-900 leading-tight';
+        nameEl.className = 'text-xs font-bold text-[#F8FAFC] leading-tight truncate max-w-[140px]';
         nameEl.textContent = shortName;
 
         const emailEl = document.createElement('p');
-        emailEl.className = 'text-xs text-slate-600 leading-tight';
-        emailEl.textContent = user.email || 'Signed in with Google';
+        emailEl.className = 'text-[11px] text-[#A7B4CC] leading-tight truncate max-w-[165px]';
+        emailEl.textContent = user.email || '';
 
         textWrap.appendChild(nameEl);
         textWrap.appendChild(emailEl);
-        badge.appendChild(textWrap);
+        trigger.appendChild(textWrap);
+
+        const chevron = document.createElement('i');
+        chevron.className = 'fas fa-chevron-down text-[10px] text-[#A7B4CC] transition-transform duration-200 ml-0.5 shrink-0';
+        chevron.setAttribute('aria-hidden', 'true');
+        trigger.appendChild(chevron);
+
+        // Dropdown Menu Panel
+        const menu = document.createElement('div');
+        menu.id = 'chAccountDropdown';
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-labelledby', 'chAccountTrigger');
+        menu.className = 'absolute right-0 mt-2.5 w-[calc(100vw-2rem)] sm:w-80 max-w-[320px] rounded-2xl bg-[#14213D] border border-[#263653] shadow-2xl overflow-hidden z-[80] opacity-0 scale-95 pointer-events-none transition-all duration-150 origin-top-right';
+        menu.style.backgroundColor = '#14213D';
+
+        // Dropdown Header
+        const header = document.createElement('div');
+        header.className = 'px-4 py-3.5 border-b border-[#263653] space-y-1.5';
+
+        const hName = document.createElement('p');
+        hName.className = 'text-sm font-bold text-[#F8FAFC] leading-tight truncate';
+        hName.textContent = fullName;
+
+        const hEmail = document.createElement('p');
+        hEmail.className = 'text-xs text-[#A7B4CC] leading-tight truncate';
+        hEmail.textContent = user.email || '';
+
+        const hBadge = document.createElement('span');
+        hBadge.className = `inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${roleMeta.badgeCls}`;
+        hBadge.textContent = roleMeta.badgeText;
+
+        header.appendChild(hName);
+        header.appendChild(hEmail);
+        header.appendChild(hBadge);
+        menu.appendChild(header);
+
+        // Menu Items
+        const itemsWrap = document.createElement('div');
+        itemsWrap.className = 'py-1.5 max-h-[60vh] overflow-y-auto';
+        const curHref = `${window.location.pathname.split('/').pop() || 'home.html'}${window.location.search}`;
+
+        roleMeta.items.forEach((item) => {
+            const a = document.createElement('a');
+            a.href = item.href;
+            a.setAttribute('role', 'menuitem');
+            const isActive = curHref === item.href;
+            a.className = `flex items-center justify-between gap-3 px-4 py-2.5 transition group ${isActive ? 'bg-[#3978F6]/15 border-l-2 border-l-[#3978F6]' : 'hover:bg-[#1B2C4E]'}`;
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-3 min-w-0';
+
+            const ic = document.createElement('i');
+            ic.className = `fas ${item.icon} w-4 text-center text-xs ${isActive ? 'text-[#3978F6]' : 'text-[#3978F6]/90 group-hover:text-[#3978F6]'}`;
+            ic.setAttribute('aria-hidden', 'true');
+
+            const txt = document.createElement('div');
+            txt.className = 'min-w-0';
+
+            const lbl = document.createElement('p');
+            lbl.className = 'text-xs font-semibold text-[#F8FAFC] leading-tight';
+            lbl.textContent = item.label;
+
+            const sub = document.createElement('p');
+            sub.className = 'text-[11px] text-[#8291AA] leading-tight mt-0.5 truncate';
+            sub.textContent = item.sub;
+
+            txt.appendChild(lbl);
+            txt.appendChild(sub);
+            left.appendChild(ic);
+            left.appendChild(txt);
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-right text-[10px] text-[#8291AA] group-hover:text-[#F8FAFC] shrink-0';
+            arrow.setAttribute('aria-hidden', 'true');
+
+            a.appendChild(left);
+            a.appendChild(arrow);
+            itemsWrap.appendChild(a);
+        });
+        menu.appendChild(itemsWrap);
+
+        // Separated Logout Footer
+        const footer = document.createElement('div');
+        footer.className = 'border-t border-[#263653] p-1.5';
 
         const logoutBtn = document.createElement('button');
         logoutBtn.type = 'button';
-        logoutBtn.className = 'px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:from-red-600 hover:to-red-700 hover:shadow-lg transition-all flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400';
-        logoutBtn.setAttribute('aria-label', 'Log out of CareerHub');
-        logoutBtn.addEventListener('click', logoutUser);
+        logoutBtn.setAttribute('role', 'menuitem');
+        logoutBtn.className = 'w-full px-3 py-2.5 rounded-xl text-[#F87171] hover:bg-[#EF4444]/10 flex items-center gap-2.5 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F87171]';
+        logoutBtn.innerHTML = '<i class="fas fa-sign-out-alt w-4 text-center" aria-hidden="true"></i> <span>Logout</span>';
+        logoutBtn.addEventListener('click', async () => {
+            logoutBtn.disabled = true;
+            logoutBtn.querySelector('span').textContent = 'Signing out...';
+            await logoutUser();
+        });
+        footer.appendChild(logoutBtn);
+        menu.appendChild(footer);
 
-        const outIcon = document.createElement('i');
-        outIcon.className = 'fas fa-sign-out-alt';
-        outIcon.setAttribute('aria-hidden', 'true');
-        const outLabel = document.createElement('span');
-        outLabel.className = 'hidden sm:inline';
-        outLabel.textContent = 'Logout';
+        let isOpen = false;
+        const setOpen = (next) => {
+            isOpen = Boolean(next);
+            trigger.setAttribute('aria-expanded', String(isOpen));
+            chevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (isOpen) {
+                menu.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+                menu.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
+            } else {
+                menu.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+                menu.classList.remove('opacity-100', 'scale-100', 'pointer-events-auto');
+            }
+        };
 
-        logoutBtn.appendChild(outIcon);
-        logoutBtn.appendChild(outLabel);
+        const onTriggerClick = (e) => {
+            e.stopPropagation();
+            setOpen(!isOpen);
+        };
+        const onDocClick = (e) => {
+            if (isOpen && !wrap.contains(e.target)) setOpen(false);
+        };
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && isOpen) {
+                setOpen(false);
+                trigger.focus();
+            }
+        };
 
-        wrapper.appendChild(badge);
-        wrapper.appendChild(logoutBtn);
-        authContainer.appendChild(wrapper);
+        trigger.addEventListener('click', onTriggerClick);
+        document.addEventListener('click', onDocClick);
+        document.addEventListener('keydown', onKeyDown);
+
+        activeAccountDropdownCleanup = () => {
+            document.removeEventListener('click', onDocClick);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+
+        wrap.appendChild(trigger);
+        wrap.appendChild(menu);
+        authContainer.appendChild(wrap);
         return;
     }
 

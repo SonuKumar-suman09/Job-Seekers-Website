@@ -591,4 +591,8 @@ document.getElementById('admStaffForm')?.addEventListener('submit', async (e) =>
   loadAdmin();
 });
 
-document.addEventListener('DOMContentLoaded', loadAdmin);
+document.addEventListener('DOMContentLoaded', () => {
+  const sec = new URLSearchParams(window.location.search).get('sec');
+  if (sec) switchAdminTab(sec);
+  loadAdmin();
+});

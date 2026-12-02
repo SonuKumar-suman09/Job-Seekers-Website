@@ -1233,4 +1233,8 @@ document.getElementById('coSandboxPayBtn')?.addEventListener('click', async () =
   await pollOrderStatus(pendingCheckoutOrder.id);
 });
 
-document.addEventListener('DOMContentLoaded', loadEmployerDashboard);
+document.addEventListener('DOMContentLoaded', () => {
+  const sec = new URLSearchParams(window.location.search).get('sec');
+  if (sec) switchEmpTab(sec);
+  loadEmployerDashboard();
+});

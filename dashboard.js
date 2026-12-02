@@ -31,6 +31,14 @@ document.querySelectorAll('#candSidebar [data-csec]').forEach((btn) => {
     });
 });
 
+(function applyInitialCandTab() {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab) {
+        const btn = document.querySelector(`#candSidebar [data-csec="${CSS.escape(tab)}"]`);
+        if (btn) btn.click();
+    }
+})();
+
 function calculateProfileCompletion(profile, resumes) {
     if (!profile) return 0;
     const checks = [
