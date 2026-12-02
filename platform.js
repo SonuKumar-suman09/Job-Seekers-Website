@@ -86,19 +86,19 @@
         const list = document.getElementById('chNotifList');
         if (!list) return;
         if (!notifications.length) {
-            list.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">No notifications yet.</div>';
+            list.innerHTML = '<div class="p-5 text-xs text-[#A7B4CC] text-center bg-[#101B33]">No notifications yet.</div>';
             return;
         }
         list.innerHTML = notifications.slice(0, 20).map((n) => `
-            <div class="p-3 border-b border-slate-100 ${n.is_read ? 'opacity-75' : 'bg-blue-50/50'} hover:bg-slate-50 transition">
+            <div class="p-3.5 border-b border-[#263653] ${n.is_read ? 'bg-[#101B33] hover:bg-[#14213D]' : 'bg-[#14213D] border-l-2 border-l-[#3978F6] hover:bg-[#182747]'} transition">
                 <div class="flex items-start justify-between gap-2">
-                    <p class="text-xs font-bold text-slate-900">${escapeSafe(n.title)}</p>
-                    ${!n.is_read ? `<button type="button" data-mark-read="${escapeSafe(n.id)}" class="text-[10px] font-semibold text-blue-600 hover:underline shrink-0">Mark read</button>` : ''}
+                    <p class="text-xs font-bold text-[#F8FAFC]">${escapeSafe(n.title)}</p>
+                    ${!n.is_read ? `<button type="button" data-mark-read="${escapeSafe(n.id)}" class="text-[11px] font-semibold text-[#3978F6] hover:text-[#2563EB] hover:underline shrink-0">Mark read</button>` : ''}
                 </div>
-                <p class="text-xs text-slate-600 mt-0.5">${escapeSafe(n.message)}</p>
-                <div class="flex items-center justify-between mt-1.5">
-                    <span class="text-[10px] text-slate-400">${new Date(n.created_at).toLocaleString('en-IN')}</span>
-                    ${n.application_id ? `<a href="application.html?id=${encodeURIComponent(n.application_id)}" class="text-[10px] font-semibold text-blue-600 hover:underline">View Application →</a>` : ''}
+                <p class="text-xs text-[#A7B4CC] mt-1 leading-relaxed">${escapeSafe(n.message)}</p>
+                <div class="flex items-center justify-between mt-2">
+                    <span class="text-[10px] text-[#8291AA]">${new Date(n.created_at).toLocaleString('en-IN')}</span>
+                    ${n.application_id ? `<a href="application.html?id=${encodeURIComponent(n.application_id)}" class="text-[11px] font-semibold text-[#3978F6] hover:text-[#2563EB] hover:underline">View Application →</a>` : ''}
                 </div>
             </div>
         `).join('');
