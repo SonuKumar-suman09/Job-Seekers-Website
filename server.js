@@ -236,6 +236,9 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
   const dbUser = platformDb.findUserById(session.sub);
+  if (dbUser && dbUser.status === 'suspended') {
+    return res.status(403).json({ error: 'Account suspended. Please contact CareerHub support.' });
+  }
   req.session = session;
   req.user = dbUser || {
     id: session.sub,
@@ -676,6 +679,11 @@ app.get('/api/applications/:id', requireAuth, (req, res) => {
 app.post('/api/applications', requireAuth, (req, res) => {
   try {
     const { jobId, jobSnapshot, applicationType, resumeId, submittedData, isDraft } = req.body || {};
+    const db = platformDb.getDb();
+    const internalJob = (db.internalJobs || []).find((j) => j.id === jobId);
+    if (internalJob && !isDraft && internalJob.status !== 'Published' && internalJob.status !== 'active') {
+      return res.status(400).json({ error: `This job is not accepting applications (status: ${internalJob.status}).` });
+    }
     const result = platformDb.saveDraftOrSubmitApplication({
       userId: req.user.id,
       jobId,
@@ -691,6 +699,21 @@ app.post('/api/applications', requireAuth, (req, res) => {
       realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
     }
     realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+
+    if (!isDraft && internalJob) {
+      const company = (db.employerCompanies || []).find((c) => c.id === internalJob.company_id);
+      const notifyIds = [...new Set([internalJob.created_by, company?.ownerUserId].filter(Boolean))];
+      for (const empUserId of notifyIds) {
+        const empNotif = platformDb.createNotification({
+          userId: empUserId,
+          applicationId: result.application.id,
+          title: 'New Application Received',
+          message: `${submittedData?.personal?.fullName || req.user.name || 'A candidate'} applied for ${internalJob.title}.`,
+          type: 'info'
+        });
+        realtimeHub.emitToUser(empUserId, 'notification:new', { notification: empNotif });
+      }
+    }
     return res.status(201).json({ ...result, counts });
   } catch (err) {
     const status = err.code === 'DUPLICATE_APPLICATION' ? 409 : 400;

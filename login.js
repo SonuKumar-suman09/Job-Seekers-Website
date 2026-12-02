@@ -37,6 +37,12 @@ document.addEventListener('DOMContentLoaded', () => {
 // If user already has a valid server session, redirect to requested destination
 document.addEventListener('careerhub:auth-changed', (event) => {
   if (event.detail && event.detail.user) {
-    handlePostLoginRedirect('home.html');
+    const r = event.detail.user.role;
+    const fallback = ['super_admin', 'admin', 'moderator', 'support'].includes(r)
+      ? 'admin.html'
+      : (r === 'employer' || r === 'recruiter')
+        ? 'employer.html'
+        : 'home.html';
+    handlePostLoginRedirect(fallback);
   }
 });

@@ -269,6 +269,14 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ ok: true });
   });
 
+  function notifyAdmins(db, title, message) {
+    const admins = (db.users || []).filter((u) => ['super_admin', 'admin', 'moderator'].includes(u.role) && u.status !== 'suspended');
+    for (const adm of admins) {
+      const notif = platformDb.createNotification({ userId: adm.id, title, message, type: 'info' });
+      realtimeHub.emitToUser(adm.id, 'notification:new', { notification: notif });
+    }
+  }
+
   router.post('/api/jobs/:id/report', requireAuth, (req, res) => {
     const db = platformDb.getDb();
     const report = {
@@ -280,6 +288,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       createdAt: new Date().toISOString()
     };
     db.jobReports.unshift(report);
+    notifyAdmins(db, 'New Job Report', `Job ${req.params.id} was reported: ${report.reason}`);
     platformDb.saveDb();
     return res.status(201).json({ report });
   });
@@ -760,6 +769,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       targetId: company.id,
       details: { companyId, registrationNumber }
     });
+    notifyAdmins(db, 'New Company Verification Request', `${company.officialName} submitted verification documents for review.`);
     platformDb.saveDb();
     return res.json({ company });
   });
@@ -908,7 +918,10 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         return res.status(400).json({ error: 'Job title, location, and description are required.' });
       }
       const allowedInitialStatuses = ['Draft', 'Pending Approval', 'Published'];
-      const status = allowedInitialStatuses.includes(b.status) ? b.status : 'Published';
+      let status = allowedInitialStatuses.includes(b.status) ? b.status : 'Published';
+      if (db.platformSettings?.requireJobApproval && status === 'Published') {
+        status = 'Pending Approval';
+      }
       const job = {
         id: platformDb.uid('int'),
         title: String(b.title).trim(),
@@ -964,6 +977,9 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         targetId: job.id,
         details: { companyId, title: job.title, status: job.status }
       });
+      if (job.status === 'Pending Approval') {
+        notifyAdmins(db, 'Pending Job Moderation', `"${job.title}" by ${job.company} is awaiting approval.`);
+      }
       platformDb.saveDb();
       return res.status(201).json({ job });
     } catch (err) {
@@ -1240,6 +1256,29 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const db = platformDb.getDb();
     const interviews = db.interviews.filter((i) => i.candidateId === req.user.id);
     return res.json({ interviews });
+  });
+
+  router.patch('/api/candidate/interviews/:id/respond', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const interview = db.interviews.find((i) => i.id === req.params.id && i.candidateId === req.user.id);
+    if (!interview) return res.status(404).json({ error: 'Interview not found.' });
+    const response = ['Accepted', 'Declined', 'Reschedule Requested'].includes(req.body?.response)
+      ? req.body.response
+      : 'Accepted';
+    interview.candidateResponse = response;
+    interview.updatedAt = new Date().toISOString();
+    if (interview.createdBy) {
+      const notif = platformDb.createNotification({
+        userId: interview.createdBy,
+        applicationId: interview.applicationId,
+        title: `Interview ${response}`,
+        message: `${interview.candidateName} responded "${response}" for ${interview.interviewType} (${interview.jobTitle}).`,
+        type: 'info'
+      });
+      realtimeHub.emitToUser(interview.createdBy, 'notification:new', { notification: notif });
+    }
+    platformDb.saveDb();
+    return res.json({ interview });
   });
 
   // ====== ASSESSMENTS ======
