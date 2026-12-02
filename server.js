@@ -1289,13 +1289,23 @@ function enrichJobMetadata(job) {
     salaryLpa = Number(numMatch[1]);
   }
 
+  const lastCheckedAt = new Date().toISOString();
+  const postedMs = job.postedAt ? new Date(job.postedAt).getTime() : Date.now();
+  const ageDays = Number.isFinite(postedMs) ? Math.max(0, (Date.now() - postedMs) / 86400000) : 0;
+  let freshnessState = 'Recently checked';
+  if (ageDays > 7) freshnessState = 'Stale';
+  else if (ageDays > 3) freshnessState = 'Recheck required';
+  else if (ageDays > 1) freshnessState = 'Check recommended';
+
   return {
     ...job,
     experienceLevel,
     employmentType,
     workMode,
     education: 'Any Qualification',
-    salaryLpa
+    salaryLpa,
+    lastCheckedAt,
+    freshnessState
   };
 }
 

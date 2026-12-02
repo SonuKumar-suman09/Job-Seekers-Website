@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const platformDb = require('../services/platformDb');
 const realtimeHub = require('../services/realtimeHub');
+const aiEngine = require('../services/aiEngine');
 
 function slugify(text) {
   return String(text || '')
@@ -979,6 +980,38 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     });
     platformDb.saveDb();
     return res.json({ report: rep });
+  });
+
+  // ====== AI CAREER INTELLIGENCE ======
+  router.get('/api/jobs/:id/match', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const profile = platformDb.getProfile(req.user.id);
+    const job = db.internalJobs.find((j) => j.id === req.params.id) || {
+      id: req.params.id,
+      title: req.query.title || 'Role',
+      tags: String(req.query.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
+      location: req.query.location || 'India',
+      experienceLevel: req.query.experienceLevel || '1–3 Years',
+      education: req.query.education || 'Any Qualification'
+    };
+    return res.json({ match: aiEngine.computeExplainableJobMatch(profile, job) });
+  });
+
+  router.post('/api/ai/parse-resume', requireAuth, (req, res) => {
+    const { text } = req.body || {};
+    if (!text) return res.status(400).json({ error: 'Resume text is required for parsing.' });
+    return res.json({ parsed: aiEngine.extractResumeSuggestions(text) });
+  });
+
+  router.post('/api/ai/interview-prep', requireAuth, (req, res) => {
+    const { jobTitle, skills } = req.body || {};
+    return res.json(aiEngine.generateInterviewPrep({ jobTitle, skills }));
+  });
+
+  router.get('/api/ai/career-copilot', requireAuth, (req, res) => {
+    const profile = platformDb.getProfile(req.user.id);
+    const jobs = platformDb.listInternalJobs();
+    return res.json(aiEngine.buildCareerCopilotSuggestions(profile, jobs));
   });
 
   // Public company profile route (/companies/:slug)
