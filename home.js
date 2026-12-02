@@ -187,12 +187,63 @@ function renderLogoHtml(job) {
     `;
 }
 
-// ====== PERSISTENT USER STATE ======
+// ====== PERSISTENT USER STATE (SERVER-BACKED WHEN AUTHENTICATED) ======
+let isAuthenticatedUser = false;
+let serverApplications = [];
+let serverSavedJobs = [];
+let serverCounts = null;
 let savedJobs = safeReadArray('savedJobs');
 let savedJobsDetails = safeReadArray('savedJobsDetails');
 let appliedJobs = safeReadArray('appliedJobs');
 let applicationTracking = safeReadArray('applicationTracking');
 let savedAlerts = safeReadArray('careerhubJobAlerts');
+
+async function syncPlatformStateFromServer() {
+    try {
+        const meRes = await fetch('/api/auth/me', { headers: { Accept: 'application/json' } });
+        const me = await meRes.json().catch(() => ({ authenticated: false }));
+        isAuthenticatedUser = Boolean(me.authenticated);
+        if (!isAuthenticatedUser) {
+            updateUI();
+            return;
+        }
+        const [appsRes, savedRes] = await Promise.all([
+            fetch('/api/applications', { headers: { Accept: 'application/json' } }),
+            fetch('/api/saved-jobs', { headers: { Accept: 'application/json' } })
+        ]);
+        if (appsRes.ok) {
+            const data = await appsRes.json();
+            serverApplications = Array.isArray(data.applications) ? data.applications : [];
+            serverCounts = data.counts || null;
+        }
+        if (savedRes.ok) {
+            const sData = await savedRes.json();
+            serverSavedJobs = Array.isArray(sData.savedJobs) ? sData.savedJobs : [];
+            savedJobs = serverSavedJobs.map((s) => s.job_id);
+            savedJobsDetails = serverSavedJobs.map((s) => ({ ...(s.job_snapshot || {}), id: s.job_id }));
+        }
+        updateUI();
+        if (currentFilteredJobs.length > 0 || activeJobView !== 'all') {
+            applyClientSideViewFiltersOrDisplay();
+        }
+    } catch {
+        // Ignore network errors
+    }
+}
+
+function applyClientSideViewFiltersOrDisplay() {
+    if (activeJobView === 'all') {
+        displayJobs(currentFilteredJobs, getActiveViewTitle());
+    } else {
+        applyClientSideViewFilters();
+    }
+}
+
+function findServerApplicationForJob(jobId) {
+    return serverApplications.find((a) => String(a.job_id) === String(jobId) && a.status !== 'Withdrawn')
+        || serverApplications.find((a) => String(a.job_id) === String(jobId))
+        || null;
+}
 
 function findJobById(jobId) {
     return (
@@ -297,15 +348,33 @@ function trackJobApplication(job, status = 'clicked') {
     safeWriteJson('applicationTracking', applicationTracking);
 }
 
-function toggleSaveJob(jobId) {
+async function toggleSaveJob(jobId) {
     const idStr = String(jobId);
+    const job = findJobById(jobId);
+
+    if (isAuthenticatedUser) {
+        try {
+            const res = await fetch('/api/saved-jobs/toggle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jobId, jobSnapshot: job || {} })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                serverCounts = data.counts || serverCounts;
+                await syncPlatformStateFromServer();
+                showNotification(data.saved ? 'Job saved to your account!' : 'Removed from saved jobs.', data.saved ? 'success' : 'info');
+                return;
+            }
+        } catch {}
+    }
+
     const idx = savedJobs.findIndex((id) => String(id) === idStr);
     if (idx > -1) {
         savedJobs.splice(idx, 1);
         savedJobsDetails = savedJobsDetails.filter((j) => String(j.id) !== idStr);
         showNotification('Removed from saved jobs.', 'info');
     } else {
-        const job = findJobById(jobId);
         savedJobs.push(jobId);
         if (job && !savedJobsDetails.some((j) => String(j.id) === idStr)) {
             savedJobsDetails.push({
@@ -333,47 +402,112 @@ function toggleSaveJob(jobId) {
     safeWriteJson('savedJobs', savedJobs);
     safeWriteJson('savedJobsDetails', savedJobsDetails);
     updateUI();
-    applyFiltersAndRender();
+    applyClientSideViewFiltersOrDisplay();
 }
 
-function applyToJob(jobId) {
+async function applyToJob(jobId) {
     const job = findJobById(jobId);
     if (!job) {
         showNotification('Job details not found.', 'error');
         return;
     }
+
+    // Internal CareerHub Application
+    if (job.application_type === 'internal') {
+        if (window.CareerHubPlatform?.openInternalApplicationModal) {
+            window.CareerHubPlatform.openInternalApplicationModal(job);
+        } else {
+            showNotification('Application modal unavailable.', 'error');
+        }
+        return;
+    }
+
+    // External Employer Application
     if (!job.applyLink || !String(job.applyLink).startsWith('https://')) {
         showNotification('This listing does not have a valid HTTPS apply URL.', 'error');
         return;
     }
 
-    const currentStatus = getApplicationStatus(jobId);
-    if (currentStatus !== 'applied') {
-        trackJobApplication(job, 'pending');
+    if (isAuthenticatedUser) {
+        try {
+            const existing = findServerApplicationForJob(job.id);
+            if (!existing || existing.status === 'Withdrawn') {
+                const res = await fetch('/api/applications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        jobId: job.id,
+                        jobSnapshot: {
+                            title: job.title,
+                            company: job.company,
+                            location: job.location,
+                            logo: job.logo || '',
+                            salary: job.salary || 'Not Disclosed',
+                            type: job.type || 'Full-Time',
+                            source: job.source || 'External',
+                            applyLink: job.applyLink,
+                            description: job.description || ''
+                        },
+                        applicationType: 'external',
+                        isDraft: false
+                    })
+                });
+                if (res.ok) {
+                    await syncPlatformStateFromServer();
+                }
+            }
+        } catch {}
+    } else {
+        const currentStatus = getApplicationStatus(jobId);
+        if (currentStatus !== 'applied') {
+            trackJobApplication(job, 'pending');
+        }
     }
 
-    safeWriteJson('lastApplyJob', {
-        jobId: job.id,
-        title: job.title,
-        company: job.company,
-        logo: job.logo || '',
-        applyLink: job.applyLink,
-        companyWebsite: job.companyWebsite
-    });
-
     window.open(job.applyLink, '_blank', 'noopener,noreferrer');
-    showNotification(`Opened ${job.company} career site. Click "Confirm Applied" once you submit your application.`, 'info', 4500);
+    showNotification(`Opened ${job.company} official portal. Record your submission once completed.`, 'info', 4500);
     updateUI();
-    applyFiltersAndRender();
+    applyClientSideViewFiltersOrDisplay();
 }
 
-function confirmJobApplied(jobId) {
+async function confirmJobApplied(jobId) {
     const job = findJobById(jobId);
+    if (isAuthenticatedUser) {
+        const app = findServerApplicationForJob(jobId);
+        if (app) {
+            const res = await fetch(`/api/applications/${encodeURIComponent(app.id)}/confirm-external`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            if (res.ok) {
+                await syncPlatformStateFromServer();
+                showNotification(`Application recorded for "${app.job_snapshot?.title || job?.title || 'Job'}".`, 'success');
+                return;
+            }
+        }
+    }
     if (!job) return;
     trackJobApplication(job, 'applied');
-    showNotification(`Marked "${job.title}" at ${job.company} as Applied!`, 'success');
+    showNotification(`Application recorded for "${job.title}" at ${job.company}.`, 'success');
     updateUI();
-    applyFiltersAndRender();
+    applyClientSideViewFiltersOrDisplay();
+}
+
+async function withdrawJobApplication(applicationId) {
+    if (!applicationId) return;
+    const res = await fetch(`/api/applications/${encodeURIComponent(applicationId)}/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Withdrawn by candidate from workspace' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        showNotification(data.error || 'Could not withdraw application.', 'error');
+        return;
+    }
+    showNotification('Application withdrawn.', 'info');
+    await syncPlatformStateFromServer();
 }
 
 function clearJobPending(jobId) {
@@ -503,18 +637,54 @@ function setActiveJobView(view) {
         const isActive = tab.getAttribute('data-view-tab') === view;
         tab.setAttribute('aria-selected', String(isActive));
         tab.className = isActive
-            ? 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md bg-white text-blue-600 shadow-sm transition'
-            : 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+            ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-blue-600 shadow-sm transition'
+            : 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
     });
     visibleCount = PAGE_SIZE;
     applyFiltersAndRender();
+}
+
+function mapServerAppToJobCard(app) {
+    const snap = app.job_snapshot || {};
+    return findJobById(app.job_id) || {
+        id: app.job_id,
+        title: snap.title || 'Job Application',
+        company: snap.company || 'Company',
+        location: snap.location || 'India',
+        type: snap.type || 'Full-Time',
+        salary: snap.salary || 'Not Disclosed',
+        category: 'Technology',
+        description: snap.description || `Application ${app.id} • Status: ${app.status}`,
+        applyLink: snap.applyLink || '',
+        companyWebsite: snap.applyLink || '',
+        logo: snap.logo || '',
+        postedAt: app.updated_at || app.applied_at,
+        source: snap.source || 'CareerHub',
+        application_type: app.application_type,
+        tags: []
+    };
 }
 
 function getBaseJobsForActiveView() {
     if (activeJobView === 'saved') {
         return savedJobsDetails.map((s) => findJobById(s.id) || s);
     }
-    if (activeJobView === 'pending') {
+    if (isAuthenticatedUser) {
+        if (activeJobView === 'applied') {
+            return serverApplications
+                .filter((a) => !['Draft', 'Pending', 'Withdrawn'].includes(a.status))
+                .map(mapServerAppToJobCard);
+        }
+        if (activeJobView !== 'all') {
+            const target = activeJobView === 'pending' ? 'Pending' : activeJobView;
+            return serverApplications
+                .filter((a) => a.status === target)
+                .map(mapServerAppToJobCard);
+        }
+        return liveJobsCatalog;
+    }
+
+    if (activeJobView === 'pending' || activeJobView === 'Pending') {
         return applicationTracking
             .filter((t) => t.status === 'pending' || t.status === 'clicked')
             .map((t) => findJobById(t.jobId) || {
@@ -525,12 +695,13 @@ function getBaseJobsForActiveView() {
                 type: 'Full-Time',
                 salary: 'Not Disclosed',
                 category: 'Technology',
-                description: 'Application link opened — confirm once you submit on the employer site.',
+                description: 'External portal opened — record once submitted.',
                 applyLink: t.applyLink,
                 companyWebsite: t.applyLink,
                 logo: t.logo || '',
                 postedAt: t.updatedAt || t.clickedAt,
                 source: t.source || 'Tracked',
+                application_type: 'external',
                 tags: []
             });
     }
@@ -546,15 +717,17 @@ function getBaseJobsForActiveView() {
                 type: 'Full-Time',
                 salary: 'Not Disclosed',
                 category: 'Technology',
-                description: 'Application confirmed as submitted.',
+                description: 'Application recorded.',
                 applyLink: t.applyLink,
                 companyWebsite: t.applyLink,
                 logo: t.logo || '',
                 postedAt: t.updatedAt || t.clickedAt,
                 source: t.source || 'Tracked',
+                application_type: 'external',
                 tags: []
             });
     }
+    if (activeJobView !== 'all') return [];
     return liveJobsCatalog;
 }
 
@@ -853,48 +1026,74 @@ function displayJobs(jobs, title = 'Live Job Feed') {
 
     jobsList.innerHTML = slice.map((job) => {
         const isSaved = savedJobs.some((id) => String(id) === String(job.id));
+        const serverApp = isAuthenticatedUser ? findServerApplicationForJob(job.id) : null;
         const appEntry = getApplicationEntry(job.id);
-        const appStatus = getApplicationStatus(job.id);
-        const isAppliedStage = ['applied', 'interviewing', 'offer', 'rejected'].includes(appStatus);
-        const isPending = appStatus === 'pending' || appStatus === 'clicked';
-        const hasApply = typeof job.applyLink === 'string' && job.applyLink.startsWith('https://');
+        const appStatus = serverApp ? serverApp.status : getApplicationStatus(job.id);
+        const isInternal = job.application_type === 'internal';
+        const isPending = appStatus === 'Pending' || appStatus === 'pending' || appStatus === 'clicked';
+        const isDraft = appStatus === 'Draft';
+        const isWithdrawn = appStatus === 'Withdrawn';
+        const isActiveSubmitted = Boolean(appStatus) && !isPending && !isDraft && !isWithdrawn;
+        const hasApply = isInternal || (typeof job.applyLink === 'string' && job.applyLink.startsWith('https://'));
         const matchInfo = getSkillMatch(job);
         const tagsHtml = (job.tags || []).slice(0, 4).map((tag) =>
             `<span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${safeEscapeHtml(tag)}</span>`
         ).join('');
 
+        let statusBadgeHtml = '';
+        if (serverApp) {
+            const label = (!isInternal && serverApp.status === 'Submitted') ? 'Application Recorded' : serverApp.status;
+            const badgeColor = serverApp.status === 'Selected'
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                : serverApp.status === 'Rejected' || serverApp.status === 'Withdrawn'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : serverApp.status === 'Pending' || serverApp.status === 'Draft'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-blue-50 text-blue-700 border-blue-200';
+            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeColor}">${safeEscapeHtml(label)}</span>`;
+        } else if (isPending) {
+            statusBadgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending Confirmation</span>';
+        }
+
         let actionButtonsHtml = '';
-        if (isAppliedStage) {
+        if (serverApp && isActiveSubmitted) {
+            const canWithdraw = !['Withdrawn', 'Selected', 'Rejected', 'Closed'].includes(serverApp.status);
             actionButtonsHtml = `
-                <select aria-label="Application stage" onchange='updateApplicationStage(${JSON.stringify(job.id)}, this.value)' class="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 font-semibold text-xs sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                    <option value="applied" ${appStatus === 'applied' ? 'selected' : ''}>Applied ✓</option>
-                    <option value="interviewing" ${appStatus === 'interviewing' ? 'selected' : ''}>Interviewing</option>
-                    <option value="offer" ${appStatus === 'offer' ? 'selected' : ''}>Offer 🎉</option>
-                    <option value="rejected" ${appStatus === 'rejected' ? 'selected' : ''}>Rejected</option>
-                </select>
-                <button type="button" onclick='editApplicationNote(${JSON.stringify(job.id)})' class="px-3 py-2 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition text-xs sm:text-sm">
-                    <i class="fas fa-sticky-note mr-1 text-amber-500" aria-hidden="true"></i>${appEntry && appEntry.note ? 'Edit Note' : 'Add Note'}
-                </button>
-                <button type="button" onclick='clearJobPending(${JSON.stringify(job.id)})' title="Reset status" class="px-3 py-2 border border-slate-300 text-slate-500 hover:text-red-600 font-semibold rounded-lg hover:bg-slate-50 transition text-xs">
-                    Reset
+                <a href="application.html?id=${encodeURIComponent(serverApp.id)}" class="flex-1 py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2">
+                    <i class="fas fa-stream" aria-hidden="true"></i> Track Application (${safeEscapeHtml(serverApp.id)})
+                </a>
+                ${canWithdraw ? `<button type="button" onclick='withdrawJobApplication(${JSON.stringify(serverApp.id)})' class="px-3.5 py-2 border border-rose-300 text-rose-600 font-semibold rounded-lg hover:bg-rose-50 transition text-xs sm:text-sm">Withdraw</button>` : ''}
+            `;
+        } else if (isDraft) {
+            actionButtonsHtml = `
+                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2">
+                    <i class="fas fa-edit" aria-hidden="true"></i> Resume Draft
                 </button>
             `;
         } else if (isPending) {
             actionButtonsHtml = `
                 <button type="button" onclick='confirmJobApplied(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                    <i class="fas fa-check" aria-hidden="true"></i> Confirm Applied
+                    <i class="fas fa-check" aria-hidden="true"></i> Record as Applied
                 </button>
                 <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="px-3.5 py-2 border border-blue-600 text-blue-600 font-semibold rounded-lg hover:bg-blue-50 transition text-xs sm:text-sm">
-                    Re-open
+                    Re-open Portal
                 </button>
-                <button type="button" onclick='clearJobPending(${JSON.stringify(job.id)})' aria-label="Cancel pending application" class="px-3 py-2 border border-slate-300 text-slate-500 hover:text-red-600 font-semibold rounded-lg hover:bg-slate-50 transition text-xs">
-                    ✕
+                ${serverApp ? `<button type="button" onclick='withdrawJobApplication(${JSON.stringify(serverApp.id)})' aria-label="Withdraw pending application" class="px-3 py-2 border border-slate-300 text-slate-500 hover:text-red-600 font-semibold rounded-lg hover:bg-slate-50 transition text-xs">✕</button>` : `<button type="button" onclick='clearJobPending(${JSON.stringify(job.id)})' aria-label="Cancel pending application" class="px-3 py-2 border border-slate-300 text-slate-500 hover:text-red-600 font-semibold rounded-lg hover:bg-slate-50 transition text-xs">✕</button>`}
+            `;
+        } else if (!isAuthenticatedUser && appStatus === 'applied') {
+            actionButtonsHtml = `
+                <span class="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 font-semibold text-xs sm:text-sm">Application Recorded ✓</span>
+            `;
+        } else if (isInternal) {
+            actionButtonsHtml = `
+                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Apply Now
                 </button>
             `;
         } else {
             actionButtonsHtml = `
                 <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' ${hasApply ? '' : 'disabled'} class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${hasApply ? '' : 'opacity-50 cursor-not-allowed'}">
-                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Company Site
+                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Company Website
                 </button>
             `;
         }
@@ -907,11 +1106,11 @@ function displayJobs(jobs, title = 'Live Job Feed') {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2 mb-0.5">
                                 <h3 class="text-base sm:text-lg font-bold text-slate-900 truncate">${safeEscapeHtml(job.title)}</h3>
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    Live • ${safeEscapeHtml(job.source || 'API')}
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isInternal ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+                                    ${isInternal ? 'Internal • CareerHub Direct' : `External • ${safeEscapeHtml(job.source || 'API')}`}
                                 </span>
                                 ${matchInfo.score > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${matchInfo.score}% Skill Match</span>` : ''}
-                                ${isPending ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending Confirmation</span>' : ''}
+                                ${statusBadgeHtml}
                             </div>
                             <p class="text-sm font-semibold text-blue-600 flex items-center gap-1.5">
                                 <i class="fas fa-building text-xs" aria-hidden="true"></i>
@@ -968,21 +1167,41 @@ function displayJobs(jobs, title = 'Live Job Feed') {
 }
 
 function updateUI() {
-    const savedEl = document.getElementById('savedCount');
-    const pendingEl = document.getElementById('pendingCount');
-    const appliedEl = document.getElementById('appliedCount');
-    const tabSavedEl = document.getElementById('tabSavedCount');
-    const tabPendingEl = document.getElementById('tabPendingCount');
-    const tabAppliedEl = document.getElementById('tabAppliedCount');
-    const pendingTotal = applicationTracking.filter((t) => t.status === 'pending' || t.status === 'clicked').length;
-    const appliedTotal = applicationTracking.filter((t) => ['applied', 'interviewing', 'offer', 'rejected'].includes(t.status)).length;
+    const counts = isAuthenticatedUser && serverCounts
+        ? serverCounts
+        : {
+            saved: savedJobs.length,
+            draft: 0,
+            pending: applicationTracking.filter((t) => t.status === 'pending' || t.status === 'clicked').length,
+            applied: applicationTracking.filter((t) => ['applied', 'interviewing', 'offer', 'rejected'].includes(t.status)).length,
+            underReview: 0,
+            shortlisted: 0,
+            interviewScheduled: 0,
+            assessment: 0,
+            selected: 0,
+            rejected: 0,
+            withdrawn: 0
+        };
 
-    if (savedEl) savedEl.textContent = savedJobs.length;
-    if (pendingEl) pendingEl.textContent = pendingTotal;
-    if (appliedEl) appliedEl.textContent = appliedTotal;
-    if (tabSavedEl) tabSavedEl.textContent = savedJobs.length;
-    if (tabPendingEl) tabPendingEl.textContent = pendingTotal;
-    if (tabAppliedEl) tabAppliedEl.textContent = appliedTotal;
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val ?? 0);
+    };
+    setText('savedCount', counts.saved);
+    setText('pendingCount', counts.pending);
+    setText('appliedCount', counts.applied);
+    setText('tabAllCount', liveJobsCatalog.length);
+    setText('tabSavedCount', counts.saved);
+    setText('tabDraftCount', counts.draft);
+    setText('tabPendingCount', counts.pending);
+    setText('tabAppliedCount', counts.applied);
+    setText('tabUnderReviewCount', counts.underReview);
+    setText('tabShortlistedCount', counts.shortlisted);
+    setText('tabInterviewCount', counts.interviewScheduled);
+    setText('tabAssessmentCount', counts.assessment);
+    setText('tabSelectedCount', counts.selected);
+    setText('tabRejectedCount', counts.rejected);
+    setText('tabWithdrawnCount', counts.withdrawn);
     updateCategoryButtonsUI();
 }
 
@@ -1414,7 +1633,21 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSearchSuggestions();
     renderSavedAlerts();
     updateUI();
+    syncPlatformStateFromServer();
     fetchLiveJobsFromServer(false);
+
+    if (window.CareerHubPlatform?.subscribe) {
+        window.CareerHubPlatform.subscribe((eventName, payload) => {
+            if (eventName === 'counts:updated' && payload?.counts) {
+                serverCounts = payload.counts;
+                if (Array.isArray(payload.applications)) serverApplications = payload.applications;
+                updateUI();
+            }
+            if (eventName === 'application:created' || eventName === 'application:status_changed') {
+                syncPlatformStateFromServer();
+            }
+        });
+    }
 
     document.getElementById('titleSearch')?.addEventListener('input', searchJobs);
     document.getElementById('sortBy')?.addEventListener('change', searchJobs);

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recruiter & Admin Portal - CareerHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>* { font-family: 'Poppins', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <a href="home.html" class="font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center"><i class="fas fa-user-tie text-xs"></i></span>
+          <span>CareerHub Recruiter & Admin Portal</span>
+        </a>
+        <a href="home.html" class="text-xs font-semibold text-blue-600 hover:underline">← Live Jobs</a>
+      </div>
+      <div id="authContainer" class="flex items-center gap-2"></div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 py-8 space-y-6">
+    <div id="recError" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+
+    <section id="recPostJobSection" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <h2 class="text-base font-extrabold text-slate-900 mb-4">Post New Internal Job Listing</h2>
+      <form id="recJobForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input id="jobTitle" required placeholder="Job Title (e.g. React Engineer)" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="jobCompany" required placeholder="Company Name" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="jobLocation" required placeholder="Location (e.g. Bengaluru)" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="jobSalary" placeholder="Salary (e.g. ₹12–18 LPA)" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="jobExp" placeholder="Experience (e.g. 1–3 Years)" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <input id="jobTags" placeholder="Skills (React, Node.js, SQL)" class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <textarea id="jobDesc" required rows="2" placeholder="Role description..." class="md:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea>
+        <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Publish Internal Job</button>
+      </form>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-extrabold text-slate-900">Incoming Platform Applications</h2>
+        <button type="button" onclick="loadRecruiterData()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">Refresh</button>
+      </div>
+      <div id="recAppsList" class="space-y-3"></div>
+    </section>
+
+    <section id="adminSection" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+      <h2 class="text-base font-extrabold text-slate-900">Admin Audit & Platform Overview</h2>
+      <div id="adminStats" class="text-xs text-slate-700"></div>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const STATUSES = ['Submitted','Under Review','Shortlisted','Assessment','Interview Scheduled','Interview Completed','Selected','Rejected','Closed'];
+
+    async function loadRecruiterData() {
+      const errBox = document.getElementById('recError');
+      const res = await fetch('/api/recruiter/applications', { headers: { Accept: 'application/json' } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errBox.textContent = data.error || 'Recruiter or Admin sign-in required.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+      const list = document.getElementById('recAppsList');
+      const apps = data.applications || [];
+      if (!apps.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500">No internal applications received yet.</p>';
+      } else {
+        list.innerHTML = apps.map((a) => {
+          const p = a.submitted_data?.personal || {};
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+              <div class="space-y-1">
+                <p class="text-sm font-bold text-slate-900">${esc(p.fullName || 'Candidate')} — ${esc(a.job_snapshot?.title || 'Role')}</p>
+                <p class="text-xs text-slate-600">${esc(p.email || '')} • ${esc(p.phone || '')} • ID: <code>${esc(a.id)}</code></p>
+                ${a.resumeDownloadUrl ? `<a href="${esc(a.resumeDownloadUrl)}" class="inline-block text-xs font-semibold text-blue-600 hover:underline">Download Candidate Resume</a>` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="sel-${esc(a.id)}" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold">
+                  ${STATUSES.map((s) => `<option value="${s}" ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+                <button type="button" onclick="updateStatus('${esc(a.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Update & Notify</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const adminRes = await fetch('/api/admin/overview', { headers: { Accept: 'application/json' } });
+      if (adminRes.ok) {
+        const ov = await adminRes.json();
+        document.getElementById('adminSection').classList.remove('hidden');
+        document.getElementById('adminStats').innerHTML = `
+          Users: <strong>${ov.usersCount}</strong> • Internal Jobs: <strong>${ov.internalJobsCount}</strong> • Applications: <strong>${ov.applicationsCount}</strong> • Audit Events: <strong>${(ov.auditLogs || []).length}</strong>
+        `;
+      }
+    }
+
+    async function updateStatus(appId) {
+      const status = document.getElementById(`sel-${appId}`)?.value;
+      const notes = window.prompt('Optional recruiter note / interview details:', '') || '';
+      const res = await fetch(`/api/recruiter/applications/${encodeURIComponent(appId)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, notes })
+      });
+      if (res.ok) loadRecruiterData();
+    }
+
+    document.getElementById('recJobForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/recruiter/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('jobTitle').value,
+          company: document.getElementById('jobCompany').value,
+          location: document.getElementById('jobLocation').value,
+          salary: document.getElementById('jobSalary').value,
+          experienceLevel: document.getElementById('jobExp').value,
+          tags: document.getElementById('jobTags').value,
+          description: document.getElementById('jobDesc').value
+        })
+      });
+      if (res.ok) {
+        e.target.reset();
+        loadRecruiterData();
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadRecruiterData);
+  </script>
+</body>
+</html>

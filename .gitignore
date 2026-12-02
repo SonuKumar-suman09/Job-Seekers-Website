@@ -12,3 +12,5 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+private_uploads/
+data/

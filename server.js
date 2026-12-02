@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const companyStore = require('./services/companyStore');
+const platformDb = require('./services/platformDb');
+const realtimeHub = require('./services/realtimeHub');
 
 // Load local .env file if present (Node 20.12+ / 24+)
 const envPath = path.join(__dirname, '.env');
@@ -212,25 +214,60 @@ app.get('/api/config', (req, res) => {
   res.json({
     googleClientId: IS_GOOGLE_CONFIGURED ? GOOGLE_CLIENT_ID : null,
     googleEnabled: IS_GOOGLE_CONFIGURED,
-    passwordAuthEnabled: false
+    passwordAuthEnabled: true
   });
 });
+
+function getSessionFromReq(req) {
+  const cookies = parseCookies(req);
+  return verifySession(cookies[SESSION_COOKIE_NAME]);
+}
+
+function requireAuth(req, res, next) {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+  }
+  const dbUser = platformDb.findUserById(session.sub);
+  req.session = session;
+  req.user = dbUser || {
+    id: session.sub,
+    name: session.name,
+    email: session.email,
+    picture: session.picture || '',
+    role: session.role || 'candidate',
+    companyId: session.companyId || null
+  };
+  return next();
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Forbidden: insufficient permissions.' });
+    }
+    return next();
+  };
+}
 
 // Current authenticated session
 app.get('/api/auth/me', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const cookies = parseCookies(req);
-  const session = verifySession(cookies[SESSION_COOKIE_NAME]);
+  const session = getSessionFromReq(req);
   if (!session) {
     return res.json({ authenticated: false, user: null });
   }
+  const dbUser = platformDb.findUserById(session.sub);
   return res.json({
     authenticated: true,
     user: {
+      id: session.sub,
       sub: session.sub,
-      name: session.name,
-      email: session.email,
-      picture: session.picture,
+      name: dbUser?.name || session.name,
+      email: dbUser?.email || session.email,
+      picture: dbUser?.picture || session.picture || '',
+      role: dbUser?.role || session.role || 'candidate',
+      companyId: dbUser?.companyId || session.companyId || null,
       provider: session.provider,
       loggedInAt: new Date(session.iat * 1000).toISOString()
     }
@@ -248,12 +285,15 @@ app.post('/api/auth/google', async (req, res) => {
   try {
     const credential = req.body && req.body.credential;
     const profile = await verifyGoogleIdToken(credential, GOOGLE_CLIENT_ID);
+    const dbUser = platformDb.upsertGoogleUser(profile);
     const nowSeconds = Math.floor(Date.now() / 1000);
     const sessionPayload = {
-      sub: profile.sub,
-      name: profile.name,
-      email: profile.email,
-      picture: profile.picture,
+      sub: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      picture: dbUser.picture,
+      role: dbUser.role,
+      companyId: dbUser.companyId,
       provider: 'google',
       iat: nowSeconds,
       exp: nowSeconds + SESSION_TTL_SECONDS
@@ -265,10 +305,13 @@ app.post('/api/auth/google', async (req, res) => {
     return res.json({
       authenticated: true,
       user: {
+        id: dbUser.id,
         sub: sessionPayload.sub,
         name: sessionPayload.name,
         email: sessionPayload.email,
         picture: sessionPayload.picture,
+        role: sessionPayload.role,
+        companyId: sessionPayload.companyId,
         provider: sessionPayload.provider,
         loggedInAt: new Date(nowSeconds * 1000).toISOString()
       }
@@ -286,17 +329,366 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-// Password login/registration disabled until a real database is configured
+app.post('/api/auth/register', (req, res) => {
+  try {
+    const { name, email, password, phone, role, companyId, companyName } = req.body || {};
+    const user = platformDb.registerLocalUser({ name, email, password, phone, role, companyId, companyName });
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const sessionPayload = {
+      sub: user.id,
+      name: user.name,
+      email: user.email,
+      picture: '',
+      role: user.role,
+      companyId: user.companyId,
+      provider: 'local',
+      iat: nowSeconds,
+      exp: nowSeconds + SESSION_TTL_SECONDS
+    };
+    const token = signSession(sessionPayload);
+    setSessionCookie(req, res, token, SESSION_TTL_SECONDS);
+    return res.status(201).json({
+      authenticated: true,
+      user: {
+        id: user.id,
+        sub: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        companyId: user.companyId,
+        provider: 'local',
+        loggedInAt: new Date(nowSeconds * 1000).toISOString()
+      }
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Registration failed.' });
+  }
+});
+
 app.post('/api/auth/login', (req, res) => {
-  res.status(501).json({
-    error: 'Password login is disabled because no user database is configured. Please sign in with Google.'
+  const { email, password } = req.body || {};
+  const user = platformDb.authenticateLocalUser(email, password);
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const sessionPayload = {
+    sub: user.id,
+    name: user.name,
+    email: user.email,
+    picture: user.picture || '',
+    role: user.role,
+    companyId: user.companyId,
+    provider: 'local',
+    iat: nowSeconds,
+    exp: nowSeconds + SESSION_TTL_SECONDS
+  };
+  const token = signSession(sessionPayload);
+  setSessionCookie(req, res, token, SESSION_TTL_SECONDS);
+  return res.json({
+    authenticated: true,
+    user: {
+      id: user.id,
+      sub: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      companyId: user.companyId,
+      provider: 'local',
+      loggedInAt: new Date(nowSeconds * 1000).toISOString()
+    }
   });
 });
 
-app.post('/api/auth/register', (req, res) => {
-  res.status(501).json({
-    error: 'Password registration is disabled because no user database is configured. Please sign up with Google.'
+// ====== REAL-TIME SSE STREAM ======
+app.get('/api/events', requireAuth, (req, res) => {
+  realtimeHub.subscribe(req.user.id, res);
+});
+
+// ====== USER PROFILE ======
+app.get('/api/profile', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const profile = platformDb.getProfile(req.user.id, {
+    sub: req.user.id,
+    email: req.user.email,
+    name: req.user.name,
+    picture: req.user.picture
   });
+  return res.json({ profile });
+});
+
+app.put('/api/profile', requireAuth, (req, res) => {
+  try {
+    const profile = platformDb.updateProfile(req.user.id, req.body || {}, {
+      sub: req.user.id,
+      email: req.user.email,
+      name: req.user.name,
+      picture: req.user.picture
+    });
+    return res.json({ profile });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Could not update profile.' });
+  }
+});
+
+// ====== RESUMES (PRIVATE + SIGNED URL) ======
+app.get('/api/resumes', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const list = platformDb.listResumesForUser(req.user.id).map((r) => {
+    const token = platformDb.createSignedResumeToken(r.id, req.user.id, SESSION_SECRET, 600);
+    return {
+      ...r,
+      signedDownloadUrl: `/api/resumes/${encodeURIComponent(r.id)}/download?token=${encodeURIComponent(token)}`
+    };
+  });
+  return res.json({ resumes: list });
+});
+
+app.post('/api/resumes', requireAuth, express.json({ limit: '8mb' }), (req, res) => {
+  try {
+    const { fileName, fileType, base64Content, makeDefault } = req.body || {};
+    const record = platformDb.saveResume({
+      userId: req.user.id,
+      fileName,
+      fileType,
+      base64Content,
+      makeDefault: Boolean(makeDefault)
+    });
+    const token = platformDb.createSignedResumeToken(record.id, req.user.id, SESSION_SECRET, 600);
+    return res.status(201).json({
+      resume: {
+        ...record,
+        signedDownloadUrl: `/api/resumes/${encodeURIComponent(record.id)}/download?token=${encodeURIComponent(token)}`
+      }
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Resume upload failed.' });
+  }
+});
+
+app.patch('/api/resumes/:id/default', requireAuth, (req, res) => {
+  try {
+    const resume = platformDb.setDefaultResume(req.user.id, req.params.id);
+    return res.json({ resume });
+  } catch (err) {
+    return res.status(404).json({ error: err.message });
+  }
+});
+
+app.delete('/api/resumes/:id', requireAuth, (req, res) => {
+  try {
+    const removed = platformDb.deleteResume(req.user.id, req.params.id);
+    return res.json({ ok: true, removedId: removed.id });
+  } catch (err) {
+    return res.status(404).json({ error: err.message });
+  }
+});
+
+app.get('/api/resumes/:id/download', (req, res) => {
+  const resume = platformDb.getResumeById(req.params.id);
+  if (!resume) return res.status(404).json({ error: 'Resume not found.' });
+
+  let authorized = false;
+  const token = req.query.token ? String(req.query.token) : '';
+  if (token) {
+    const verified = platformDb.verifySignedResumeToken(token, SESSION_SECRET);
+    if (verified && verified.resumeId === resume.id && verified.userId === resume.user_id) {
+      authorized = true;
+    }
+  }
+
+  if (!authorized) {
+    const session = getSessionFromReq(req);
+    if (session) {
+      const dbUser = platformDb.findUserById(session.sub);
+      const role = dbUser?.role || session.role || 'candidate';
+      if (resume.user_id === session.sub || role === 'admin') {
+        authorized = true;
+      } else if (role === 'recruiter') {
+        const recApps = platformDb.listApplicationsForRecruiter(dbUser || { id: session.sub, role });
+        if (recApps.some((a) => a.resume_id === resume.id)) {
+          authorized = true;
+        }
+      }
+    }
+  }
+
+  if (!authorized) {
+    return res.status(403).json({ error: 'Forbidden: you are not authorized to access this resume.' });
+  }
+
+  const buffer = platformDb.getResumeFileBuffer(resume);
+  if (!buffer) return res.status(404).json({ error: 'Resume file is missing from storage.' });
+
+  const disposition = req.query.preview === '1' ? 'inline' : 'attachment';
+  res.setHeader('Content-Type', resume.file_type || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `${disposition}; filename="${resume.file_name}"`);
+  return res.send(buffer);
+});
+
+// ====== SAVED JOBS ======
+app.get('/api/saved-jobs', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ savedJobs: platformDb.listSavedJobs(req.user.id) });
+});
+
+app.post('/api/saved-jobs/toggle', requireAuth, (req, res) => {
+  const { jobId, jobSnapshot } = req.body || {};
+  if (!jobId) return res.status(400).json({ error: 'jobId is required.' });
+  const result = platformDb.toggleSavedJob(req.user.id, jobId, jobSnapshot || {});
+  const counts = platformDb.getDashboardCounts(req.user.id);
+  realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+  return res.json({ ...result, counts });
+});
+
+// ====== APPLICATIONS & TRACKING ======
+app.get('/api/applications', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const status = req.query.status ? String(req.query.status) : '';
+  const applications = platformDb.listApplicationsForUser(req.user.id, status);
+  const counts = platformDb.getDashboardCounts(req.user.id);
+  return res.json({ applications, counts });
+});
+
+app.get('/api/applications/:id', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const appRecord = platformDb.getApplicationByIdForActor(req.params.id, req.user);
+  if (appRecord === null) return res.status(404).json({ error: 'Application not found.' });
+  if (appRecord === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden: you cannot view another user’s application.' });
+
+  let resumeDownloadUrl = null;
+  if (appRecord.resume) {
+    const token = platformDb.createSignedResumeToken(appRecord.resume.id, appRecord.user_id, SESSION_SECRET, 600);
+    resumeDownloadUrl = `/api/resumes/${encodeURIComponent(appRecord.resume.id)}/download?token=${encodeURIComponent(token)}`;
+  }
+  return res.json({ application: { ...appRecord, resumeDownloadUrl } });
+});
+
+app.post('/api/applications', requireAuth, (req, res) => {
+  try {
+    const { jobId, jobSnapshot, applicationType, resumeId, submittedData, isDraft } = req.body || {};
+    const result = platformDb.saveDraftOrSubmitApplication({
+      userId: req.user.id,
+      jobId,
+      jobSnapshot,
+      applicationType,
+      resumeId,
+      submittedData,
+      isDraft: Boolean(isDraft)
+    });
+    const counts = platformDb.getDashboardCounts(req.user.id);
+    realtimeHub.emitToUser(req.user.id, 'application:created', { application: result.application, counts });
+    if (result.notification) {
+      realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
+    }
+    realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+    return res.status(201).json({ ...result, counts });
+  } catch (err) {
+    const status = err.code === 'DUPLICATE_APPLICATION' ? 409 : 400;
+    return res.status(status).json({ error: err.message, existingApplicationId: err.existingApplicationId || null });
+  }
+});
+
+app.post('/api/applications/:id/confirm-external', requireAuth, (req, res) => {
+  try {
+    const result = platformDb.confirmExternalApplication(req.user.id, req.params.id, req.body?.notes || '');
+    const counts = platformDb.getDashboardCounts(req.user.id);
+    realtimeHub.emitToUser(req.user.id, 'application:status_changed', { application: result.application, event: result.event, counts });
+    if (result.notification) realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
+    realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+    return res.json({ ...result, counts });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/applications/:id/withdraw', requireAuth, (req, res) => {
+  try {
+    const result = platformDb.withdrawApplication(req.user.id, req.params.id, req.body?.reason || '');
+    const counts = platformDb.getDashboardCounts(req.user.id);
+    realtimeHub.emitToUser(req.user.id, 'application:status_changed', { application: result.application, event: result.event, counts });
+    if (result.notification) realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
+    realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+    return res.json({ ...result, counts });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// ====== NOTIFICATIONS ======
+app.get('/api/notifications', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(platformDb.listNotifications(req.user.id));
+});
+
+app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
+  const item = platformDb.markNotificationRead(req.user.id, req.params.id);
+  if (!item) return res.status(404).json({ error: 'Notification not found.' });
+  return res.json({ notification: item, ...platformDb.listNotifications(req.user.id) });
+});
+
+app.post('/api/notifications/read-all', requireAuth, (req, res) => {
+  platformDb.markAllNotificationsRead(req.user.id);
+  return res.json({ ok: true, ...platformDb.listNotifications(req.user.id) });
+});
+
+// ====== RECRUITER & ADMIN ======
+app.get('/api/recruiter/applications', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const applications = platformDb.listApplicationsForRecruiter(req.user).map((a) => {
+    let resumeDownloadUrl = null;
+    if (a.resume) {
+      const token = platformDb.createSignedResumeToken(a.resume.id, a.user_id, SESSION_SECRET, 600);
+      resumeDownloadUrl = `/api/resumes/${encodeURIComponent(a.resume.id)}/download?token=${encodeURIComponent(token)}`;
+    }
+    return { ...a, resumeDownloadUrl };
+  });
+  return res.json({ applications, internalJobs: platformDb.listInternalJobs({ includeInactive: true }) });
+});
+
+app.post('/api/recruiter/jobs', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+  try {
+    const job = platformDb.createInternalJob({
+      ...req.body,
+      company_id: req.user.companyId || req.body?.company_id,
+      createdBy: req.user.id
+    });
+    return res.status(201).json({ job });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/recruiter/applications/:id/status', requireAuth, requireRole('recruiter', 'admin'), (req, res) => {
+  try {
+    const { status, description, notes } = req.body || {};
+    const result = platformDb.updateApplicationStatus({
+      actorUser: req.user,
+      applicationId: req.params.id,
+      newStatus: status,
+      description,
+      notes
+    });
+    const counts = platformDb.getDashboardCounts(result.application.user_id);
+    realtimeHub.emitToUser(result.application.user_id, 'application:status_changed', {
+      application: result.application,
+      event: result.event,
+      counts
+    });
+    if (result.notification) {
+      realtimeHub.emitToUser(result.application.user_id, 'notification:new', { notification: result.notification });
+    }
+    realtimeHub.emitToUser(result.application.user_id, 'counts:updated', { counts });
+    return res.json({ ...result, candidateCounts: counts });
+  } catch (err) {
+    const code = String(err.message || '').startsWith('Forbidden') ? 403 : 400;
+    return res.status(code).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/overview', requireAuth, requireRole('admin'), (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(platformDb.getAdminOverview());
 });
 
 // ====== REAL-TIME JOB AGGREGATION API ======
@@ -661,18 +1053,19 @@ app.get('/api/jobs', async (req, res) => {
   // Dynamic ATS probe if user searches specific companies not in our cached feed
   const splitCsv = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
   const companyFilters = splitCsv(req.query.companies);
-  let workingJobs = jobs;
+  const internalJobs = platformDb.listInternalJobs().map((j) => ({ ...j, application_type: 'internal' }));
+  const externalJobs = jobs.map((j) => ({ ...j, application_type: j.application_type || 'external' }));
+  let workingJobs = [...internalJobs, ...externalJobs];
 
   if (companyFilters.length > 0) {
-    const probed = await probeMissingCompanies(companyFilters, jobs);
+    const probed = await probeMissingCompanies(companyFilters, workingJobs);
     if (probed.length > 0) {
       const seen = new Set(workingJobs.map((j) => `${j.title.toLowerCase()}|${j.company.toLowerCase()}`));
-      workingJobs = [...workingJobs];
       for (const pj of probed) {
         const key = `${pj.title.toLowerCase()}|${pj.company.toLowerCase()}`;
         if (!seen.has(key)) {
           seen.add(key);
-          workingJobs.push(pj);
+          workingJobs.push({ ...pj, application_type: 'external' });
         }
       }
     }
