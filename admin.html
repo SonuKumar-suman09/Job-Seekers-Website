@@ -14,120 +14,132 @@
     <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
       <div class="flex items-center gap-3">
         <span class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center"><i class="fas fa-shield-alt text-sm"></i></span>
-        <span class="font-extrabold">CareerHub Platform Admin</span>
+        <span class="font-extrabold">CareerHub Admin Control Panel</span>
       </div>
       <div class="flex items-center gap-4 text-xs font-semibold">
-        <a href="home.html" class="hover:text-cyan-300">Marketplace</a>
+        <a href="home.html" class="hover:text-cyan-300">Live Jobs</a>
+        <a href="dashboard.html" class="hover:text-cyan-300">Candidate Portal</a>
         <a href="employer.html" class="hover:text-cyan-300">Employer Portal</a>
       </div>
     </div>
   </nav>
 
-  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <div id="admErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
-    <div id="admStats" class="grid grid-cols-2 sm:grid-cols-5 gap-4"></div>
+  <div class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
+    <!-- Admin Sidebar -->
+    <aside class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm h-fit space-y-1 text-xs font-semibold" id="admSidebar">
+      <button type="button" data-asec="overview" class="w-full text-left px-3 py-2.5 rounded-xl bg-slate-900 text-white flex items-center gap-2"><i class="fas fa-tachometer-alt w-4"></i> Overview</button>
+      <button type="button" data-asec="users" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-users w-4"></i> User Management</button>
+      <button type="button" data-asec="companies" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-building w-4"></i> Employer &amp; Verify</button>
+      <button type="button" data-asec="recruiters" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-user-tie w-4"></i> Recruiters</button>
+      <button type="button" data-asec="jobs" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-briefcase w-4"></i> Job Moderation</button>
+      <button type="button" data-asec="applications" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-file-alt w-4"></i> Applications</button>
+      <button type="button" data-asec="directory" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-sitemap w-4"></i> Company Directory</button>
+      <button type="button" data-asec="sources" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-rss w-4"></i> Live Job Sources</button>
+      <button type="button" data-asec="taxonomy" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-tags w-4"></i> Categories &amp; Skills</button>
+      <button type="button" data-asec="analytics" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-chart-bar w-4"></i> Reports &amp; Analytics</button>
+      <button type="button" data-asec="audit" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-history w-4"></i> Audit Logs</button>
+      <button type="button" data-asec="settings" class="w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-cogs w-4"></i> System Settings</button>
+    </aside>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Company Verification -->
-      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 class="text-sm font-extrabold text-slate-900">Company Verifications</h2>
+    <!-- Main Panels -->
+    <main class="lg:col-span-4 space-y-6">
+      <div id="admErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
+
+      <!-- 1. Overview -->
+      <section data-apanel="overview" class="space-y-6">
+        <div id="admStats" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900 mb-3">Recent Audit Activity</h2>
+          <div id="admOverviewAudit" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 2. User Management -->
+      <section data-apanel="users" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap justify-between gap-2">
+          <h2 class="text-base font-extrabold text-slate-900">User &amp; Candidate Management</h2>
+          <input id="admUserSearch" placeholder="Filter by name, email, role..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div id="admUsers" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
+      </section>
+
+      <!-- 3. Employer & Company Verification -->
+      <section data-apanel="companies" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Employer Accounts &amp; Verification</h2>
         <div id="admCompanies" class="space-y-2 text-xs"></div>
       </section>
 
-      <!-- Job Moderation -->
-      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 class="text-sm font-extrabold text-slate-900">Job Approvals &amp; Moderation</h2>
+      <!-- 4. Recruiter Management -->
+      <section data-apanel="recruiters" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Recruiter Access &amp; Permissions</h2>
+        <div id="admRecruiters" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- 5. Job Moderation -->
+      <section data-apanel="jobs" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Job Approvals &amp; Moderation</h2>
         <div id="admJobs" class="space-y-2 text-xs"></div>
       </section>
 
-      <!-- Users & Account Suspension -->
-      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 class="text-sm font-extrabold text-slate-900">Users &amp; Recruiters</h2>
-        <div id="admUsers" class="space-y-2 text-xs max-h-80 overflow-y-auto"></div>
+      <!-- 6. Applications Monitoring -->
+      <section data-apanel="applications" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Platform Applications Monitor</h2>
+        <div id="admApps" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
       </section>
 
-      <!-- Audit Logs & Reports -->
-      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 class="text-sm font-extrabold text-slate-900">Audit Logs &amp; Reports</h2>
-        <div id="admAudit" class="space-y-2 text-xs max-h-80 overflow-y-auto"></div>
+      <!-- 7. Company Directory & Merge -->
+      <section data-apanel="directory" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Company Discovery Directory &amp; Duplicate Merge</h2>
+        <form id="admMergeForm" class="flex flex-wrap gap-2 text-xs p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <input id="mergeSourceId" required placeholder="Duplicate Company ID (source)" class="px-3 py-1.5 border border-slate-300 rounded-lg" />
+          <input id="mergeTargetId" required placeholder="Primary Company ID (target)" class="px-3 py-1.5 border border-slate-300 rounded-lg" />
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Merge Duplicate</button>
+        </form>
+        <div id="admDirectoryList" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
       </section>
-    </div>
-  </main>
 
-  <script>
-    const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      <!-- 8. Live Job Sources -->
+      <section data-apanel="sources" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Live Job Sources &amp; Feed Health</h2>
+        <div id="admSourcesList" class="space-y-2 text-xs"></div>
+      </section>
 
-    async function loadAdmin() {
-      const err = document.getElementById('admErr');
-      const res = await fetch('/api/admin/dashboard');
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        err.textContent = data.error || 'Admin authentication required.';
-        err.classList.remove('hidden');
-        return;
-      }
-      err.classList.add('hidden');
-      const s = data.stats || {};
-      document.getElementById('admStats').innerHTML = [
-        ['Users', s.users], ['Companies', s.companies], ['Pending Verify', s.pendingVerifications],
-        ['Jobs', s.jobs], ['Applications', s.applications]
-      ].map(([k, v]) => `
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-[11px] text-slate-500 font-semibold">${k}</p>
-          <p class="text-xl font-extrabold text-slate-900">${v ?? 0}</p>
-        </div>
-      `).join('');
+      <!-- 9. Categories & Skills -->
+      <section data-apanel="taxonomy" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Categories &amp; Skills Taxonomy</h2>
+        <form id="admTaxonomyForm" class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">Categories (comma-separated)</label><input id="taxCats" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+          <div><label class="block font-bold mb-1">Skills (comma-separated)</label><input id="taxSkills" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold">Save Taxonomy</button>
+        </form>
+      </section>
 
-      document.getElementById('admCompanies').innerHTML = (data.companies || []).map((c) => `
-        <div class="p-3 rounded-xl border border-slate-200 flex flex-wrap justify-between items-center gap-2">
-          <div><strong>${esc(c.officialName)}</strong> <span class="px-2 py-0.5 rounded bg-slate-100">${esc(c.verificationStatus)}</span></div>
-          <div class="flex gap-1.5">
-            <button onclick="verifyCompany('${esc(c.id)}','verified')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Verify</button>
-            <button onclick="verifyCompany('${esc(c.id)}','rejected')" class="px-2.5 py-1 rounded bg-amber-500 text-white font-semibold">Reject</button>
-            <button onclick="verifyCompany('${esc(c.id)}','suspended')" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Suspend</button>
-          </div>
-        </div>
-      `).join('');
+      <!-- 10. Reports & Analytics -->
+      <section data-apanel="analytics" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Platform Analytics &amp; Abuse Reports</h2>
+        <div id="admAnalyticsBars" class="space-y-2 text-xs"></div>
+        <h3 class="text-xs font-extrabold uppercase text-slate-500 pt-2">Reported Listings</h3>
+        <div id="admReportsList" class="space-y-2 text-xs"></div>
+      </section>
 
-      document.getElementById('admJobs').innerHTML = (data.jobs || []).map((j) => `
-        <div class="p-3 rounded-xl border border-slate-200 flex flex-wrap justify-between items-center gap-2">
-          <div><strong>${esc(j.title)}</strong> (${esc(j.company)}) <span class="px-2 py-0.5 rounded bg-slate-100">${esc(j.status)}</span></div>
-          <div class="flex gap-1.5">
-            <button onclick="moderateJob('${esc(j.id)}','Published')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Approve</button>
-            <button onclick="moderateJob('${esc(j.id)}','Rejected')" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Reject</button>
-          </div>
-        </div>
-      `).join('');
+      <!-- 11. Audit Logs -->
+      <section data-apanel="audit" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">Security &amp; Administrative Audit Logs</h2>
+        <div id="admAudit" class="space-y-2 text-xs max-h-[500px] overflow-y-auto"></div>
+      </section>
 
-      document.getElementById('admUsers').innerHTML = (data.users || []).map((u) => `
-        <div class="p-3 rounded-xl border border-slate-200 flex justify-between items-center">
-          <div><strong>${esc(u.name)}</strong> (${esc(u.role)}) • ${esc(u.email)} <span class="px-1.5 py-0.5 rounded bg-slate-100">${esc(u.status || 'active')}</span></div>
-          <button onclick="toggleUser('${esc(u.id)}','${u.status === 'suspended' ? 'active' : 'suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold">${u.status === 'suspended' ? 'Restore' : 'Suspend'}</button>
-        </div>
-      `).join('');
+      <!-- 12. System Settings -->
+      <section data-apanel="settings" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900">System Moderation &amp; Database Health</h2>
+        <label class="flex items-center gap-2 text-xs font-semibold">
+          <input id="setRequireApproval" type="checkbox" /> Require Admin Approval before newly posted jobs go live
+        </label>
+        <button type="button" id="saveSysSettingsBtn" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">Save Settings</button>
+        <div id="admDbHealth" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"></div>
+      </section>
+    </main>
+  </div>
 
-      document.getElementById('admAudit').innerHTML = (data.auditLogs || []).map((a) => `
-        <div class="p-2.5 rounded-lg border border-slate-100 bg-slate-50">
-          <strong>${esc(a.action)}</strong> • ${esc(a.target_type)}:<code>${esc(a.target_id)}</code>
-          <span class="text-slate-400 ml-1">${new Date(a.created_at).toLocaleString('en-IN')}</span>
-        </div>
-      `).join('') || '<p class="text-slate-500">No audit events yet.</p>';
-    }
-
-    async function verifyCompany(id, verificationStatus) {
-      await fetch(`/api/admin/companies/${encodeURIComponent(id)}/verify`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ verificationStatus }) });
-      loadAdmin();
-    }
-    async function moderateJob(id, status) {
-      await fetch(`/api/admin/jobs/${encodeURIComponent(id)}/moderate`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-      loadAdmin();
-    }
-    async function toggleUser(id, status) {
-      await fetch(`/api/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-      loadAdmin();
-    }
-
-    document.addEventListener('DOMContentLoaded', loadAdmin);
-  </script>
+  <script src="admin.js"></script>
 </body>
 </html>

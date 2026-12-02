@@ -357,10 +357,46 @@ function replaceCompaniesInMemory(list) {
   }
 }
 
+function getAllCompanies() {
+  return [...companies];
+}
+
+function updateCompanyAliases(companyId, aliases) {
+  const c = companies.find((x) => x.company_id === companyId);
+  if (!c) return null;
+  c.aliases = [...new Set((Array.isArray(aliases) ? aliases : []).map((s) => String(s).trim()).filter(Boolean))];
+  c.updated_at = new Date().toISOString();
+  saveCompaniesToDisk();
+  searchCache.clear();
+  return c;
+}
+
+function mergeCompanies(sourceId, targetId) {
+  if (!sourceId || !targetId || sourceId === targetId) return null;
+  const srcIdx = companies.findIndex((x) => x.company_id === sourceId);
+  const tgt = companies.find((x) => x.company_id === targetId);
+  if (srcIdx === -1 || !tgt) return null;
+  const [src] = companies.splice(srcIdx, 1);
+  const mergedAliases = new Set([
+    ...(tgt.aliases || []),
+    src.display_name,
+    src.official_name,
+    ...(src.aliases || [])
+  ].filter(Boolean));
+  tgt.aliases = [...mergedAliases].filter((a) => a.toLowerCase() !== (tgt.display_name || '').toLowerCase());
+  tgt.updated_at = new Date().toISOString();
+  saveCompaniesToDisk();
+  searchCache.clear();
+  return { mergedInto: tgt, removedId: sourceId };
+}
+
 module.exports = {
   searchCompanies,
   getPopularAndTrending,
   registerDynamicCompaniesFromJobs,
   replaceCompaniesInMemory,
+  getAllCompanies,
+  updateCompanyAliases,
+  mergeCompanies,
   normalizeText
 };

@@ -4,6 +4,7 @@ const express = require('express');
 const platformDb = require('../services/platformDb');
 const realtimeHub = require('../services/realtimeHub');
 const aiEngine = require('../services/aiEngine');
+const companyStore = require('../services/companyStore');
 
 function slugify(text) {
   return String(text || '')
@@ -856,27 +857,76 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
   // ====== ADMIN CONTROL PANEL ======
   const adminAuth = [requireAuth, requireRole('admin')];
 
+  function ensurePlatformSettings(db) {
+    if (!db.platformSettings) {
+      db.platformSettings = {
+        requireJobApproval: false,
+        disabledJobSources: [],
+        categories: ['Technology', 'Finance', 'Design', 'Marketing', 'Healthcare', 'Education'],
+        skills: ['React', 'Node.js', 'Python', 'Java', 'SQL', 'TypeScript', 'AWS', 'Power BI', 'Machine Learning']
+      };
+    }
+    return db.platformSettings;
+  }
+
   router.get('/api/admin/dashboard', ...adminAuth, (req, res) => {
     const db = platformDb.getDb();
+    const settings = ensurePlatformSettings(db);
+    const appsByStatus = {};
+    for (const a of db.applications) {
+      appsByStatus[a.status] = (appsByStatus[a.status] || 0) + 1;
+    }
+    const jobsByCategory = {};
+    const jobsByLocation = {};
+    for (const j of db.internalJobs) {
+      const cat = j.category || 'Technology';
+      const loc = j.location || 'India';
+      jobsByCategory[cat] = (jobsByCategory[cat] || 0) + 1;
+      jobsByLocation[loc] = (jobsByLocation[loc] || 0) + 1;
+    }
+    const totalViews = db.internalJobs.reduce((s, j) => s + (j.views || 0), 0);
+
     return res.json({
       stats: {
         users: db.users.length,
         candidates: db.users.filter((u) => u.role === 'candidate').length,
+        activeCandidates: db.users.filter((u) => u.role === 'candidate' && u.status !== 'suspended').length,
         employers: db.users.filter((u) => u.role === 'employer').length,
         recruiters: db.recruiters.length,
         companies: db.employerCompanies.length,
+        verifiedCompanies: db.employerCompanies.filter((c) => c.verificationStatus === 'verified').length,
         pendingVerifications: db.employerCompanies.filter((c) => c.verificationStatus === 'pending').length,
         jobs: db.internalJobs.length,
+        activeJobs: db.internalJobs.filter((j) => j.status === 'active' || j.status === 'Published').length,
         pendingJobs: db.internalJobs.filter((j) => j.status === 'Pending Approval').length,
         applications: db.applications.length,
         openReports: db.jobReports.filter((r) => r.status === 'open').length
       },
+      analytics: {
+        appsByStatus,
+        jobsByCategory,
+        jobsByLocation,
+        totalViews,
+        conversionRate: totalViews > 0 ? Number(((db.applications.length / totalViews) * 100).toFixed(1)) : 0
+      },
       users: db.users.map(platformDb.sanitizeUser),
       companies: db.employerCompanies,
+      companyDirectory: companyStore.getAllCompanies(),
       recruiters: db.recruiters,
       jobs: db.internalJobs,
+      applications: db.applications.map((a) => ({
+        id: a.id,
+        job_id: a.job_id,
+        title: a.job_snapshot?.title || 'Job',
+        company: a.job_snapshot?.company || 'Company',
+        application_type: a.application_type,
+        status: a.status,
+        applied_at: a.applied_at,
+        updated_at: a.updated_at
+      })),
       reports: db.jobReports,
       subscriptions: db.subscriptions,
+      settings,
       auditLogs: db.auditLogs.slice(0, 100)
     });
   });
@@ -980,6 +1030,53 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     });
     platformDb.saveDb();
     return res.json({ report: rep });
+  });
+
+  router.post('/api/admin/company-directory/merge', ...adminAuth, (req, res) => {
+    const { sourceId, targetId } = req.body || {};
+    const merged = companyStore.mergeCompanies(sourceId, targetId);
+    if (!merged) return res.status(400).json({ error: 'Invalid sourceId or targetId for merge.' });
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_COMPANY_MERGE',
+      targetType: 'company_directory',
+      targetId,
+      details: { sourceId, targetId }
+    });
+    platformDb.saveDb();
+    return res.json(merged);
+  });
+
+  router.patch('/api/admin/company-directory/:id', ...adminAuth, (req, res) => {
+    const updated = companyStore.updateCompanyAliases(req.params.id, req.body?.aliases || []);
+    if (!updated) return res.status(404).json({ error: 'Directory company not found.' });
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_COMPANY_ALIAS_UPDATE',
+      targetType: 'company_directory',
+      targetId: req.params.id,
+      details: { aliases: updated.aliases }
+    });
+    platformDb.saveDb();
+    return res.json({ company: updated });
+  });
+
+  router.put('/api/admin/settings', ...adminAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const settings = ensurePlatformSettings(db);
+    if (req.body?.requireJobApproval !== undefined) settings.requireJobApproval = Boolean(req.body.requireJobApproval);
+    if (Array.isArray(req.body?.disabledJobSources)) settings.disabledJobSources = req.body.disabledJobSources;
+    if (Array.isArray(req.body?.categories)) settings.categories = req.body.categories.map((s) => String(s).trim()).filter(Boolean);
+    if (Array.isArray(req.body?.skills)) settings.skills = req.body.skills.map((s) => String(s).trim()).filter(Boolean);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      action: 'ADMIN_SETTINGS_UPDATE',
+      targetType: 'settings',
+      targetId: 'platform',
+      details: settings
+    });
+    platformDb.saveDb();
+    return res.json({ settings });
   });
 
   // ====== AI CAREER INTELLIGENCE ======
