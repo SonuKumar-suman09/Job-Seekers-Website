@@ -359,27 +359,107 @@
         </div>
       </section>
 
-      <!-- Sandbox Checkout Modal -->
-      <div id="empSandboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-[#101B33] text-[#F8FAFC] border border-[#263653] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-          <div class="flex items-center justify-between">
+      <!-- Razorpay UPI & Dynamic QR Checkout Modal -->
+      <div id="empCheckoutModal" class="hidden fixed inset-0 z-50 bg-[#080F20]/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-[#101B33] text-[#F8FAFC] border border-[#263653] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl">
+          <div class="flex items-start justify-between gap-3 border-b border-[#263653] pb-3.5">
             <div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Sandbox Checkout</span>
-              <h3 id="sbCheckoutTitle" class="text-base font-extrabold mt-1">Complete Subscription Payment</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="coModeBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Razorpay Test/Sandbox</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30"><i class="fas fa-lock mr-1"></i>256-bit Secure Checkout</span>
+              </div>
+              <h3 id="coTitle" class="text-base sm:text-lg font-extrabold mt-1.5">Complete CareerHub Payment</h3>
             </div>
-            <button type="button" id="sbCloseBtn" class="w-8 h-8 rounded-lg bg-[#14213D] border border-[#263653] text-[#A7B4CC] hover:text-white">×</button>
+            <button type="button" id="coCloseBtn" class="w-9 h-9 rounded-xl bg-[#14213D] border border-[#263653] text-[#A7B4CC] hover:text-white flex items-center justify-center">×</button>
           </div>
-          <div class="p-3.5 rounded-xl bg-[#14213D] border border-[#263653] flex items-center justify-between text-xs">
-            <span id="sbPlanName" class="font-bold text-[#F8FAFC]">Professional Employer</span>
-            <span id="sbPlanAmount" class="text-base font-extrabold text-[#3978F6]">₹2,999</span>
-          </div>
-          <div class="space-y-1.5 text-xs">
-            <label class="block font-semibold text-[#A7B4CC]">Select Payment Method</label>
-            <select id="sbMethodSelect" class="w-full px-3 py-2.5 rounded-xl bg-[#0B152A] border border-[#263653] text-[#F8FAFC]"></select>
-          </div>
-          <div class="flex items-center justify-end gap-2 pt-2">
-            <button type="button" id="sbCancelBtn" class="px-4 py-2 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] text-xs font-semibold">Cancel</button>
-            <button type="button" id="sbPayBtn" class="px-5 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold">Pay &amp; Activate</button>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Left: Option A (UPI Apps) & Option B (Scan & Pay QR) -->
+            <div class="space-y-4">
+              <!-- Option A: UPI Apps -->
+              <div class="p-4 rounded-xl bg-[#14213D] border border-[#263653] space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-[#F8FAFC]">Option A — Pay using UPI Apps</span>
+                  <span class="text-[10px] text-[#A7B4CC]">GPay • PhonePe • Paytm</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+                  <button type="button" data-upi-app="gpay" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
+                    <i class="fab fa-google-pay text-base text-[#3978F6]"></i> Google Pay
+                  </button>
+                  <button type="button" data-upi-app="phonepe" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
+                    <i class="fas fa-mobile-alt text-[#8B5CF6]"></i> PhonePe
+                  </button>
+                  <button type="button" data-upi-app="paytm" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
+                    <i class="fas fa-wallet text-[#06B6D4]"></i> Paytm
+                  </button>
+                  <button type="button" data-upi-app="upi" class="co-upi-app py-2 px-3 rounded-xl bg-[#0B152A] border border-[#263653] hover:border-[#3978F6] text-[#F8FAFC] flex items-center justify-center gap-1.5">
+                    <i class="fas fa-qrcode text-[#10B981]"></i> Other UPI
+                  </button>
+                </div>
+                <div class="space-y-1.5 text-xs">
+                  <label class="block text-[11px] font-semibold text-[#A7B4CC]">Saved Method / Reference</label>
+                  <select id="coMethodSelect" class="w-full px-3 py-2 rounded-xl bg-[#0B152A] border border-[#263653] text-[#F8FAFC]"></select>
+                </div>
+                <button type="button" id="coLaunchRazorpayBtn" class="w-full py-2.5 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold transition">
+                  Open Razorpay UPI Checkout
+                </button>
+                <a id="coMobileIntentLink" href="#" class="hidden block text-center w-full py-2 rounded-xl border border-[#3978F6]/50 text-[#3978F6] text-xs font-bold hover:bg-[#3978F6]/10">
+                  Launch Installed UPI App (Mobile) →
+                </a>
+              </div>
+
+              <!-- Option B: Scan & Pay QR -->
+              <div class="p-4 rounded-xl bg-[#14213D] border border-[#263653] space-y-2.5">
+                <span class="block text-xs font-extrabold text-[#F8FAFC]">Option B — Scan &amp; Pay via Dynamic UPI QR</span>
+                <p class="text-[11px] text-[#A7B4CC]">Works with Google Pay, PhonePe, Paytm, BHIM, and any UPI app.</p>
+                <button type="button" id="coGenQrBtn" class="w-full py-2 rounded-xl border border-[#263653] bg-[#0B152A] hover:border-[#3978F6] text-[#F8FAFC] text-xs font-bold transition">
+                  <i class="fas fa-qrcode mr-1.5 text-[#3978F6]"></i> Generate / Refresh UPI QR Code
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: Order Summary, QR Display & Live Payment Status -->
+            <div class="p-4 rounded-xl bg-[#14213D] border border-[#263653] flex flex-col justify-between space-y-4">
+              <div class="space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-[#A7B4CC]">Item / Plan</span>
+                  <span id="coPlanName" class="font-bold text-[#F8FAFC] text-right">Professional Employer</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[#A7B4CC]">Merchant</span>
+                  <span class="font-semibold text-[#F8FAFC]">CareerHub India</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[#A7B4CC]">Order ID</span>
+                  <code id="coOrderId" class="text-[11px] text-[#3978F6]">—</code>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-[#263653]">
+                  <span class="text-[#A7B4CC] font-semibold">Total Amount</span>
+                  <span id="coPlanAmount" class="text-xl font-extrabold text-[#F8FAFC]">₹2,999</span>
+                </div>
+              </div>
+
+              <!-- QR Display Box -->
+              <div id="coQrBox" class="hidden p-4 rounded-xl bg-[#0B152A] border border-[#263653] text-center space-y-2.5">
+                <img id="coQrImg" alt="Dynamic UPI QR Code" class="w-44 h-44 mx-auto rounded-xl bg-white p-2 object-contain" />
+                <p class="text-[11px] text-[#A7B4CC]">Scan with Google Pay, PhonePe, or Paytm</p>
+                <p id="coQrTimer" class="text-xs font-bold text-[#F59E0B]">Expires in 15:00</p>
+              </div>
+
+              <!-- Live Status Banner -->
+              <div id="coStatusBanner" class="p-3 rounded-xl bg-[#0B152A] border border-[#263653] text-xs flex items-center justify-between gap-2">
+                <span id="coStatusText" class="font-semibold text-[#A7B4CC]">Status: Awaiting payment selection</span>
+                <button type="button" id="coCheckStatusBtn" class="text-[#3978F6] font-bold hover:underline shrink-0">Check Status</button>
+              </div>
+
+              <!-- Sandbox-Only Test Confirmation (hidden when Razorpay keys are active) -->
+              <div id="coSandboxActions" class="hidden pt-2 border-t border-[#263653] space-y-2">
+                <p class="text-[10px] text-[#F59E0B]">Sandbox Mode: Razorpay API keys are not set in .env. Use the test button below to simulate a verified callback.</p>
+                <button type="button" id="coSandboxPayBtn" class="w-full py-2.5 rounded-xl bg-[#10B981] hover:bg-[#10B981]/90 text-white text-xs font-bold">
+                  Simulate Verified Sandbox Payment
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

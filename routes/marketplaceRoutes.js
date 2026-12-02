@@ -5,6 +5,7 @@ const platformDb = require('../services/platformDb');
 const realtimeHub = require('../services/realtimeHub');
 const aiEngine = require('../services/aiEngine');
 const companyStore = require('../services/companyStore');
+const razorpayService = require('../services/razorpayService');
 
 function slugify(text) {
   return String(text || '')
@@ -398,18 +399,85 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     });
   });
 
-  // ====== EMPLOYER PAYMENT METHODS & BILLING (RAZORPAY + SANDBOX) ======
-  const SUBSCRIPTION_PLANS = [
-    { id: 'free', name: 'Free Employer', priceInr: 0, amountPaise: 0, maxActiveJobs: 5, description: 'Up to 5 active jobs & basic ATS.' },
-    { id: 'pro', name: 'Professional Employer', priceInr: 2999, amountPaise: 299900, maxActiveJobs: 999, description: 'Unlimited jobs, analytics & interview scheduler.' },
-    { id: 'enterprise', name: 'Enterprise', priceInr: 9999, amountPaise: 999900, maxActiveJobs: 9999, description: 'Multi-recruiter RBAC & bulk hiring reports.' }
+  // ====== EMPLOYER PAYMENT METHODS & BILLING (RAZORPAY + UPI QR + WEBHOOKS) ======
+  const DEFAULT_SUBSCRIPTION_PLANS = [
+    { id: 'free', name: 'Free Employer', priceInr: 0, maxActiveJobs: 5, description: 'Up to 5 active jobs & basic ATS.' },
+    { id: 'pro', name: 'Professional Employer', priceInr: 2999, maxActiveJobs: 999, description: 'Unlimited jobs, analytics & interview scheduler.' },
+    { id: 'enterprise', name: 'Enterprise', priceInr: 9999, maxActiveJobs: 9999, description: 'Multi-recruiter RBAC & bulk hiring reports.' }
   ];
 
+  function getConfiguredPlans(db) {
+    const custom = Array.isArray(db.platformSettings?.subscriptionPlans) && db.platformSettings.subscriptionPlans.length
+      ? db.platformSettings.subscriptionPlans
+      : DEFAULT_SUBSCRIPTION_PLANS;
+    return custom.map((p) => ({
+      ...p,
+      priceInr: Math.max(0, Number(p.priceInr || 0)),
+      amountPaise: Math.max(0, Math.round(Number(p.priceInr || 0) * 100))
+    }));
+  }
+
+  function getFeaturedJobPriceInr(db) {
+    return Math.max(99, Number(db.platformSettings?.featuredJobPriceInr || 499));
+  }
+
   function getGatewayConfig() {
-    const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
-    const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
-    const live = Boolean(keyId && keySecret);
-    return { provider: 'razorpay', mode: live ? 'live' : 'sandbox', keyId: live ? keyId : null, keySecret: live ? keySecret : null };
+    return razorpayService.getRazorpayConfig();
+  }
+
+  function finalizeVerifiedPayment(db, payment, { paymentId, methodSummary, actorId, actorRole }) {
+    if (payment.status === 'paid') {
+      const subscription = db.subscriptions.find((s) => s.companyId === payment.companyId) || null;
+      return { alreadyPaid: true, payment, subscription };
+    }
+    const plans = getConfiguredPlans(db);
+    payment.status = 'paid';
+    payment.paymentId = paymentId || payment.paymentId;
+    payment.methodSummary = methodSummary || payment.methodSummary || 'Razorpay UPI';
+    payment.paidAt = new Date().toISOString();
+    payment.invoiceId = payment.invoiceId || `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    if (payment.qr) payment.qr.status = 'closed';
+
+    let subscription = db.subscriptions.find((s) => s.companyId === payment.companyId) || null;
+    if (payment.purchaseType === 'featured_job' && payment.featuredJobId) {
+      const job = (db.internalJobs || []).find((j) => j.id === payment.featuredJobId && j.company_id === payment.companyId);
+      if (job) {
+        job.featured = true;
+        job.featuredAt = new Date().toISOString();
+      }
+      platformDb.recordAuditLog({
+        actorId: actorId || payment.userId,
+        actorRole: actorRole || 'employer',
+        action: 'job.featured_paid',
+        targetType: 'job',
+        targetId: payment.featuredJobId,
+        details: { companyId: payment.companyId, amountPaise: payment.amountPaise, invoiceId: payment.invoiceId, mode: payment.mode }
+      });
+    } else {
+      const planObj = plans.find((p) => p.id === payment.planId) || plans[1];
+      subscription = upsertCompanySubscription(db, payment.companyId, planObj, true);
+      platformDb.recordAuditLog({
+        actorId: actorId || payment.userId,
+        actorRole: actorRole || 'employer',
+        action: 'subscription.upgraded',
+        targetType: 'subscription',
+        targetId: subscription.id,
+        details: { companyId: payment.companyId, plan: planObj.name, amountPaise: payment.amountPaise, invoiceId: payment.invoiceId, mode: payment.mode }
+      });
+    }
+
+    const notifyUserId = actorId || payment.userId;
+    if (notifyUserId) {
+      const notif = platformDb.createNotification({
+        userId: notifyUserId,
+        type: 'billing_paid',
+        title: payment.purchaseType === 'featured_job' ? 'Job Boost Activated' : 'Subscription Activated',
+        message: `${payment.planName} confirmed (${payment.invoiceId}).`
+      });
+      realtimeHub.emitToUser(notifyUserId, 'notification:new', { notification: notif });
+      realtimeHub.emitToUser(notifyUserId, 'billing:updated', { payment, subscription });
+    }
+    return { alreadyPaid: false, payment, subscription };
   }
 
   function upsertCompanySubscription(db, companyId, planObj, billingActive) {
@@ -456,11 +524,12 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const gw = getGatewayConfig();
 
     return res.json({
-      plans: SUBSCRIPTION_PLANS,
+      plans: getConfiguredPlans(db),
+      featuredJobPriceInr: getFeaturedJobPriceInr(db),
       subscription,
       paymentMethods,
       payments,
-      gateway: { provider: gw.provider, mode: gw.mode, keyId: gw.keyId }
+      gateway: { provider: gw.provider, mode: gw.mode, keyId: gw.keyId, upiAppsEnabled: true, qrSupported: true }
     });
   });
 
@@ -573,40 +642,44 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const companyId = getAuthorizedCompanyId(req.user);
     if (!companyId) return res.status(403).json({ error: 'Company context required.' });
 
-    const planId = String(req.body?.planId || '').trim();
-    const planObj = SUBSCRIPTION_PLANS.find((p) => p.id === planId);
-    if (!planObj) return res.status(400).json({ error: 'Invalid subscription plan.' });
+    const plans = getConfiguredPlans(db);
+    const featuredJobId = String(req.body?.featuredJobId || '').trim();
+    let purchaseType = 'subscription';
+    let itemId = '';
+    let itemName = '';
+    let amountPaise = 0;
 
-    if (planObj.amountPaise === 0) {
-      const subscription = upsertCompanySubscription(db, companyId, planObj, false);
-      platformDb.saveDb();
-      return res.json({ freeSwitch: true, subscription });
+    if (featuredJobId) {
+      const job = (db.internalJobs || []).find((j) => j.id === featuredJobId && j.company_id === companyId);
+      if (!job) return res.status(404).json({ error: 'Job not found for Featured Boost.' });
+      purchaseType = 'featured_job';
+      itemId = 'featured_job';
+      itemName = `Featured Boost: ${job.title}`;
+      amountPaise = getFeaturedJobPriceInr(db) * 100;
+    } else {
+      const planId = String(req.body?.planId || '').trim();
+      const planObj = plans.find((p) => p.id === planId);
+      if (!planObj) return res.status(400).json({ error: 'Invalid subscription plan.' });
+      if (planObj.amountPaise === 0) {
+        const subscription = upsertCompanySubscription(db, companyId, planObj, false);
+        platformDb.saveDb();
+        return res.json({ freeSwitch: true, subscription });
+      }
+      itemId = planObj.id;
+      itemName = planObj.name;
+      amountPaise = planObj.amountPaise;
     }
 
-    const gw = getGatewayConfig();
-    let orderId = `order_sandbox_${crypto.randomBytes(6).toString('hex')}`;
-
-    if (gw.mode === 'live') {
-      try {
-        const auth = Buffer.from(`${gw.keyId}:${gw.keySecret}`).toString('base64');
-        const rpRes = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            amount: planObj.amountPaise,
-            currency: 'INR',
-            receipt: `rcpt_${companyId.slice(0, 12)}_${Date.now()}`,
-            notes: { companyId, planId: planObj.id, userId: req.user.id }
-          })
-        });
-        const rpData = await rpRes.json();
-        if (!rpRes.ok || !rpData.id) {
-          return res.status(502).json({ error: rpData?.error?.description || 'Failed to create Razorpay order.' });
-        }
-        orderId = rpData.id;
-      } catch (err) {
-        return res.status(502).json({ error: `Payment gateway error: ${err.message}` });
-      }
+    let orderResult;
+    try {
+      orderResult = await razorpayService.createOrder({
+        amountPaise,
+        currency: 'INR',
+        receipt: `rcpt_${companyId.slice(0, 10)}_${Date.now()}`,
+        notes: { companyId, purchaseType, itemId, featuredJobId, userId: req.user.id }
+      });
+    } catch (err) {
+      return res.status(502).json({ error: `Razorpay order creation failed: ${err.message}` });
     }
 
     db.payments = db.payments || [];
@@ -614,17 +687,20 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       id: platformDb.uid('pay'),
       companyId,
       userId: req.user.id,
-      planId: planObj.id,
-      planName: planObj.name,
-      amountPaise: planObj.amountPaise,
+      purchaseType,
+      featuredJobId: featuredJobId || null,
+      planId: itemId,
+      planName: itemName,
+      amountPaise,
       currency: 'INR',
-      gateway: gw.provider,
-      mode: gw.mode,
-      orderId,
+      gateway: 'razorpay',
+      mode: orderResult.mode,
+      orderId: orderResult.order.id,
       paymentId: '',
       invoiceId: '',
       paymentMethodId: '',
       methodSummary: '',
+      qr: null,
       status: 'created',
       createdAt: new Date().toISOString(),
       paidAt: null
@@ -633,9 +709,70 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     platformDb.saveDb();
 
     return res.status(201).json({
-      order: { id: orderId, amount: planObj.amountPaise, currency: 'INR', planId: planObj.id, planName: planObj.name },
-      gateway: { provider: gw.provider, mode: gw.mode, keyId: gw.keyId }
+      order: { id: orderResult.order.id, amount: amountPaise, currency: 'INR', planId: itemId, planName: itemName, purchaseType },
+      gateway: { provider: 'razorpay', mode: orderResult.mode, keyId: orderResult.keyId }
     });
+  });
+
+  router.post('/api/employer/billing/create-qr', ...empAuth, async (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const orderId = String(req.body?.orderId || '').trim();
+    const payment = (db.payments || []).find((p) => p.orderId === orderId && p.companyId === companyId);
+    if (!payment) return res.status(404).json({ error: 'Order not found.' });
+    if (payment.status === 'paid') return res.status(400).json({ error: 'Order is already paid.' });
+
+    try {
+      const qr = await razorpayService.createDynamicUpiQr({
+        amountPaise: payment.amountPaise,
+        orderId: payment.orderId,
+        name: 'CareerHub India',
+        description: payment.planName,
+        notes: { companyId, paymentRecordId: payment.id }
+      });
+      payment.qr = qr;
+      payment.status = 'pending';
+      platformDb.saveDb();
+      return res.status(201).json({ qr, orderId: payment.orderId, amountPaise: payment.amountPaise, status: payment.status });
+    } catch (err) {
+      return res.status(502).json({ error: `QR generation failed: ${err.message}` });
+    }
+  });
+
+  router.get('/api/employer/billing/status/:orderId', ...empAuth, async (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const payment = (db.payments || []).find((p) => p.orderId === req.params.orderId && p.companyId === companyId);
+    if (!payment) return res.status(404).json({ error: 'Payment order not found.' });
+
+    if (payment.status !== 'paid' && payment.qr?.expiresAt && Date.now() > new Date(payment.qr.expiresAt).getTime()) {
+      payment.status = 'expired';
+      payment.qr.status = 'expired';
+      platformDb.saveDb();
+    }
+
+    const client = razorpayService.getClient();
+    if (client && payment.status !== 'paid' && payment.status !== 'expired') {
+      try {
+        const rpOrder = await client.orders.fetch(payment.orderId);
+        if (rpOrder && rpOrder.status === 'paid') {
+          const rpPayments = await client.orders.fetchPayments(payment.orderId);
+          const captured = (rpPayments?.items || []).find((x) => x.status === 'captured');
+          if (captured) {
+            finalizeVerifiedPayment(db, payment, {
+              paymentId: captured.id,
+              methodSummary: `Razorpay ${String(captured.method || 'upi').toUpperCase()}${captured.vpa ? ` (${captured.vpa})` : ''}`,
+              actorId: req.user.id,
+              actorRole: req.user.role
+            });
+            platformDb.saveDb();
+          }
+        }
+      } catch {}
+    }
+
+    const subscription = db.subscriptions.find((s) => s.companyId === companyId) || null;
+    return res.json({ orderId: payment.orderId, status: payment.status, payment, subscription, qr: payment.qr });
   });
 
   router.post('/api/employer/billing/verify-payment', ...empAuth, (req, res) => {
@@ -651,58 +788,96 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     if (!payment) return res.status(404).json({ error: 'Payment order not found.' });
     if (payment.status === 'paid') {
       const subscription = db.subscriptions.find((s) => s.companyId === companyId);
-      return res.json({ verified: true, payment, subscription });
+      return res.json({ verified: true, alreadyPaid: true, payment, subscription });
+    }
+    if (payment.status === 'expired') {
+      return res.status(400).json({ error: 'Payment order/QR expired. Please generate a new order.' });
     }
 
-    const gw = getGatewayConfig();
-    if (payment.mode === 'live') {
-      if (!gw.keySecret || !razorpay_payment_id || !razorpay_signature) {
-        return res.status(400).json({ error: 'Missing Razorpay signature verification fields.' });
-      }
-      const expectedSig = crypto
-        .createHmac('sha256', gw.keySecret)
-        .update(`${targetOrderId}|${razorpay_payment_id}`)
-        .digest('hex');
-      const sigBuf = Buffer.from(String(razorpay_signature));
-      const expBuf = Buffer.from(expectedSig);
-      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    if (payment.mode !== 'sandbox') {
+      const valid = razorpayService.verifyPaymentSignature({
+        orderId: targetOrderId,
+        paymentId: razorpay_payment_id,
+        signature: razorpay_signature
+      });
+      if (!valid) {
         payment.status = 'failed';
         platformDb.saveDb();
         return res.status(400).json({ error: 'Payment signature verification failed.' });
       }
-      payment.paymentId = String(razorpay_payment_id);
-      payment.methodSummary = String(methodSummary || 'Razorpay Checkout');
     } else {
       const savedMethod = (db.paymentMethods || []).find((m) => m.id === paymentMethodId && m.companyId === companyId);
-      payment.paymentId = `pay_sandbox_${crypto.randomBytes(6).toString('hex')}`;
       payment.paymentMethodId = savedMethod ? savedMethod.id : '';
-      payment.methodSummary = savedMethod ? savedMethod.label : String(methodSummary || 'Sandbox Checkout');
+      payment.methodSummary = savedMethod ? savedMethod.label : String(methodSummary || 'Sandbox UPI Checkout');
     }
 
-    const planObj = SUBSCRIPTION_PLANS.find((p) => p.id === payment.planId) || SUBSCRIPTION_PLANS[1];
-    payment.status = 'paid';
-    payment.paidAt = new Date().toISOString();
-    payment.invoiceId = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-
-    const subscription = upsertCompanySubscription(db, companyId, planObj, true);
-    platformDb.recordAuditLog({
+    const result = finalizeVerifiedPayment(db, payment, {
+      paymentId: payment.mode === 'sandbox' ? `pay_sandbox_${crypto.randomBytes(6).toString('hex')}` : String(razorpay_payment_id),
+      methodSummary: payment.methodSummary || String(methodSummary || 'Razorpay UPI'),
       actorId: req.user.id,
-      actorRole: req.user.role,
-      action: 'subscription.upgraded',
-      targetType: 'subscription',
-      targetId: subscription.id,
-      details: { companyId, plan: planObj.name, amountPaise: payment.amountPaise, invoiceId: payment.invoiceId, mode: payment.mode }
+      actorRole: req.user.role
     });
-    const notif = platformDb.createNotification({
-      userId: req.user.id,
-      type: 'billing_paid',
-      title: 'Subscription Activated',
-      message: `${planObj.name} activated (${payment.invoiceId}).`
-    });
-    realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: notif });
     platformDb.saveDb();
 
-    return res.json({ verified: true, payment, subscription });
+    return res.json({ verified: true, ...result });
+  });
+
+  // Public Razorpay Webhook endpoint (authenticated via X-Razorpay-Signature over rawBody)
+  router.post('/api/webhooks/razorpay', (req, res) => {
+    const signature = req.headers['x-razorpay-signature'];
+    const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+    const valid = razorpayService.verifyWebhookSignature({ rawBody, signature });
+    if (!valid) {
+      return res.status(400).json({ error: 'Invalid webhook signature.' });
+    }
+
+    let eventPayload = req.body;
+    if (Buffer.isBuffer(req.rawBody)) {
+      try { eventPayload = JSON.parse(req.rawBody.toString('utf8')); } catch {}
+    }
+    const eventName = String(eventPayload?.event || '');
+    const eventId = req.headers['x-razorpay-event-id'] || `${eventName}_${eventPayload?.created_at || ''}_${eventPayload?.payload?.payment?.entity?.id || ''}`;
+
+    const db = platformDb.getDb();
+    db.processedWebhookEvents = db.processedWebhookEvents || [];
+    if (eventId && db.processedWebhookEvents.includes(eventId)) {
+      return res.json({ status: 'ok', duplicate: true });
+    }
+
+    const payEntity = eventPayload?.payload?.payment?.entity;
+    const orderEntity = eventPayload?.payload?.order?.entity;
+    const qrEntity = eventPayload?.payload?.qr_code?.entity;
+
+    const orderId = payEntity?.order_id || orderEntity?.id || qrEntity?.notes?.orderId;
+    const qrId = qrEntity?.id;
+    const payment = (db.payments || []).find((p) => (orderId && p.orderId === orderId) || (qrId && p.qr?.qrId === qrId));
+
+    if (payment) {
+      if (['payment.captured', 'order.paid', 'qr_code.credited'].includes(eventName)) {
+        const expectedAmount = Number(payEntity?.amount || orderEntity?.amount || payment.amountPaise);
+        if (expectedAmount === payment.amountPaise) {
+          finalizeVerifiedPayment(db, payment, {
+            paymentId: payEntity?.id || payment.paymentId,
+            methodSummary: `Razorpay ${String(payEntity?.method || 'upi').toUpperCase()}${payEntity?.vpa ? ` (${payEntity.vpa})` : ''}`,
+            actorId: payment.userId,
+            actorRole: 'webhook'
+          });
+        }
+      } else if (eventName === 'payment.failed' && payment.status !== 'paid') {
+        payment.status = 'failed';
+        payment.failureReason = payEntity?.error_description || 'Payment failed at gateway.';
+      } else if (eventName === 'qr_code.closed' && payment.status !== 'paid') {
+        payment.status = 'expired';
+        if (payment.qr) payment.qr.status = 'closed';
+      }
+    }
+
+    if (eventId) {
+      db.processedWebhookEvents.unshift(eventId);
+      db.processedWebhookEvents = db.processedWebhookEvents.slice(0, 500);
+    }
+    platformDb.saveDb();
+    return res.json({ status: 'ok' });
   });
 
   router.get('/api/employer/company', ...empAuth, (req, res) => {
@@ -1939,6 +2114,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     if (b.requireCompanyVerification !== undefined) settings.requireCompanyVerification = Boolean(b.requireCompanyVerification);
     if (b.jobExpirationDays !== undefined) settings.jobExpirationDays = Math.max(1, Number(b.jobExpirationDays || 45));
     if (b.maintenanceMode !== undefined) settings.maintenanceMode = Boolean(b.maintenanceMode);
+    if (b.featuredJobPriceInr !== undefined) settings.featuredJobPriceInr = Math.max(99, Number(b.featuredJobPriceInr || 499));
+    if (Array.isArray(b.subscriptionPlans)) settings.subscriptionPlans = b.subscriptionPlans;
     if (Array.isArray(b.disabledJobSources)) settings.disabledJobSources = b.disabledJobSources;
     const listFields = ['categories', 'jobRoles', 'skills', 'experienceLevels', 'employmentTypes', 'workModes', 'educationQualifications', 'locations'];
     for (const lf of listFields) {

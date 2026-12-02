@@ -244,6 +244,7 @@ function renderManageJobsList() {
         <button type="button" onclick="setJobStatus('${esc(j.id)}','Paused')" class="px-2.5 py-1 rounded bg-amber-500 text-white font-semibold">Pause</button>
         <button type="button" onclick="setJobStatus('${esc(j.id)}','Closed')" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Close</button>
         <button type="button" onclick="duplicateCompanyJob('${esc(j.id)}')" class="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold">Duplicate</button>
+        ${!j.featured ? `<button type="button" onclick="startFeaturedJobCheckout('${esc(j.id)}')" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-bold">★ Boost Job</button>` : '<span class="px-2 py-1 rounded bg-emerald-100 text-emerald-700 font-bold">★ Featured</span>'}
       </div>
     </div>
   `).join('') || '<p class="text-slate-500 py-4 text-center">No jobs match this filter.</p>';
@@ -902,6 +903,16 @@ document.getElementById('empAccountForm')?.addEventListener('submit', async (e) 
 // ====== EMPLOYER BILLING & PAYMENT METHODS ======
 let billingCache = { plans: [], subscription: null, paymentMethods: [], payments: [], gateway: { mode: 'sandbox' } };
 let pendingCheckoutOrder = null;
+let pendingCheckoutGateway = null;
+let checkoutPollTimer = null;
+let qrCountdownTimer = null;
+
+function stopCheckoutTimers() {
+  clearInterval(checkoutPollTimer);
+  clearInterval(qrCountdownTimer);
+  checkoutPollTimer = null;
+  qrCountdownTimer = null;
+}
 
 function showBillingAlert(msg, isError = false) {
   const el = document.getElementById('empBillingAlert');
@@ -1026,36 +1037,151 @@ async function startPlanCheckout(planId) {
     showBillingAlert('Switched to Free Employer plan.');
     return loadBillingData();
   }
-  const order = data.order;
-  const gw = data.gateway || { mode: 'sandbox' };
-  if (gw.mode === 'live' && gw.keyId) {
-    const loaded = await loadRazorpayScript();
-    if (!loaded || !window.Razorpay) return showBillingAlert('Could not load Razorpay Checkout script.', true);
-    const rzp = new window.Razorpay({
-      key: gw.keyId, amount: order.amount, currency: order.currency, name: 'CareerHub', description: order.planName, order_id: order.id,
-      handler: async (resp) => {
-        const vRes = await fetch('/api/employer/billing/verify-payment', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp)
-        });
-        const vData = await vRes.json().catch(() => ({}));
-        if (!vRes.ok) return showBillingAlert(vData.error || 'Verification failed.', true);
-        showBillingAlert(`${order.planName} activated! Invoice ${vData.payment?.invoiceId || ''}`);
-        loadBillingData();
-      }
-    });
-    rzp.open();
-    return;
-  }
+  openCheckoutModal(data.order, data.gateway || { mode: 'sandbox' });
+}
+
+async function startFeaturedJobCheckout(featuredJobId) {
+  const res = await fetch('/api/employer/billing/create-order', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ featuredJobId })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showEmpToast(data.error || 'Could not initiate job boost checkout.', 'error');
+  openCheckoutModal(data.order, data.gateway || { mode: 'sandbox' });
+}
+window.startFeaturedJobCheckout = startFeaturedJobCheckout;
+
+function openCheckoutModal(order, gateway) {
+  stopCheckoutTimers();
   pendingCheckoutOrder = order;
-  document.getElementById('sbPlanName').textContent = order.planName;
-  document.getElementById('sbPlanAmount').textContent = `₹${Math.round(order.amount / 100).toLocaleString('en-IN')}`;
-  const sel = document.getElementById('sbMethodSelect');
+  pendingCheckoutGateway = gateway;
+
+  document.getElementById('coPlanName').textContent = order.planName;
+  document.getElementById('coOrderId').textContent = order.id;
+  document.getElementById('coPlanAmount').textContent = `₹${Math.round(order.amount / 100).toLocaleString('en-IN')}`;
+  document.getElementById('coQrBox').classList.add('hidden');
+  document.getElementById('coMobileIntentLink').classList.add('hidden');
+  document.getElementById('coStatusText').textContent = 'Status: Awaiting payment method';
+  document.getElementById('coStatusText').className = 'font-semibold text-[#A7B4CC]';
+
+  const modeBadge = document.getElementById('coModeBadge');
+  modeBadge.textContent = gateway.mode === 'live' ? 'Razorpay Live' : gateway.mode === 'test' ? 'Razorpay Test Mode' : 'Razorpay Sandbox (Keys Not Set)';
+  document.getElementById('coSandboxActions').classList.toggle('hidden', gateway.mode !== 'sandbox');
+
+  const sel = document.getElementById('coMethodSelect');
   const methods = billingCache.paymentMethods || [];
   sel.innerHTML = methods.length
     ? methods.map((m) => `<option value="${esc(m.id)}" ${m.isDefault ? 'selected' : ''}>${esc(m.label)}</option>`).join('')
-    : '<option value="">Sandbox UPI (demo@upi)</option>';
-  document.getElementById('empSandboxModal').classList.remove('hidden');
+    : '<option value="">UPI / Google Pay / PhonePe</option>';
+
+  document.getElementById('empCheckoutModal').classList.remove('hidden');
+  startStatusPolling(order.id);
 }
+
+function startStatusPolling(orderId) {
+  clearInterval(checkoutPollTimer);
+  checkoutPollTimer = setInterval(() => pollOrderStatus(orderId), 3000);
+}
+
+async function pollOrderStatus(orderId) {
+  if (!orderId) return;
+  const res = await fetch(`/api/employer/billing/status/${encodeURIComponent(orderId)}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  const stEl = document.getElementById('coStatusText');
+  if (data.status === 'paid') {
+    stopCheckoutTimers();
+    stEl.textContent = `Status: Paid ✓ (${data.payment?.invoiceId || ''})`;
+    stEl.className = 'font-bold text-[#10B981]';
+    showEmpToast('Payment verified and activated!');
+    showBillingAlert(`${data.payment?.planName || 'Plan'} activated! Invoice ${data.payment?.invoiceId || ''}`);
+    loadEmployerDashboard();
+    setTimeout(() => closeCheckoutModal(), 1500);
+  } else if (data.status === 'expired') {
+    stopCheckoutTimers();
+    stEl.textContent = 'Status: QR Expired — Click Generate QR to retry';
+    stEl.className = 'font-bold text-[#F59E0B]';
+  } else if (data.status === 'failed') {
+    stEl.textContent = `Status: Failed — ${data.payment?.failureReason || 'Please retry'}`;
+    stEl.className = 'font-bold text-[#EF4444]';
+  } else if (data.status === 'pending') {
+    stEl.textContent = 'Status: Pending confirmation...';
+    stEl.className = 'font-semibold text-[#F59E0B]';
+  }
+}
+
+async function launchRazorpayUpiCheckout(preferredApp = '') {
+  if (!pendingCheckoutOrder) return;
+  const gw = pendingCheckoutGateway || { mode: 'sandbox' };
+  if (gw.mode === 'sandbox' || !gw.keyId) {
+    showEmpToast(`Selected ${preferredApp || 'UPI'} — generate QR or use Sandbox verification`, 'info');
+    return;
+  }
+  const loaded = await loadRazorpayScript();
+  if (!loaded || !window.Razorpay) return showBillingAlert('Could not load Razorpay Checkout script.', true);
+  const rzp = new window.Razorpay({
+    key: gw.keyId,
+    amount: pendingCheckoutOrder.amount,
+    currency: pendingCheckoutOrder.currency,
+    name: 'CareerHub India',
+    description: pendingCheckoutOrder.planName,
+    order_id: pendingCheckoutOrder.id,
+    config: preferredApp ? { display: { preferences: { show_default_blocks: true } } } : undefined,
+    handler: async (resp) => {
+      const vRes = await fetch('/api/employer/billing/verify-payment', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp)
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (!vRes.ok) {
+        document.getElementById('coStatusText').textContent = `Status: Failed — ${vData.error || 'Verification failed'}`;
+        document.getElementById('coStatusText').className = 'font-bold text-[#EF4444]';
+        return;
+      }
+      await pollOrderStatus(pendingCheckoutOrder.id);
+    }
+  });
+  rzp.open();
+}
+
+document.querySelectorAll('.co-upi-app').forEach((btn) => {
+  btn.addEventListener('click', () => launchRazorpayUpiCheckout(btn.getAttribute('data-upi-app')));
+});
+document.getElementById('coLaunchRazorpayBtn')?.addEventListener('click', () => launchRazorpayUpiCheckout(''));
+
+document.getElementById('coGenQrBtn')?.addEventListener('click', async () => {
+  if (!pendingCheckoutOrder) return;
+  const res = await fetch('/api/employer/billing/create-qr', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId: pendingCheckoutOrder.id })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showEmpToast(data.error || 'Could not generate QR', 'error');
+  const qr = data.qr;
+  document.getElementById('coQrImg').src = qr.imageUrl;
+  document.getElementById('coQrBox').classList.remove('hidden');
+  document.getElementById('coStatusText').textContent = 'Status: Pending QR scan...';
+  document.getElementById('coStatusText').className = 'font-semibold text-[#F59E0B]';
+
+  const intentLink = document.getElementById('coMobileIntentLink');
+  if (qr.upiUri && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    intentLink.href = qr.upiUri;
+    intentLink.classList.remove('hidden');
+  }
+
+  clearInterval(qrCountdownTimer);
+  const expMs = new Date(qr.expiresAt).getTime();
+  qrCountdownTimer = setInterval(() => {
+    const rem = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+    const m = String(Math.floor(rem / 60)).padStart(2, '0');
+    const s = String(rem % 60).padStart(2, '0');
+    document.getElementById('coQrTimer').textContent = rem > 0 ? `Expires in ${m}:${s}` : 'QR Expired';
+    if (rem === 0) pollOrderStatus(pendingCheckoutOrder.id);
+  }, 1000);
+});
+
+document.getElementById('coCheckStatusBtn')?.addEventListener('click', () => {
+  if (pendingCheckoutOrder) pollOrderStatus(pendingCheckoutOrder.id);
+});
 
 document.getElementById('pmType')?.addEventListener('change', (e) => {
   const t = e.target.value;
@@ -1087,25 +1213,24 @@ document.getElementById('empAddPmForm')?.addEventListener('submit', async (e) =>
   loadBillingData();
 });
 
-const closeSbModal = () => {
+const closeCheckoutModal = () => {
+  stopCheckoutTimers();
   pendingCheckoutOrder = null;
-  document.getElementById('empSandboxModal')?.classList.add('hidden');
+  pendingCheckoutGateway = null;
+  document.getElementById('empCheckoutModal')?.classList.add('hidden');
 };
-document.getElementById('sbCloseBtn')?.addEventListener('click', closeSbModal);
-document.getElementById('sbCancelBtn')?.addEventListener('click', closeSbModal);
-document.getElementById('sbPayBtn')?.addEventListener('click', async () => {
+document.getElementById('coCloseBtn')?.addEventListener('click', closeCheckoutModal);
+document.getElementById('coSandboxPayBtn')?.addEventListener('click', async () => {
   if (!pendingCheckoutOrder) return;
-  const methodId = document.getElementById('sbMethodSelect').value;
+  const methodId = document.getElementById('coMethodSelect').value;
   const res = await fetch('/api/employer/billing/verify-payment', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ orderId: pendingCheckoutOrder.id, paymentMethodId: methodId, methodSummary: methodId ? undefined : 'Sandbox UPI (demo@upi)' })
+    body: JSON.stringify({ orderId: pendingCheckoutOrder.id, paymentMethodId: methodId, methodSummary: methodId ? undefined : 'Sandbox UPI (GPay/PhonePe)' })
   });
   const data = await res.json().catch(() => ({}));
-  closeSbModal();
   if (!res.ok) return showBillingAlert(data.error || 'Payment verification failed.', true);
-  showBillingAlert(`${data.subscription?.plan || 'Plan'} activated! Invoice ${data.payment?.invoiceId || ''}`);
-  loadBillingData();
+  await pollOrderStatus(pendingCheckoutOrder.id);
 });
 
 document.addEventListener('DOMContentLoaded', loadEmployerDashboard);

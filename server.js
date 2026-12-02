@@ -21,7 +21,14 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
 
 const app = express();
 app.set('trust proxy', 1);
-const jsonSmallParser = express.json({ limit: '16kb' });
+const jsonSmallParser = express.json({
+  limit: '16kb',
+  verify: (req, res, buf) => {
+    if (req.originalUrl && req.originalUrl.startsWith('/api/webhooks/razorpay')) {
+      req.rawBody = buf;
+    }
+  }
+});
 app.use((req, res, next) => {
   if (req.path === '/api/resumes' && req.method === 'POST') return next();
   return jsonSmallParser(req, res, next);
