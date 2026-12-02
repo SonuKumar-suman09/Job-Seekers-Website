@@ -4,9 +4,12 @@
   "description": "CareerHub job discovery and application tracking web application",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:migrate": "node scripts/migrateToPostgres.js",
+    "db:backup": "node scripts/backupDb.js"
   },
   "dependencies": {
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "pg": "^8.23.1"
   }
 }

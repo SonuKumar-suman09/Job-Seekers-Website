@@ -280,6 +280,12 @@ function saveDb() {
   } catch {
     // Serverless fallback: keep in memory
   }
+  try {
+    const pgPool = require('./pgPool');
+    if (pgPool.isConfigured()) {
+      require('./pgSyncBridge').syncPlatformDbAsync(db);
+    }
+  } catch {}
 }
 
 loadDb();

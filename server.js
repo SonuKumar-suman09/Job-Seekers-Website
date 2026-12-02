@@ -5,6 +5,8 @@ const express = require('express');
 const companyStore = require('./services/companyStore');
 const platformDb = require('./services/platformDb');
 const realtimeHub = require('./services/realtimeHub');
+const pgPool = require('./services/pgPool');
+const pgSyncBridge = require('./services/pgSyncBridge');
 const createMarketplaceRouter = require('./routes/marketplaceRoutes');
 
 // Load local .env file if present (Node 20.12+ / 24+)
@@ -1428,6 +1430,18 @@ async function probeMissingCompanies(companyNames, existingJobs) {
   return results;
 }
 
+// Database & Server Health Check
+app.get('/api/health', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const dbHealth = await pgPool.healthCheck();
+  const statusCode = dbHealth.configured && !dbHealth.connected ? 503 : 200;
+  return res.status(statusCode).json({
+    status: statusCode === 200 ? 'ok' : 'degraded',
+    uptimeSeconds: Math.round(process.uptime()),
+    database: dbHealth
+  });
+});
+
 // Mount multi-role marketplace routes
 app.use(createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }));
 
@@ -1444,6 +1458,7 @@ app.use('/api', (req, res) => {
 
 if (require.main === module) {
   const PORT = process.env.PORT || 8000;
+  pgSyncBridge.bootstrapPostgres(platformDb, companyStore).catch(() => {});
   app.listen(PORT, () => {
     console.log(`CareerHub server running at http://localhost:${PORT}`);
     if (!IS_GOOGLE_CONFIGURED) {

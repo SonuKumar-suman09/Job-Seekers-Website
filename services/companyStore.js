@@ -350,9 +350,17 @@ function registerDynamicCompaniesFromJobs(jobs = []) {
   }
 }
 
+function replaceCompaniesInMemory(list) {
+  if (Array.isArray(list) && list.length > 0) {
+    companies = list;
+    searchCache.clear();
+  }
+}
+
 module.exports = {
   searchCompanies,
   getPopularAndTrending,
   registerDynamicCompaniesFromJobs,
+  replaceCompaniesInMemory,
   normalizeText
 };
