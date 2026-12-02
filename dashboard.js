@@ -21,9 +21,11 @@ document.querySelectorAll('#candSidebar [data-csec]').forEach((btn) => {
         const sec = btn.getAttribute('data-csec');
         document.querySelectorAll('#candSidebar [data-csec]').forEach((b) => {
             const on = b === btn;
+            const hasBadge = Boolean(b.querySelector('span[id]'));
+            const layout = hasBadge ? 'flex items-center justify-between' : 'flex items-center gap-2.5';
             b.className = on
-                ? 'w-full text-left px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-between'
-                : 'w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center justify-between';
+                ? `w-full text-left px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 ${layout}`
+                : `w-full text-left px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 ${layout}`;
         });
         document.querySelectorAll('[data-cpanel]').forEach((p) => {
             p.classList.toggle('hidden', p.getAttribute('data-cpanel') !== sec);
