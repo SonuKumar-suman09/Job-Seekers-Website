@@ -186,15 +186,16 @@
               <input id="regCandConfirm" type="password" placeholder="Confirm Password *" class="px-3 py-2 border border-slate-300 rounded-lg" />
             </div>
             <div id="roleFieldsEmployer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="regEmpContact" placeholder="Full Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpDesignation" placeholder="Job Title / Designation *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpEmail" type="email" placeholder="Official Work Email *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpPhone" placeholder="Phone Number *" class="px-3 py-2 border border-slate-300 rounded-lg" />
               <input id="regEmpCompany" placeholder="Company Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
-              <input id="regEmpEmail" type="email" placeholder="Official Company Email *" class="px-3 py-2 border border-slate-300 rounded-lg" />
-              <input id="regEmpContact" placeholder="Contact Person *" class="px-3 py-2 border border-slate-300 rounded-lg" />
-              <input id="regEmpPhone" placeholder="Phone Number" class="px-3 py-2 border border-slate-300 rounded-lg" />
               <input id="regEmpWebsite" placeholder="Company Website (https://...)" class="px-3 py-2 border border-slate-300 rounded-lg" />
               <input id="regEmpIndustry" placeholder="Industry (IT / FinTech)" class="px-3 py-2 border border-slate-300 rounded-lg" />
               <input id="regEmpSize" placeholder="Company Size (51-200)" class="px-3 py-2 border border-slate-300 rounded-lg" />
-              <input id="regEmpHq" placeholder="Headquarters (Bengaluru)" class="px-3 py-2 border border-slate-300 rounded-lg" />
-              <input id="regEmpPass" type="password" placeholder="Password (min 6) *" class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpHq" placeholder="Company Location (Bengaluru)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+              <input id="regEmpPass" type="password" placeholder="Password (min 6) *" class="px-3 py-2 border border-slate-300 rounded-lg" />
             </div>
             <div id="roleFieldsRecruiter" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input id="regRecName" placeholder="Full Name *" class="px-3 py-2 border border-slate-300 rounded-lg" />
@@ -244,7 +245,7 @@
                 body = { name: v('regCandName'), email: v('regCandEmail'), phone: v('regCandPhone'), college: v('regCandCollege'), graduationYear: v('regCandGradYear'), skills: v('regCandSkills'), password: v('regCandPass') };
               } else if (activeRole === 'employer') {
                 endpoint = '/api/auth/register-employer';
-                body = { companyName: v('regEmpCompany'), email: v('regEmpEmail'), contactPerson: v('regEmpContact'), phone: v('regEmpPhone'), website: v('regEmpWebsite'), industry: v('regEmpIndustry'), companySize: v('regEmpSize'), headquarters: v('regEmpHq'), password: v('regEmpPass') };
+                body = { companyName: v('regEmpCompany'), email: v('regEmpEmail'), contactPerson: v('regEmpContact'), designation: v('regEmpDesignation'), phone: v('regEmpPhone'), website: v('regEmpWebsite'), industry: v('regEmpIndustry'), companySize: v('regEmpSize'), headquarters: v('regEmpHq'), password: v('regEmpPass') };
               } else {
                 endpoint = '/api/auth/register-recruiter';
                 body = { fullName: v('regRecName'), email: v('regRecEmail'), companyName: v('regRecCompany'), designation: v('regRecDesignation'), phone: v('regRecPhone'), password: v('regRecPass') };

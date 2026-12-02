@@ -46,11 +46,14 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
   router.post('/api/auth/register-employer', (req, res) => {
     try {
       const {
-        companyName, email, contactPerson, phone, website,
+        companyName, email, contactPerson, designation, phone, website,
         industry, companySize, headquarters, password
       } = req.body || {};
       if (!companyName || !email || !password) {
         return res.status(400).json({ error: 'Company name, official email, and password are required.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+        return res.status(400).json({ error: 'Please enter a valid official work email address.' });
       }
       const db = platformDb.getDb();
       const companyId = platformDb.uid('cmp');
@@ -68,6 +71,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         companyId,
         companyName
       });
+      user.designation = String(designation || 'Employer Owner').trim();
 
       const now = new Date().toISOString();
       const company = {
@@ -100,7 +104,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         companyId,
         userId: user.id,
         role: 'owner',
-        designation: 'Employer Owner',
+        designation: String(designation || 'Employer Owner').trim(),
         status: 'active',
         permissions: ['manage_company', 'create_job', 'review_applications', 'update_status', 'schedule_interview', 'manage_team'],
         createdAt: now
@@ -302,6 +306,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const company = db.employerCompanies.find((c) => c.id === companyId) || null;
     const jobs = db.internalJobs.filter((j) => j.company_id === companyId);
     const activeJobs = jobs.filter((j) => j.status === 'active' || j.status === 'Published');
+    const draftJobs = jobs.filter((j) => j.status === 'Draft');
+    const pendingApprovalJobs = jobs.filter((j) => j.status === 'Pending Approval');
     const apps = db.applications.filter((a) => a.application_type === 'internal' && a.job_snapshot?.company_id === companyId);
     const interviews = db.interviews.filter((i) => i.companyId === companyId);
     const totalViews = jobs.reduce((sum, j) => sum + (j.views || 0), 0);
@@ -311,12 +317,66 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     for (const st of platformDb.APPLICATION_STATUSES) pipeline[st] = 0;
     for (const a of apps) pipeline[a.status] = (pipeline[a.status] || 0) + 1;
 
+    const completionChecks = company ? [
+      Boolean(company.officialName),
+      Boolean(company.logoUrl),
+      Boolean(company.website),
+      Boolean(company.industry),
+      Boolean(company.size),
+      Boolean(company.headquarters),
+      Boolean(company.about && company.about.length > 20),
+      Boolean(Array.isArray(company.officeLocations) && company.officeLocations.length),
+      Boolean(Array.isArray(company.benefits) && company.benefits.length),
+      Boolean(company.contactEmail)
+    ] : [];
+    const profileCompletion = completionChecks.length
+      ? Math.round((completionChecks.filter(Boolean).length / completionChecks.length) * 100)
+      : 0;
+
+    const recentJobs = jobs
+      .slice()
+      .sort((a, b) => new Date(b.postedAt || 0) - new Date(a.postedAt || 0))
+      .slice(0, 5)
+      .map((j) => ({ id: j.id, title: j.title, location: j.location, status: j.status, postedAt: j.postedAt, views: j.views || 0 }));
+
+    const recentApplications = apps
+      .slice()
+      .sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0))
+      .slice(0, 5)
+      .map((a) => ({
+        id: a.id,
+        candidateName: a.submitted_data?.personal?.fullName || 'Candidate',
+        candidateEmail: a.submitted_data?.personal?.email || '',
+        jobTitle: a.job_snapshot?.title || 'Role',
+        status: a.status,
+        createdAt: a.created_at
+      }));
+
+    const activityTimeline = (db.auditLogs || [])
+      .filter((log) => log.details?.companyId === companyId || log.actorId === req.user.id)
+      .slice(0, 8);
+
+    const dbUser = platformDb.findUserById(req.user.id);
     return res.json({
       company,
       subscription,
+      currentUser: {
+        id: req.user.id,
+        name: dbUser?.name || req.user.name,
+        email: dbUser?.email || req.user.email,
+        phone: dbUser?.phone || '',
+        designation: dbUser?.designation || '',
+        role: req.user.role
+      },
+      profileCompletion,
+      recentJobs,
+      recentApplications,
+      activityTimeline,
       metrics: {
         totalJobsPosted: jobs.length,
         activeJobs: activeJobs.length,
+        draftJobs: draftJobs.length,
+        pendingApprovalJobs: pendingApprovalJobs.length,
         totalApplications: apps.length,
         newApplications: (pipeline.Submitted || 0) + (pipeline['Under Review'] || 0),
         shortlistedCandidates: pipeline.Shortlisted || 0,
@@ -650,7 +710,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     if (!company) return res.status(404).json({ error: 'Company not found.' });
     const fields = [
       'officialName', 'logoUrl', 'coverUrl', 'website', 'industry', 'size',
-      'headquarters', 'foundedYear', 'about', 'description', 'contactEmail', 'contactPhone'
+      'headquarters', 'foundedYear', 'about', 'description', 'workCulture', 'contactEmail', 'contactPhone'
     ];
     for (const f of fields) {
       if (req.body?.[f] !== undefined) company[f] = String(req.body[f] || '').trim();
@@ -660,6 +720,46 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     if (Array.isArray(req.body?.officeLocations)) company.officeLocations = req.body.officeLocations;
     if (req.body?.socialLinks && typeof req.body.socialLinks === 'object') company.socialLinks = req.body.socialLinks;
     company.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'company.updated',
+      targetType: 'company',
+      targetId: company.id,
+      details: { companyId }
+    });
+    platformDb.saveDb();
+    return res.json({ company });
+  });
+
+  router.post('/api/employer/company/verification-request', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId);
+    if (!company) return res.status(404).json({ error: 'Company not found.' });
+    const registrationNumber = String(req.body?.registrationNumber || '').trim();
+    const documentUrl = String(req.body?.documentUrl || '').trim();
+    const supportingNote = String(req.body?.supportingNote || '').trim();
+    if (!registrationNumber && !documentUrl && !supportingNote) {
+      return res.status(400).json({ error: 'Provide a registration number, document URL, or verification note.' });
+    }
+    company.verificationStatus = 'pending_review';
+    company.verificationRequest = {
+      registrationNumber,
+      documentUrl,
+      supportingNote,
+      requestedBy: req.user.id,
+      requestedAt: new Date().toISOString()
+    };
+    company.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'company.verification_requested',
+      targetType: 'company',
+      targetId: company.id,
+      details: { companyId, registrationNumber }
+    });
     platformDb.saveDb();
     return res.json({ company });
   });
@@ -671,9 +771,124 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       .filter((m) => m.companyId === companyId)
       .map((m) => {
         const u = platformDb.findUserById(m.userId);
-        return { ...m, name: u?.name || 'Member', email: u?.email || '' };
+        return { ...m, name: u?.name || m.name || 'Member', email: u?.email || m.email || '' };
       });
     return res.json({ members });
+  });
+
+  router.post('/api/employer/team/invite', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    if (!companyId) return res.status(403).json({ error: 'Company context required.' });
+    const { name, email, role = 'recruiter', designation = 'Recruiter', assignedJobIds = [] } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Valid name and work email are required.' });
+    }
+    const existingMember = db.companyMembers.find((m) => m.companyId === companyId && String(m.email || platformDb.findUserById(m.userId)?.email || '').toLowerCase() === cleanEmail);
+    if (existingMember) {
+      return res.status(400).json({ error: 'This team member already belongs to your company.' });
+    }
+    const existingUser = platformDb.findUserByEmail ? platformDb.findUserByEmail(cleanEmail) : null;
+    const member = {
+      id: platformDb.uid('mem'),
+      companyId,
+      userId: existingUser ? existingUser.id : null,
+      name: String(name).trim(),
+      email: cleanEmail,
+      role: ['owner', 'manager', 'recruiter', 'interviewer'].includes(role) ? role : 'recruiter',
+      designation: String(designation || 'Recruiter').trim(),
+      assignedJobIds: Array.isArray(assignedJobIds) ? assignedJobIds : [],
+      status: existingUser ? 'active' : 'invited',
+      permissions: ['create_job', 'review_applications', 'update_status', 'schedule_interview'],
+      invitedBy: req.user.id,
+      createdAt: new Date().toISOString()
+    };
+    db.companyMembers.push(member);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'team.member_invited',
+      targetType: 'company_member',
+      targetId: member.id,
+      details: { companyId, email: cleanEmail, role: member.role }
+    });
+    platformDb.saveDb();
+    return res.status(201).json({ member });
+  });
+
+  router.patch('/api/employer/team/:memberId', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const member = db.companyMembers.find((m) => m.id === req.params.memberId && m.companyId === companyId);
+    if (!member) return res.status(404).json({ error: 'Team member not found.' });
+    const { role, designation, assignedJobIds, status } = req.body || {};
+    if (role && ['owner', 'manager', 'recruiter', 'interviewer'].includes(role)) member.role = role;
+    if (designation !== undefined) member.designation = String(designation).trim();
+    if (Array.isArray(assignedJobIds)) member.assignedJobIds = assignedJobIds;
+    if (status && ['active', 'invited', 'revoked'].includes(status)) member.status = status;
+    member.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'team.member_updated',
+      targetType: 'company_member',
+      targetId: member.id,
+      details: { companyId, role: member.role, status: member.status }
+    });
+    platformDb.saveDb();
+    return res.json({ member });
+  });
+
+  router.delete('/api/employer/team/:memberId', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const idx = db.companyMembers.findIndex((m) => m.id === req.params.memberId && m.companyId === companyId);
+    if (idx === -1) return res.status(404).json({ error: 'Team member not found.' });
+    const target = db.companyMembers[idx];
+    if (target.userId === req.user.id || target.role === 'owner') {
+      return res.status(400).json({ error: 'Cannot revoke the primary company owner.' });
+    }
+    db.companyMembers.splice(idx, 1);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'team.member_revoked',
+      targetType: 'company_member',
+      targetId: target.id,
+      details: { companyId, email: target.email }
+    });
+    platformDb.saveDb();
+    return res.json({ deleted: true });
+  });
+
+  router.put('/api/employer/account', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const user = platformDb.findUserById(req.user.id);
+    if (!user) return res.status(404).json({ error: 'Account not found.' });
+    const { name, phone, designation, newPassword } = req.body || {};
+    if (name) user.name = String(name).trim();
+    if (phone !== undefined) user.phone = String(phone).trim();
+    if (designation !== undefined) user.designation = String(designation).trim();
+    if (newPassword) {
+      if (String(newPassword).length < 6) {
+        return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+      }
+      user.passwordHash = platformDb.hashPassword(newPassword);
+    }
+    user.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'employer.account_updated',
+      targetType: 'user',
+      targetId: user.id,
+      details: { companyId: getAuthorizedCompanyId(req.user) }
+    });
+    platformDb.saveDb();
+    return res.json({
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone || '', designation: user.designation || '' }
+    });
   });
 
   router.get('/api/employer/jobs', ...empAuth, (req, res) => {
@@ -741,11 +956,68 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         postedAt: new Date().toISOString()
       };
       db.internalJobs.unshift(job);
+      platformDb.recordAuditLog({
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        action: 'job.created',
+        targetType: 'job',
+        targetId: job.id,
+        details: { companyId, title: job.title, status: job.status }
+      });
       platformDb.saveDb();
       return res.status(201).json({ job });
     } catch (err) {
       return res.status(400).json({ error: err.message });
     }
+  });
+
+  router.put('/api/employer/jobs/:id', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const job = db.internalJobs.find((j) => j.id === req.params.id);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+    if (!assertCompanyAccess(req.user, job.company_id)) {
+      return res.status(403).json({ error: 'Forbidden: job belongs to another company.' });
+    }
+    const b = req.body || {};
+    if (b.title) job.title = String(b.title).trim();
+    if (b.department !== undefined) job.department = String(b.department).trim();
+    if (b.category !== undefined) job.category = String(b.category).trim();
+    if (b.location) job.location = String(b.location).trim();
+    if (b.description) {
+      job.description = String(b.description).trim().slice(0, 260);
+      job.fullDescription = String(b.description).trim();
+    }
+    if (b.responsibilities !== undefined) job.responsibilities = String(b.responsibilities).trim();
+    if (b.preferredQualifications !== undefined) job.preferredQualifications = String(b.preferredQualifications).trim();
+    if (b.requiredSkills !== undefined) {
+      job.tags = Array.isArray(b.requiredSkills)
+        ? b.requiredSkills
+        : String(b.requiredSkills || '').split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    if (b.experienceLevel !== undefined) job.experienceLevel = String(b.experienceLevel);
+    if (b.educationRequirements !== undefined) job.education = String(b.educationRequirements);
+    if (b.employmentType !== undefined) {
+      job.type = String(b.employmentType);
+      job.employmentType = String(b.employmentType);
+    }
+    if (b.workMode !== undefined) {
+      job.workMode = String(b.workMode);
+      job.isRemote = String(b.workMode).toLowerCase() === 'remote';
+    }
+    if (b.vacancies !== undefined) job.vacancies = Number(b.vacancies || 1);
+    if (b.salaryMin !== undefined || b.salaryMax !== undefined) {
+      job.salaryMin = b.salaryMin || null;
+      job.salaryMax = b.salaryMax || null;
+      job.salary = job.salaryMin && job.salaryMax ? `₹${job.salaryMin}–${job.salaryMax} LPA` : (b.salary || job.salary);
+    }
+    if (b.deadline !== undefined) job.deadline = b.deadline || null;
+    if (Array.isArray(b.screeningQuestions)) job.screeningQuestions = b.screeningQuestions;
+    if (b.status && ['Draft', 'Pending Approval', 'Published', 'Paused', 'Closed'].includes(b.status)) {
+      job.status = b.status;
+    }
+    job.updatedAt = new Date().toISOString();
+    platformDb.saveDb();
+    return res.json({ job });
   });
 
   router.post('/api/employer/jobs/:id/status', ...empAuth, (req, res) => {
