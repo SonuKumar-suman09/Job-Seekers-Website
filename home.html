@@ -79,80 +79,64 @@
         </div>
     </nav>
 
-    <!-- Search & Filter Section -->
+    <!-- Search & Professional Multi-Select Filter Section -->
     <div class="bg-white border-b border-slate-200 relative z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 py-5">
-            <div class="grid md:grid-cols-5 gap-3 mb-4">
-                <!-- Search by Title -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+            <!-- Row 1: Keyword + Primary Searchable Multi-Select Filters -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
-                    <label for="titleSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Job Title</label>
-                    <input type="text" id="titleSearch" list="jobTitleOptions" placeholder="e.g. Software Engineer" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
-                    <datalist id="jobTitleOptions"></datalist>
+                    <label for="titleSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Keyword / Skill</label>
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-3 text-xs text-slate-400" aria-hidden="true"></i>
+                        <input type="text" id="titleSearch" placeholder="e.g. React, Python, AI..." class="w-full h-10 pl-8 pr-3 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
+                    </div>
                 </div>
-                
-                <!-- Search by Company -->
-                <div>
-                    <label for="companySearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Company</label>
-                    <input type="text" id="companySearch" list="companyOptions" placeholder="e.g. TCS, Amazon" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
-                    <datalist id="companyOptions"></datalist>
-                </div>
-                
-                <!-- Search by Location -->
-                <div>
-                    <label for="locationSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Location</label>
-                    <input type="text" id="locationSearch" placeholder="e.g. Bengaluru" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
-                    <button type="button" id="detectLocationBtn" class="mt-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded">
-                        <i class="fas fa-location-crosshairs text-sm" aria-hidden="true"></i> Detect Location
+                <div id="dd-company"></div>
+                <div id="dd-location"></div>
+                <div id="dd-role"></div>
+                <div id="dd-experience"></div>
+            </div>
+
+            <!-- Row 2: Secondary Professional Filter Dropdowns -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div id="dd-employment"></div>
+                <div id="dd-workmode"></div>
+                <div id="dd-salary"></div>
+                <div id="dd-posted"></div>
+                <div id="dd-education"></div>
+            </div>
+
+            <!-- Action Buttons + Detect Location -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="searchJobs()" class="px-5 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:shadow-md transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                        <i class="fas fa-search" aria-hidden="true"></i> Search Jobs
+                    </button>
+                    <button type="button" id="loadLiveJobsBtn" class="px-4 py-2 border border-emerald-600 text-emerald-700 font-semibold rounded-xl hover:bg-emerald-600 hover:text-white transition flex items-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                        <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Live Feed
+                    </button>
+                    <button type="button" id="detectLocationBtn" class="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-location-crosshairs text-blue-600" aria-hidden="true"></i> Near Me
+                    </button>
+                    <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-bell text-amber-500" aria-hidden="true"></i> Save Alert
+                    </button>
+                    <button type="button" onclick="exportFilteredJobs()" class="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export CSV
+                    </button>
+                    <button type="button" onclick="resetFilters()" class="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition text-xs sm:text-sm">
+                        <i class="fas fa-redo mr-1" aria-hidden="true"></i> Reset All
                     </button>
                 </div>
-
-                <!-- Job Type Filter -->
-                <div>
-                    <label for="jobType" class="block text-xs font-semibold text-slate-600 mb-1.5">Job Type</label>
-                    <select id="jobType" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition bg-white">
-                        <option value="">All Types</option>
-                        <option value="Full-Time">Full-Time</option>
-                        <option value="Remote">Remote</option>
-                        <option value="Part-Time">Part-Time</option>
-                    </select>
-                </div>
-                
-                <!-- Salary Range Filter -->
-                <div>
-                    <label for="salaryRange" class="block text-xs font-semibold text-slate-600 mb-1.5">Salary (LPA)</label>
-                    <select id="salaryRange" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition bg-white">
-                        <option value="">All Ranges</option>
-                        <option value="0-8">₹0 - ₹8</option>
-                        <option value="8-12">₹8 - ₹12</option>
-                        <option value="12-20">₹12 - ₹20</option>
-                        <option value="20">₹20+</option>
-                    </select>
-                </div>
             </div>
 
-            <!-- Action Buttons -->
-            <div class="flex flex-wrap items-center gap-2.5">
-                <button type="button" onclick="searchJobs()" class="flex-1 md:flex-initial px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-search" aria-hidden="true"></i> Search
-                </button>
-                <button type="button" id="loadLiveJobsBtn" class="px-4 py-2.5 border-2 border-emerald-600 text-emerald-700 font-semibold rounded-lg hover:bg-emerald-600 hover:text-white transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-                    <i class="fas fa-bolt" aria-hidden="true"></i> Refresh Live Feed
-                </button>
-                <button type="button" id="saveAlertBtn" onclick="saveCurrentSearchAlert()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-bell text-amber-500" aria-hidden="true"></i> Save Alert
-                </button>
-                <button type="button" onclick="exportFilteredJobs()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all flex items-center justify-center gap-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-file-csv text-blue-600" aria-hidden="true"></i> Export CSV
-                </button>
-                <button type="button" onclick="resetFilters()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-all text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-redo" aria-hidden="true"></i> Reset
-                </button>
-            </div>
+            <!-- Active Selected Filter Chips -->
+            <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-2 pt-1"></div>
 
             <!-- Search Suggestions & Saved Alerts -->
-            <div id="searchSuggestions" class="mt-3 flex flex-wrap gap-2 text-sm"></div>
-            <div id="savedAlertsBar" class="mt-2.5 hidden flex flex-wrap items-center gap-2 text-xs"></div>
-            <div id="liveStatus" aria-live="polite" class="mt-2 text-xs text-slate-500 hidden"></div>
+            <div id="searchSuggestions" class="flex flex-wrap gap-2 text-sm"></div>
+            <div id="savedAlertsBar" class="hidden flex flex-wrap items-center gap-2 text-xs"></div>
+            <div id="liveStatus" aria-live="polite" class="text-xs text-slate-500 hidden"></div>
         </div>
     </div>
 
@@ -309,8 +293,8 @@
                 <!-- No Results -->
                 <div id="noResults" class="hidden text-center py-12 bg-white rounded-xl border border-slate-200" role="status">
                     <i class="fas fa-search text-5xl text-slate-300 mb-4" aria-hidden="true"></i>
-                    <h3 class="text-2xl font-bold text-slate-900 mb-2">No Jobs Found</h3>
-                    <p class="text-slate-600 mb-4">Try adjusting your filters or search terms</p>
+                    <h3 id="noResultsTitle" class="text-2xl font-bold text-slate-900 mb-2">No Jobs Found</h3>
+                    <p id="noResultsText" class="text-slate-600 mb-4">Try adjusting your filters or search terms</p>
                     <button type="button" onclick="resetFilters()" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition text-sm">
                         Reset All Filters
                     </button>
@@ -413,6 +397,7 @@
     </footer>
 
     <script src="auth.js"></script>
+    <script src="dropdown.js"></script>
     <script src="home.js"></script>
 </body>
 </html>

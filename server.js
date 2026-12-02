@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const companyStore = require('./services/companyStore');
 
 // Load local .env file if present (Node 20.12+ / 24+)
 const envPath = path.join(__dirname, '.env');
@@ -597,9 +598,10 @@ app.get('/api/jobs', async (req, res) => {
   if (forceRefresh || jobs.length === 0 || now >= cachedLiveJobs.expiresAt) {
     cached = false;
     const feedTasks = [
-      ...INDIAN_GREENHOUSE_BOARDS.map((b) => ({ name: b.company, promise: fetchGreenhouseBoard(b, 20) })),
-      ...INDIAN_LEVER_BOARDS.map((b) => ({ name: b.company, promise: fetchLeverBoard(b, 20) })),
-      { name: 'Jobicy India', promise: fetchJobicyJobs('india') }
+      ...INDIAN_GREENHOUSE_BOARDS.map((b) => ({ name: b.company, promise: fetchGreenhouseBoard(b, 25) })),
+      ...INDIAN_LEVER_BOARDS.map((b) => ({ name: b.company, promise: fetchLeverBoard(b, 25) })),
+      { name: 'Jobicy India', promise: fetchJobicyJobs('india') },
+      { name: 'Remotive', promise: fetchRemotiveJobs() }
     ];
 
     const results = await Promise.allSettled(feedTasks.map((t) => t.promise));
@@ -615,7 +617,7 @@ app.get('/api/jobs', async (req, res) => {
           const dedupKey = `${item.title.toLowerCase()}|${item.company.toLowerCase()}`;
           if (!seenKeys.has(dedupKey)) {
             seenKeys.add(dedupKey);
-            combined.push(item);
+            combined.push(enrichJobMetadata(item));
             added += 1;
           }
         }
@@ -628,6 +630,7 @@ app.get('/api/jobs', async (req, res) => {
 
     if (combined.length > 0) {
       combined.sort((a, b) => new Date(b.postedAt) - new Date(a.postedAt));
+      companyStore.registerDynamicCompaniesFromJobs(combined);
       jobs = combined;
       sources = nextSources;
       fetchedAt = new Date().toISOString();
@@ -638,7 +641,6 @@ app.get('/api/jobs', async (req, res) => {
         expiresAt: now + LIVE_JOBS_CACHE_TTL_MS
       };
     } else if (cachedLiveJobs.jobs.length > 0) {
-      // Serve stale cache with warning if upstream temporarily failed
       jobs = cachedLiveJobs.jobs;
       sources = cachedLiveJobs.sources;
       fetchedAt = cachedLiveJobs.fetchedAt;
@@ -656,23 +658,141 @@ app.get('/api/jobs', async (req, res) => {
     }
   }
 
-  // Server-side filtering if query params are supplied
-  const q = String(req.query.q || '').trim().toLowerCase();
-  const locationQ = String(req.query.location || '').trim().toLowerCase();
-  const typeQ = String(req.query.type || '').trim();
-  const categoryQ = String(req.query.category || '').trim();
+  // Dynamic ATS probe if user searches specific companies not in our cached feed
+  const splitCsv = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const companyFilters = splitCsv(req.query.companies);
+  let workingJobs = jobs;
 
-  const filtered = jobs.filter((job) => {
-    const matchQ =
-      !q ||
-      job.title.toLowerCase().includes(q) ||
-      job.company.toLowerCase().includes(q) ||
-      job.tags.some((t) => String(t).toLowerCase().includes(q));
-    const matchLoc = !locationQ || job.location.toLowerCase().includes(locationQ);
-    const matchType = !typeQ || job.type === typeQ;
-    const matchCat = !categoryQ || job.category === categoryQ;
-    return matchQ && matchLoc && matchType && matchCat;
+  if (companyFilters.length > 0) {
+    const probed = await probeMissingCompanies(companyFilters, jobs);
+    if (probed.length > 0) {
+      const seen = new Set(workingJobs.map((j) => `${j.title.toLowerCase()}|${j.company.toLowerCase()}`));
+      workingJobs = [...workingJobs];
+      for (const pj of probed) {
+        const key = `${pj.title.toLowerCase()}|${pj.company.toLowerCase()}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          workingJobs.push(pj);
+        }
+      }
+    }
+  }
+
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const locationFilters = splitCsv(req.query.locations || req.query.location);
+  const roleFilters = splitCsv(req.query.roles);
+  const expFilters = splitCsv(req.query.experience);
+  const empTypeFilters = splitCsv(req.query.employmentTypes || req.query.type);
+  const workModeFilters = splitCsv(req.query.workModes);
+  const salaryFilter = String(req.query.salary || '').trim();
+  const postedWithin = String(req.query.postedWithin || '').trim();
+  const educationFilters = splitCsv(req.query.education);
+  const categoryFilters = splitCsv(req.query.categories || req.query.category);
+  const skillFilters = splitCsv(req.query.skills);
+
+  const filtered = workingJobs.filter((rawJob) => {
+    const job = rawJob.experienceLevel ? rawJob : enrichJobMetadata(rawJob);
+    const titleLower = (job.title || '').toLowerCase();
+    const companyLower = (job.company || '').toLowerCase();
+    const locLower = (job.location || '').toLowerCase();
+    const descLower = (job.fullDescription || job.description || '').toLowerCase();
+    const tagsLower = (job.tags || []).map((t) => String(t).toLowerCase());
+
+    if (q) {
+      const hitQ = titleLower.includes(q) || companyLower.includes(q) || descLower.includes(q) || tagsLower.some((t) => t.includes(q));
+      if (!hitQ) return false;
+    }
+
+    if (companyFilters.length > 0) {
+      const hitCompany = companyFilters.some((cf) => {
+        const cNorm = cf.toLowerCase();
+        return companyLower.includes(cNorm) || cNorm.includes(companyLower);
+      });
+      if (!hitCompany) return false;
+    }
+
+    if (locationFilters.length > 0) {
+      const hitLoc = locationFilters.some((lf) => {
+        const lNorm = lf.toLowerCase();
+        if (lNorm === 'remote india') return job.isRemote && (locLower.includes('india') || locLower.includes('worldwide') || locLower.includes('apac'));
+        if (lNorm === 'anywhere in india') return locLower.includes('india') || locLower.includes('bengaluru') || locLower.includes('hyderabad') || locLower.includes('pune') || locLower.includes('mumbai') || locLower.includes('delhi') || locLower.includes('noida') || locLower.includes('gurugram') || locLower.includes('chennai') || locLower.includes('worldwide');
+        return locLower.includes(lNorm);
+      });
+      if (!hitLoc) return false;
+    }
+
+    if (roleFilters.length > 0) {
+      const hitRole = roleFilters.some((rf) => {
+        const rNorm = rf.toLowerCase();
+        return titleLower.includes(rNorm) || tagsLower.some((t) => t.includes(rNorm));
+      });
+      if (!hitRole) return false;
+    }
+
+    if (expFilters.length > 0) {
+      const hitExp = expFilters.some((ef) => job.experienceLevel === ef || (ef === 'Fresher' && (job.experienceLevel === 'Fresher' || job.experienceLevel === '0–1 Years' || job.experienceLevel === 'Internship')));
+      if (!hitExp) return false;
+    }
+
+    if (empTypeFilters.length > 0) {
+      const hitEmp = empTypeFilters.some((et) => job.employmentType.toLowerCase() === et.toLowerCase());
+      if (!hitEmp) return false;
+    }
+
+    if (workModeFilters.length > 0) {
+      const hitMode = workModeFilters.some((wm) => {
+        if (wm === 'Remote India') return job.isRemote && (locLower.includes('india') || locLower.includes('worldwide') || locLower.includes('apac'));
+        return job.workMode.toLowerCase() === wm.toLowerCase();
+      });
+      if (!hitMode) return false;
+    }
+
+    if (salaryFilter) {
+      if (salaryFilter === 'not-disclosed') {
+        if (job.salary !== 'Not Disclosed') return false;
+      } else if (job.salaryLpa !== null) {
+        const [minS, maxS] = salaryFilter.split('-');
+        const minVal = Number(minS) || 0;
+        const maxVal = maxS === '+' ? Infinity : (Number(maxS) || Infinity);
+        if (job.salaryLpa < minVal || job.salaryLpa > maxVal) return false;
+      }
+    }
+
+    if (postedWithin) {
+      const daysMap = { '1d': 1, '3d': 3, '7d': 7, '15d': 15, '30d': 30 };
+      const maxDays = daysMap[postedWithin];
+      if (maxDays) {
+        const ageDays = (Date.now() - new Date(job.postedAt).getTime()) / 86400000;
+        if (Number.isFinite(ageDays) && ageDays > maxDays) return false;
+      }
+    }
+
+    if (educationFilters.length > 0 && !educationFilters.includes('Any Qualification')) {
+      const hitEdu = educationFilters.some((ed) => descLower.includes(ed.toLowerCase().replace('.', '')) || job.education === 'Any Qualification');
+      if (!hitEdu) return false;
+    }
+
+    if (categoryFilters.length > 0) {
+      if (!categoryFilters.some((cf) => (job.category || '').toLowerCase() === cf.toLowerCase())) return false;
+    }
+
+    if (skillFilters.length > 0) {
+      const hitSkill = skillFilters.some((sk) => {
+        const sNorm = sk.toLowerCase();
+        return titleLower.includes(sNorm) || descLower.includes(sNorm) || tagsLower.some((t) => t.includes(sNorm));
+      });
+      if (!hitSkill) return false;
+    }
+
+    return true;
   });
+
+  const sortBy = String(req.query.sort || 'newest');
+  if (sortBy === 'company') {
+    filtered.sort((a, b) => (a.company || '').localeCompare(b.company || ''));
+  } else {
+    filtered.sort((a, b) => new Date(b.postedAt || 0) - new Date(a.postedAt || 0));
+  }
 
   return res.json({
     jobs: filtered,
@@ -683,6 +803,125 @@ app.get('/api/jobs', async (req, res) => {
     errors
   });
 });
+
+// ====== RATE LIMITER & COMPANY DISCOVERY API ======
+const apiRateMap = new Map();
+function apiRateLimit(req, res, next) {
+  const ip = req.ip || 'local';
+  const now = Date.now();
+  const entry = apiRateMap.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + 60000;
+  }
+  entry.count += 1;
+  apiRateMap.set(ip, entry);
+  if (entry.count > 120) {
+    return res.status(429).json({ error: 'Too many requests. Please slow down.' });
+  }
+  return next();
+}
+
+app.get('/api/companies', apiRateLimit, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const q = String(req.query.q || '').trim();
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 20;
+  const discover = req.query.discover !== 'false';
+
+  try {
+    if (!q) {
+      const { popular, trending } = companyStore.getPopularAndTrending();
+      const all = await companyStore.searchCompanies('', { page, limit, discover: false });
+      return res.json({
+        popular,
+        trending,
+        companies: all.companies,
+        total: all.total,
+        page: all.page,
+        limit: all.limit,
+        hasMore: all.hasMore
+      });
+    }
+    const result = await companyStore.searchCompanies(q, { page, limit, discover });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Company search failed.' });
+  }
+});
+
+function enrichJobMetadata(job) {
+  const title = String(job.title || '').toLowerCase();
+  const desc = String(job.fullDescription || job.description || '').toLowerCase();
+  const loc = String(job.location || '').toLowerCase();
+  const combined = `${title} ${desc}`;
+
+  let experienceLevel = '1–3 Years';
+  if (/intern|internship|trainee/.test(title)) experienceLevel = 'Internship';
+  else if (/fresher|entry[- ]level|graduate|associate/.test(title)) experienceLevel = 'Fresher';
+  else if (/0\s*[-–to]+\s*1\s*year/.test(combined)) experienceLevel = '0–1 Years';
+  else if (/0\s*[-–to]+\s*2\s*year/.test(combined)) experienceLevel = '0–2 Years';
+  else if (/3\s*[-–to]+\s*5\s*year|senior|lead/.test(combined)) experienceLevel = '3–5 Years';
+  else if (/5\s*[-–to]+\s*8\s*year|staff|principal/.test(combined)) experienceLevel = '5–8 Years';
+  else if (/8\+\s*year|director|vp|head of|10\+\s*year/.test(combined)) experienceLevel = '8+ Years';
+
+  let employmentType = 'Full-time';
+  const rawType = String(job.type || '').toLowerCase();
+  if (/intern/.test(title) || rawType.includes('intern')) employmentType = 'Internship';
+  else if (rawType.includes('part')) employmentType = 'Part-time';
+  else if (rawType.includes('contract')) employmentType = 'Contract';
+  else if (rawType.includes('freelance')) employmentType = 'Freelance';
+  else if (rawType.includes('temp')) employmentType = 'Temporary';
+
+  let workMode = 'Work from Office';
+  if (/hybrid/.test(combined) || /hybrid/.test(loc)) workMode = 'Hybrid';
+  else if (job.isRemote || /remote/.test(loc) || /remote/.test(title)) workMode = 'Remote';
+
+  let salaryLpa = null;
+  const salStr = String(job.salary || '');
+  const numMatch = salStr.match(/(\d+(?:\.\d+)?)/);
+  if (numMatch && /lpa|₹/i.test(salStr)) {
+    salaryLpa = Number(numMatch[1]);
+  }
+
+  return {
+    ...job,
+    experienceLevel,
+    employmentType,
+    workMode,
+    education: 'Any Qualification',
+    salaryLpa
+  };
+}
+
+const atsProbeCache = new Map();
+async function probeMissingCompanies(companyNames, existingJobs) {
+  const results = [];
+  for (const name of companyNames.slice(0, 3)) {
+    const slug = String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!slug || slug.length < 2) continue;
+    const alreadyHas = existingJobs.some((j) => (j.company || '').toLowerCase().includes(name.toLowerCase()));
+    if (alreadyHas) continue;
+
+    const cached = atsProbeCache.get(slug);
+    if (cached && Date.now() < cached.expiresAt) {
+      results.push(...cached.jobs);
+      continue;
+    }
+
+    const found = [];
+    const [ghRes, lvRes] = await Promise.allSettled([
+      fetchGreenhouseBoard({ slug, company: name, domain: `${slug}.com`, website: `https://boards.greenhouse.io/${slug}`, defaultLocation: 'India' }, 15),
+      fetchLeverBoard({ slug, company: name, domain: `${slug}.com`, website: `https://jobs.lever.co/${slug}`, defaultLocation: 'India' }, 15)
+    ]);
+    if (ghRes.status === 'fulfilled') found.push(...ghRes.value.map(enrichJobMetadata));
+    if (lvRes.status === 'fulfilled') found.push(...lvRes.value.map(enrichJobMetadata));
+
+    atsProbeCache.set(slug, { jobs: found, expiresAt: Date.now() + 5 * 60 * 1000 });
+    results.push(...found);
+  }
+  return results;
+}
 
 // Static files from current directory
 app.use(express.static(__dirname));

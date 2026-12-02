@@ -4,9 +4,119 @@ const PAGE_SIZE = 15;
 let liveJobsCatalog = [];
 let currentFilteredJobs = [];
 let visibleCount = PAGE_SIZE;
-let activeJobView = 'all'; // 'all' | 'saved' | 'applied'
+let activeJobView = 'all'; // 'all' | 'saved' | 'pending' | 'applied'
 let activeCategory = '';
 let searchTimeout = null;
+let activeJobsController = null;
+let filterDropdowns = {};
+
+const STATIC_FILTER_OPTIONS = {
+    location: [
+        { value: 'Bengaluru', label: 'Bengaluru', meta: 'Karnataka • Tech Hub' },
+        { value: 'Hyderabad', label: 'Hyderabad', meta: 'Telangana • HITEC City' },
+        { value: 'Pune', label: 'Pune', meta: 'Maharashtra • IT & SaaS' },
+        { value: 'Mumbai', label: 'Mumbai', meta: 'Maharashtra • FinTech & Corp' },
+        { value: 'Delhi', label: 'Delhi', meta: 'NCR • Capital Region' },
+        { value: 'Noida', label: 'Noida', meta: 'UP • NCR Tech' },
+        { value: 'Gurugram', label: 'Gurugram', meta: 'Haryana • Cyber City' },
+        { value: 'Chennai', label: 'Chennai', meta: 'Tamil Nadu • SaaS & Auto' },
+        { value: 'Kolkata', label: 'Kolkata', meta: 'West Bengal • Salt Lake' },
+        { value: 'Ahmedabad', label: 'Ahmedabad', meta: 'Gujarat' },
+        { value: 'Jaipur', label: 'Jaipur', meta: 'Rajasthan' },
+        { value: 'Chandigarh', label: 'Chandigarh', meta: 'Tricity' },
+        { value: 'Mohali', label: 'Mohali', meta: 'Punjab • IT Park' },
+        { value: 'Ludhiana', label: 'Ludhiana', meta: 'Punjab' },
+        { value: 'Indore', label: 'Indore', meta: 'Madhya Pradesh' },
+        { value: 'Kochi', label: 'Kochi', meta: 'Kerala • Infopark' },
+        { value: 'Coimbatore', label: 'Coimbatore', meta: 'Tamil Nadu' },
+        { value: 'Bhubaneswar', label: 'Bhubaneswar', meta: 'Odisha' },
+        { value: 'Lucknow', label: 'Lucknow', meta: 'Uttar Pradesh' },
+        { value: 'Remote India', label: 'Remote India', meta: 'Work from anywhere in India' },
+        { value: 'Anywhere in India', label: 'Anywhere in India', meta: 'Pan-India' }
+    ],
+    role: [
+        { value: 'Software Engineer', label: 'Software Engineer', meta: 'Engineering' },
+        { value: 'Software Developer', label: 'Software Developer', meta: 'Engineering' },
+        { value: 'Frontend Developer', label: 'Frontend Developer', meta: 'UI / Web' },
+        { value: 'Backend Developer', label: 'Backend Developer', meta: 'APIs / Systems' },
+        { value: 'Full Stack Developer', label: 'Full Stack Developer', meta: 'End-to-End' },
+        { value: 'Java Developer', label: 'Java Developer', meta: 'Enterprise / Spring' },
+        { value: 'Python Developer', label: 'Python Developer', meta: 'Backend / Scripting' },
+        { value: 'React Developer', label: 'React Developer', meta: 'Frontend' },
+        { value: 'Node.js Developer', label: 'Node.js Developer', meta: 'JavaScript Backend' },
+        { value: 'Data Analyst', label: 'Data Analyst', meta: 'Analytics / BI' },
+        { value: 'Data Scientist', label: 'Data Scientist', meta: 'ML / Statistics' },
+        { value: 'Data Engineer', label: 'Data Engineer', meta: 'ETL / Pipelines' },
+        { value: 'Machine Learning Engineer', label: 'Machine Learning Engineer', meta: 'MLOps / Models' },
+        { value: 'AI Engineer', label: 'AI Engineer', meta: 'Artificial Intelligence' },
+        { value: 'Generative AI Engineer', label: 'Generative AI Engineer', meta: 'LLMs / RAG' },
+        { value: 'Agentic AI Engineer', label: 'Agentic AI Engineer', meta: 'AI Agents' },
+        { value: 'Business Analyst', label: 'Business Analyst', meta: 'Product / Strategy' },
+        { value: 'Power BI Developer', label: 'Power BI Developer', meta: 'BI & Reporting' },
+        { value: 'Cloud Engineer', label: 'Cloud Engineer', meta: 'AWS / GCP / Azure' },
+        { value: 'DevOps Engineer', label: 'DevOps Engineer', meta: 'CI/CD / Kubernetes' },
+        { value: 'Cybersecurity Analyst', label: 'Cybersecurity Analyst', meta: 'Security' },
+        { value: 'QA Engineer', label: 'QA Engineer', meta: 'Testing / Automation' },
+        { value: 'Graduate Engineer Trainee', label: 'Graduate Engineer Trainee', meta: 'Entry Level' },
+        { value: 'Associate Software Engineer', label: 'Associate Software Engineer', meta: 'Entry Level' },
+        { value: 'Technical Trainee', label: 'Technical Trainee', meta: 'Trainee' },
+        { value: 'Intern', label: 'Intern', meta: 'Internship' }
+    ],
+    experience: [
+        { value: 'Internship', label: 'Internship', meta: 'Students & Grads' },
+        { value: 'Fresher', label: 'Fresher', meta: 'Entry Level / 0 Yrs' },
+        { value: '0-1 Years', label: '0–1 Years', meta: 'Early Career' },
+        { value: '0-2 Years', label: '0–2 Years', meta: 'Junior' },
+        { value: '1-3 Years', label: '1–3 Years', meta: 'Associate / Mid' },
+        { value: '3-5 Years', label: '3–5 Years', meta: 'Mid-Senior' },
+        { value: '5-8 Years', label: '5–8 Years', meta: 'Senior' },
+        { value: '8+ Years', label: '8+ Years', meta: 'Staff / Principal / Lead' }
+    ],
+    employment: [
+        { value: 'Full-time', label: 'Full-time' },
+        { value: 'Part-time', label: 'Part-time' },
+        { value: 'Internship', label: 'Internship' },
+        { value: 'Contract', label: 'Contract' },
+        { value: 'Freelance', label: 'Freelance' },
+        { value: 'Temporary', label: 'Temporary' }
+    ],
+    workmode: [
+        { value: 'Remote', label: 'Remote' },
+        { value: 'Hybrid', label: 'Hybrid' },
+        { value: 'Work from Office', label: 'Work from Office' },
+        { value: 'Remote India', label: 'Remote India' }
+    ],
+    salary: [
+        { value: 'Unpaid / Not Disclosed', label: 'Unpaid / Not Disclosed' },
+        { value: 'Below ₹3 LPA', label: 'Below ₹3 LPA' },
+        { value: '₹3–5 LPA', label: '₹3–5 LPA' },
+        { value: '₹5–8 LPA', label: '₹5–8 LPA' },
+        { value: '₹8–12 LPA', label: '₹8–12 LPA' },
+        { value: '₹12–20 LPA', label: '₹12–20 LPA' },
+        { value: '₹20–30 LPA', label: '₹20–30 LPA' },
+        { value: '₹30+ LPA', label: '₹30+ LPA' }
+    ],
+    posted: [
+        { value: '24h', label: 'Last 24 Hours' },
+        { value: '3d', label: 'Last 3 Days' },
+        { value: '7d', label: 'Last 7 Days' },
+        { value: '15d', label: 'Last 15 Days' },
+        { value: '30d', label: 'Last 30 Days' }
+    ],
+    education: [
+        { value: 'Any Qualification', label: 'Any Qualification' },
+        { value: 'B.Tech', label: 'B.Tech' },
+        { value: 'B.E.', label: 'B.E.' },
+        { value: 'BCA', label: 'BCA' },
+        { value: 'MCA', label: 'MCA' },
+        { value: 'M.Tech', label: 'M.Tech' },
+        { value: 'B.Sc', label: 'B.Sc' },
+        { value: 'M.Sc', label: 'M.Sc' },
+        { value: 'MBA', label: 'MBA' },
+        { value: 'Diploma', label: 'Diploma' },
+        { value: 'Other', label: 'Other' }
+    ]
+};
 
 // ====== SAFE STORAGE & ESCAPING HELPERS ======
 function safeReadArray(key) {
@@ -306,44 +416,75 @@ function showJobsError(message) {
     if (errorEl) errorEl.classList.remove('hidden');
 }
 
-async function fetchLiveJobsFromServer(forceRefresh = false) {
+async function fetchLiveJobsFromServer(forceRefresh = false, filtersOverride = null) {
     const btn = document.getElementById('loadLiveJobsBtn');
     const metaEl = document.getElementById('liveFeedMeta');
+    const filters = filtersOverride || getSelectedFilters();
+    const hasServerFilters = hasAnyActiveServerFilter(filters);
+
+    if (activeJobsController) {
+        activeJobsController.abort();
+    }
+    activeJobsController = new AbortController();
+    const { signal } = activeJobsController;
+
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Syncing...';
     }
     showJobsLoading(true);
-    if (metaEl) metaEl.textContent = 'Syncing real-time listings from Remotive & Arbeitnow...';
+    if (metaEl) {
+        metaEl.textContent = filters.companies.length
+            ? `Searching live openings for ${filters.companies.join(', ')}...`
+            : 'Syncing real-time listings across India & global remote boards...';
+    }
 
     try {
-        const endpoint = forceRefresh ? '/api/jobs?refresh=true' : '/api/jobs';
-        const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+        const params = buildJobQueryParams(filters, forceRefresh);
+        const queryString = params.toString();
+        const endpoint = queryString ? `/api/jobs?${queryString}` : '/api/jobs';
+        const res = await fetch(endpoint, { headers: { Accept: 'application/json' }, signal });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
             throw new Error(data.error || `Server returned HTTP ${res.status}`);
         }
 
-        liveJobsCatalog = Array.isArray(data.jobs) ? data.jobs : [];
+        const incomingJobs = Array.isArray(data.jobs) ? data.jobs : [];
+        if (!hasServerFilters) {
+            liveJobsCatalog = incomingJobs;
+            populateDatalists();
+            updateCategoryButtonsUI();
+        } else if (liveJobsCatalog.length === 0) {
+            liveJobsCatalog = incomingJobs;
+            updateCategoryButtonsUI();
+        }
+
         const sourceSummary = Object.entries(data.sources || {})
             .filter(([, count]) => count > 0)
             .map(([name, count]) => `${name}: ${count}`)
             .join(', ');
         const fetchedLabel = data.fetchedAt ? formatRelativeTime(data.fetchedAt) : 'just now';
+        const providerErrors = Array.isArray(data.errors) && data.errors.length
+            ? ` (${data.errors.length} provider degraded)`
+            : '';
 
         if (metaEl) {
-            metaEl.textContent = `Live Indian Companies Feed • ${liveJobsCatalog.length} jobs (${sourceSummary || 'Live'}) • Synced ${fetchedLabel}`;
+            metaEl.textContent = `Live Indian Companies Feed • ${data.total ?? incomingJobs.length} jobs (${sourceSummary || 'Live'}) • Synced ${fetchedLabel}${providerErrors}`;
         }
 
-        populateDatalists();
-        updateSearchSuggestions();
         showJobsLoading(false);
-        applyFiltersAndRender();
+        currentFilteredJobs = incomingJobs;
+        if (activeJobView === 'all') {
+            displayJobs(incomingJobs, getActiveViewTitle());
+        } else {
+            applyClientSideViewFilters();
+        }
 
         if (forceRefresh) {
-            showNotification(`Synced ${liveJobsCatalog.length} real-time jobs!`, 'success');
+            showNotification(`Synced ${incomingJobs.length} real-time jobs!`, 'success');
         }
     } catch (err) {
+        if (err && err.name === 'AbortError') return;
         showJobsLoading(false);
         if (metaEl) metaEl.textContent = 'Live feed unavailable — check server or internet connection.';
         showJobsError(err.message || 'Could not reach /api/jobs. Make sure the Node server is running.');
@@ -417,57 +558,207 @@ function getBaseJobsForActiveView() {
     return liveJobsCatalog;
 }
 
-function applyFiltersAndRender() {
-    const titleFilter = (document.getElementById('titleSearch')?.value || '').trim().toLowerCase();
-    const companyFilter = (document.getElementById('companySearch')?.value || '').trim().toLowerCase();
-    const locationFilter = (document.getElementById('locationSearch')?.value || '').trim().toLowerCase();
-    const jobType = document.getElementById('jobType')?.value || '';
-    const salaryRange = document.getElementById('salaryRange')?.value || '';
-    const sortBy = document.getElementById('sortBy')?.value || 'newest';
+function getSelectedFilters() {
+    const q = (document.getElementById('titleSearch')?.value || '').trim();
+    const sort = document.getElementById('sortBy')?.value || 'newest';
+    return {
+        q,
+        companies: filterDropdowns.company ? filterDropdowns.company.getValues() : [],
+        locations: filterDropdowns.location ? filterDropdowns.location.getValues() : [],
+        roles: filterDropdowns.role ? filterDropdowns.role.getValues() : [],
+        experience: filterDropdowns.experience ? filterDropdowns.experience.getValues() : [],
+        employmentTypes: filterDropdowns.employment ? filterDropdowns.employment.getValues() : [],
+        workModes: filterDropdowns.workmode ? filterDropdowns.workmode.getValues() : [],
+        salary: filterDropdowns.salary ? (filterDropdowns.salary.getValues()[0] || '') : '',
+        postedWithin: filterDropdowns.posted ? (filterDropdowns.posted.getValues()[0] || '') : '',
+        education: filterDropdowns.education ? filterDropdowns.education.getValues() : [],
+        category: activeCategory || '',
+        sort
+    };
+}
 
-    const sourceList = getBaseJobsForActiveView();
+function hasAnyActiveServerFilter(filters) {
+    return Boolean(
+        filters.q ||
+        filters.companies.length ||
+        filters.locations.length ||
+        filters.roles.length ||
+        filters.experience.length ||
+        filters.employmentTypes.length ||
+        filters.workModes.length ||
+        filters.salary ||
+        filters.postedWithin ||
+        filters.education.length ||
+        filters.category ||
+        (filters.sort && filters.sort !== 'newest')
+    );
+}
 
-    let filtered = sourceList.filter((job) => {
-        const titleMatch = !titleFilter ||
-            (job.title || '').toLowerCase().includes(titleFilter) ||
-            (job.tags || []).some((t) => String(t).toLowerCase().includes(titleFilter));
-        const companyMatch = !companyFilter || (job.company || '').toLowerCase().includes(companyFilter);
-        const locationMatch = !locationFilter || (job.location || '').toLowerCase().includes(locationFilter);
-        const typeMatch = !jobType || job.type === jobType;
-        const catMatch = !activeCategory || job.category === activeCategory;
+function buildJobQueryParams(filters, forceRefresh = false) {
+    const params = new URLSearchParams();
+    if (forceRefresh) params.set('refresh', 'true');
+    if (filters.q) params.set('q', filters.q);
+    if (filters.companies.length) params.set('companies', filters.companies.join(','));
+    if (filters.locations.length) params.set('locations', filters.locations.join(','));
+    if (filters.roles.length) params.set('roles', filters.roles.join(','));
+    if (filters.experience.length) params.set('experience', filters.experience.join(','));
+    if (filters.employmentTypes.length) params.set('employmentTypes', filters.employmentTypes.join(','));
+    if (filters.workModes.length) params.set('workModes', filters.workModes.join(','));
+    if (filters.salary) params.set('salary', filters.salary);
+    if (filters.postedWithin) params.set('postedWithin', filters.postedWithin);
+    if (filters.education.length) params.set('education', filters.education.join(','));
+    if (filters.category) params.set('categories', filters.category);
+    if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort);
+    return params;
+}
 
-        let salaryMatch = true;
-        if (salaryRange) {
-            const num = parseInt(String(job.salary || '').replace(/[^0-9]/g, ''), 10) || 0;
-            if (num > 0) {
-                if (salaryRange === '0-8') salaryMatch = num <= 8;
-                else if (salaryRange === '8-12') salaryMatch = num >= 8 && num < 12;
-                else if (salaryRange === '12-20') salaryMatch = num >= 12 && num < 20;
-                else if (salaryRange === '20') salaryMatch = num >= 20;
-            }
-        }
-        return titleMatch && companyMatch && locationMatch && typeMatch && catMatch && salaryMatch;
+function syncUrlWithFilters(filters) {
+    try {
+        const params = buildJobQueryParams(filters, false);
+        const nextQuery = params.toString();
+        const nextUrl = nextQuery ? `${window.location.pathname}?${nextQuery}` : window.location.pathname;
+        window.history.replaceState(null, '', nextUrl);
+    } catch {
+        // Ignore history API errors
+    }
+}
+
+function restoreFiltersFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const csv = (key) => (params.get(key) || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+    const q = params.get('q') || '';
+    const titleInput = document.getElementById('titleSearch');
+    if (titleInput && q) titleInput.value = q;
+
+    const sort = params.get('sort') || 'newest';
+    const sortEl = document.getElementById('sortBy');
+    if (sortEl) sortEl.value = sort;
+
+    activeCategory = (params.get('categories') || '').split(',')[0] || '';
+
+    if (filterDropdowns.company) filterDropdowns.company.setSelectedValues(csv('companies'), false);
+    if (filterDropdowns.location) filterDropdowns.location.setSelectedValues(csv('locations'), false);
+    if (filterDropdowns.role) filterDropdowns.role.setSelectedValues(csv('roles'), false);
+    if (filterDropdowns.experience) filterDropdowns.experience.setSelectedValues(csv('experience'), false);
+    if (filterDropdowns.employment) filterDropdowns.employment.setSelectedValues(csv('employmentTypes'), false);
+    if (filterDropdowns.workmode) filterDropdowns.workmode.setSelectedValues(csv('workModes'), false);
+    if (filterDropdowns.salary && params.get('salary')) filterDropdowns.salary.setSelectedValues([params.get('salary')], false);
+    if (filterDropdowns.posted && params.get('postedWithin')) filterDropdowns.posted.setSelectedValues([params.get('postedWithin')], false);
+    if (filterDropdowns.education) filterDropdowns.education.setSelectedValues(csv('education'), false);
+}
+
+function renderActiveFilterChips(filters) {
+    const host = document.getElementById('activeFilterChips');
+    if (!host) return;
+    host.replaceChildren();
+
+    const chips = [];
+    if (filters.q) {
+        chips.push({ label: `Keyword: ${filters.q}`, onRemove: () => {
+            const el = document.getElementById('titleSearch');
+            if (el) el.value = '';
+            searchJobs();
+        }});
+    }
+    if (filters.category) {
+        chips.push({ label: `Category: ${filters.category}`, onRemove: () => filterByCategory('') });
+    }
+    const addDropdownChips = (key, prefix, values) => {
+        values.forEach((val) => {
+            chips.push({
+                label: `${prefix}: ${val}`,
+                onRemove: () => filterDropdowns[key]?.removeValue(val, true)
+            });
+        });
+    };
+    addDropdownChips('company', 'Company', filters.companies);
+    addDropdownChips('location', 'Location', filters.locations);
+    addDropdownChips('role', 'Role', filters.roles);
+    addDropdownChips('experience', 'Exp', filters.experience);
+    addDropdownChips('employment', 'Type', filters.employmentTypes);
+    addDropdownChips('workmode', 'Mode', filters.workModes);
+    if (filters.salary) addDropdownChips('salary', 'Salary', [filters.salary]);
+    if (filters.postedWithin) addDropdownChips('posted', 'Posted', [filters.postedWithin]);
+    addDropdownChips('education', 'Edu', filters.education);
+
+    if (!chips.length) {
+        host.classList.add('hidden');
+        return;
+    }
+
+    host.classList.remove('hidden');
+    chips.forEach((item) => {
+        const pill = document.createElement('span');
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold';
+        pill.textContent = item.label;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'hover:text-red-600 font-bold leading-none ml-0.5';
+        closeBtn.setAttribute('aria-label', `Remove ${item.label}`);
+        closeBtn.textContent = '×';
+        closeBtn.addEventListener('click', item.onRemove);
+        pill.appendChild(closeBtn);
+        host.appendChild(pill);
     });
 
-    if (sortBy === 'newest') {
+    const clearAllBtn = document.createElement('button');
+    clearAllBtn.type = 'button';
+    clearAllBtn.className = 'text-xs font-semibold text-red-600 hover:text-red-700 underline ml-1';
+    clearAllBtn.textContent = 'Clear All';
+    clearAllBtn.addEventListener('click', resetFilters);
+    host.appendChild(clearAllBtn);
+}
+
+function getActiveViewTitle() {
+    if (activeCategory) return `${activeCategory} • Live Jobs`;
+    if (activeJobView === 'saved') return 'Saved Jobs';
+    if (activeJobView === 'pending') return 'Pending Confirmation';
+    if (activeJobView === 'applied') return 'Applied Jobs';
+    return 'Live Job Feed';
+}
+
+function applyClientSideViewFilters() {
+    const filters = getSelectedFilters();
+    const sourceList = getBaseJobsForActiveView();
+    const qLower = filters.q.toLowerCase();
+
+    let filtered = sourceList.filter((job) => {
+        const titleMatch = !qLower ||
+            (job.title || '').toLowerCase().includes(qLower) ||
+            (job.company || '').toLowerCase().includes(qLower) ||
+            (job.tags || []).some((t) => String(t).toLowerCase().includes(qLower));
+        const companyMatch = !filters.companies.length || filters.companies.some((c) => (job.company || '').toLowerCase().includes(c.toLowerCase()));
+        const locationMatch = !filters.locations.length || filters.locations.some((loc) => (job.location || '').toLowerCase().includes(loc.toLowerCase()));
+        const roleMatch = !filters.roles.length || filters.roles.some((r) => (job.title || '').toLowerCase().includes(r.toLowerCase()));
+        const typeMatch = !filters.employmentTypes.length || filters.employmentTypes.some((t) => (job.type || '').toLowerCase().includes(t.toLowerCase()));
+        const catMatch = !filters.category || job.category === filters.category;
+        return titleMatch && companyMatch && locationMatch && roleMatch && typeMatch && catMatch;
+    });
+
+    if (filters.sort === 'newest') {
         filtered = [...filtered].sort((a, b) => new Date(b.postedAt || 0) - new Date(a.postedAt || 0));
-    } else if (sortBy === 'match') {
+    } else if (filters.sort === 'match') {
         filtered = [...filtered].sort((a, b) => getSkillMatch(b).score - getSkillMatch(a).score);
-    } else if (sortBy === 'company') {
+    } else if (filters.sort === 'company') {
         filtered = [...filtered].sort((a, b) => (a.company || '').localeCompare(b.company || ''));
     }
 
     currentFilteredJobs = filtered;
-    const titleLabel = activeCategory
-        ? `${activeCategory} • Live Jobs`
-        : activeJobView === 'saved'
-            ? 'Saved Jobs'
-            : activeJobView === 'pending'
-                ? 'Pending Confirmation'
-                : activeJobView === 'applied'
-                    ? 'Applied Jobs'
-                    : 'Live Job Feed';
-    displayJobs(filtered, titleLabel);
+    displayJobs(filtered, getActiveViewTitle());
+}
+
+function applyFiltersAndRender() {
+    const filters = getSelectedFilters();
+    renderActiveFilterChips(filters);
+    syncUrlWithFilters(filters);
+
+    if (activeJobView === 'all') {
+        fetchLiveJobsFromServer(false, filters);
+        return;
+    }
+
+    applyClientSideViewFilters();
 }
 
 function searchJobs() {
@@ -475,7 +766,7 @@ function searchJobs() {
     searchTimeout = setTimeout(() => {
         visibleCount = PAGE_SIZE;
         applyFiltersAndRender();
-    }, 200);
+    }, 220);
 }
 
 function updateCategoryButtonsUI() {
@@ -508,12 +799,12 @@ function filterByCategory(category) {
 function resetFilters() {
     activeCategory = '';
     visibleCount = PAGE_SIZE;
-    ['titleSearch', 'companySearch', 'locationSearch', 'jobType', 'salaryRange'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-    });
+    const titleEl = document.getElementById('titleSearch');
+    if (titleEl) titleEl.value = '';
+    Object.values(filterDropdowns).forEach((dd) => dd?.clearAll(false));
     const sortEl = document.getElementById('sortBy');
     if (sortEl) sortEl.value = 'newest';
+    updateCategoryButtonsUI();
     setActiveJobView('all');
     showNotification('Filters reset.', 'info');
 }
@@ -539,7 +830,19 @@ function displayJobs(jobs, title = 'Live Job Feed') {
 
     if (jobs.length === 0) {
         if (jobsList) jobsList.innerHTML = '';
-        if (noResults) noResults.classList.remove('hidden');
+        if (noResults) {
+            noResults.classList.remove('hidden');
+            const selectedCompanies = filterDropdowns.company ? filterDropdowns.company.getValues() : [];
+            const noResultsTitle = document.getElementById('noResultsTitle');
+            const noResultsText = document.getElementById('noResultsText');
+            if (selectedCompanies.length > 0) {
+                if (noResultsTitle) noResultsTitle.textContent = 'No active jobs currently available for this company. Try again later.';
+                if (noResultsText) noResultsText.textContent = `Checked live job feeds and career boards for ${selectedCompanies.join(', ')}. Try another company or clear filters.`;
+            } else {
+                if (noResultsTitle) noResultsTitle.textContent = 'No matching jobs found';
+                if (noResultsText) noResultsText.textContent = 'Try adjusting your search keywords, company, or filters to see more results.';
+            }
+        }
         if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
         updateUI();
         return;
@@ -814,22 +1117,31 @@ function renderSavedAlerts() {
 }
 
 function saveCurrentSearchAlert() {
-    const title = (document.getElementById('titleSearch')?.value || '').trim();
-    const location = (document.getElementById('locationSearch')?.value || '').trim();
-    const jobType = document.getElementById('jobType')?.value || '';
-    const parts = [title, location, jobType, activeCategory].filter(Boolean);
+    const filters = getSelectedFilters();
+    const parts = [
+        filters.q,
+        ...filters.companies,
+        ...filters.locations,
+        ...filters.roles,
+        ...filters.experience,
+        ...filters.employmentTypes,
+        filters.category
+    ].filter(Boolean);
     if (parts.length === 0) {
-        showNotification('Enter a keyword, location, or filter before saving an alert.', 'info');
+        showNotification('Enter a keyword, company, location, or filter before saving an alert.', 'info');
         return;
     }
 
     savedAlerts.unshift({
         id: Date.now(),
-        label: parts.join(' • '),
-        title,
-        location,
-        jobType,
-        category: activeCategory
+        label: parts.slice(0, 4).join(' • '),
+        title: filters.q,
+        companies: filters.companies,
+        locations: filters.locations,
+        roles: filters.roles,
+        experience: filters.experience,
+        employmentTypes: filters.employmentTypes,
+        category: filters.category
     });
     savedAlerts = savedAlerts.slice(0, 6);
     safeWriteJson('careerhubJobAlerts', savedAlerts);
@@ -841,9 +1153,13 @@ function applySearchAlert(alertId) {
     const item = savedAlerts.find((a) => a.id === alertId);
     if (!item) return;
     if (document.getElementById('titleSearch')) document.getElementById('titleSearch').value = item.title || '';
-    if (document.getElementById('locationSearch')) document.getElementById('locationSearch').value = item.location || '';
-    if (document.getElementById('jobType')) document.getElementById('jobType').value = item.jobType || '';
+    if (filterDropdowns.company) filterDropdowns.company.setSelectedValues(item.companies || [], false);
+    if (filterDropdowns.location) filterDropdowns.location.setSelectedValues(item.locations || (item.location ? [item.location] : []), false);
+    if (filterDropdowns.role) filterDropdowns.role.setSelectedValues(item.roles || [], false);
+    if (filterDropdowns.experience) filterDropdowns.experience.setSelectedValues(item.experience || [], false);
+    if (filterDropdowns.employment) filterDropdowns.employment.setSelectedValues(item.employmentTypes || (item.jobType ? [item.jobType] : []), false);
     activeCategory = item.category || '';
+    updateCategoryButtonsUI();
     applyFiltersAndRender();
 }
 
@@ -879,7 +1195,6 @@ function exportFilteredJobs() {
 // ====== DATALISTS, SUGGESTIONS & GEOLOCATION ======
 function populateDatalists() {
     const titleList = document.getElementById('jobTitleOptions');
-    const companyList = document.getElementById('companyOptions');
     if (titleList) {
         const titles = [...new Set(liveJobsCatalog.map((j) => j.title))].slice(0, 40);
         titleList.replaceChildren();
@@ -887,15 +1202,6 @@ function populateDatalists() {
             const opt = document.createElement('option');
             opt.value = t;
             titleList.appendChild(opt);
-        });
-    }
-    if (companyList) {
-        const companies = [...new Set(liveJobsCatalog.map((j) => j.company))].slice(0, 40);
-        companyList.replaceChildren();
-        companies.forEach((c) => {
-            const opt = document.createElement('option');
-            opt.value = c;
-            companyList.appendChild(opt);
         });
     }
 }
@@ -931,10 +1237,13 @@ function detectUserLocation() {
                 const data = await res.json();
                 const addr = data.address || {};
                 const city = addr.city || addr.town || addr.village || addr.state || '';
-                if (city && document.getElementById('locationSearch')) {
-                    document.getElementById('locationSearch').value = city;
+                if (city && filterDropdowns.location) {
+                    const current = filterDropdowns.location.getValues();
+                    if (!current.includes(city)) {
+                        filterDropdowns.location.setSelectedValues([...current, city], true);
+                    }
                     try { localStorage.setItem('userLocation', city); } catch {}
-                    searchJobs();
+                    showNotification(`Added location: ${city}`, 'success');
                 }
             } catch {
                 showNotification('Could not resolve your city name.', 'info');
@@ -961,24 +1270,154 @@ function showNotification(message, type = 'info', duration = 3500) {
     }, duration);
 }
 
+function initFilterDropdowns() {
+    if (typeof SearchableDropdown !== 'function') return;
+
+    const triggerFilter = () => {
+        visibleCount = PAGE_SIZE;
+        applyFiltersAndRender();
+    };
+
+    filterDropdowns.company = new SearchableDropdown({
+        host: document.getElementById('dd-company'),
+        id: 'company',
+        label: 'Company',
+        placeholder: 'All Companies',
+        searchPlaceholder: 'Search any company (e.g. Google, TCS, Razorpay)...',
+        multi: true,
+        allowCustom: true,
+        allOptionLabel: 'All Companies',
+        recentKey: 'careerhubRecentCompanies',
+        asyncFetcher: async (query, signal) => {
+            const res = await fetch(`/api/companies?q=${encodeURIComponent(query || '')}`, {
+                headers: { Accept: 'application/json' },
+                signal
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        },
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.location = new SearchableDropdown({
+        host: document.getElementById('dd-location'),
+        id: 'location',
+        label: 'Location',
+        placeholder: 'All Locations',
+        searchPlaceholder: 'Search city or Remote India...',
+        multi: true,
+        allowCustom: true,
+        allOptionLabel: 'All Locations',
+        recentKey: 'careerhubRecentLocations',
+        options: STATIC_FILTER_OPTIONS.location,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.role = new SearchableDropdown({
+        host: document.getElementById('dd-role'),
+        id: 'role',
+        label: 'Job Role',
+        placeholder: 'All Roles',
+        searchPlaceholder: 'Search or enter custom role...',
+        multi: true,
+        allowCustom: true,
+        allOptionLabel: 'All Roles',
+        recentKey: 'careerhubRecentRoles',
+        options: STATIC_FILTER_OPTIONS.role,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.experience = new SearchableDropdown({
+        host: document.getElementById('dd-experience'),
+        id: 'experience',
+        label: 'Experience',
+        placeholder: 'Any Experience',
+        searchPlaceholder: 'Filter experience level...',
+        multi: true,
+        allowCustom: false,
+        allOptionLabel: 'Any Experience',
+        options: STATIC_FILTER_OPTIONS.experience,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.employment = new SearchableDropdown({
+        host: document.getElementById('dd-employment'),
+        id: 'employment',
+        label: 'Employment Type',
+        placeholder: 'All Types',
+        searchPlaceholder: 'Filter job type...',
+        multi: true,
+        allowCustom: false,
+        allOptionLabel: 'All Types',
+        options: STATIC_FILTER_OPTIONS.employment,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.workmode = new SearchableDropdown({
+        host: document.getElementById('dd-workmode'),
+        id: 'workmode',
+        label: 'Work Mode',
+        placeholder: 'All Work Modes',
+        searchPlaceholder: 'Filter work mode...',
+        multi: true,
+        allowCustom: false,
+        allOptionLabel: 'All Work Modes',
+        options: STATIC_FILTER_OPTIONS.workmode,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.salary = new SearchableDropdown({
+        host: document.getElementById('dd-salary'),
+        id: 'salary',
+        label: 'Salary',
+        placeholder: 'Any Salary',
+        searchPlaceholder: 'Select or enter custom LPA...',
+        multi: false,
+        allowCustom: true,
+        allOptionLabel: 'Any Salary',
+        options: STATIC_FILTER_OPTIONS.salary,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.posted = new SearchableDropdown({
+        host: document.getElementById('dd-posted'),
+        id: 'posted',
+        label: 'Job Posted',
+        placeholder: 'Any Time',
+        searchPlaceholder: 'Filter posted date...',
+        multi: false,
+        allowCustom: false,
+        allOptionLabel: 'Any Time',
+        options: STATIC_FILTER_OPTIONS.posted,
+        onChange: triggerFilter
+    });
+
+    filterDropdowns.education = new SearchableDropdown({
+        host: document.getElementById('dd-education'),
+        id: 'education',
+        label: 'Education',
+        placeholder: 'Any Qualification',
+        searchPlaceholder: 'Search qualification...',
+        multi: true,
+        allowCustom: true,
+        allOptionLabel: 'Any Qualification',
+        options: STATIC_FILTER_OPTIONS.education,
+        onChange: triggerFilter
+    });
+}
+
 // ====== INIT ======
 document.addEventListener('DOMContentLoaded', () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const initialQuery = urlParams.get('q');
-    if (initialQuery && document.getElementById('titleSearch')) {
-        document.getElementById('titleSearch').value = initialQuery;
-    }
-
+    initFilterDropdowns();
+    restoreFiltersFromUrl();
+    renderActiveFilterChips(getSelectedFilters());
+    updateSearchSuggestions();
     renderSavedAlerts();
     updateUI();
     fetchLiveJobsFromServer(false);
 
-    ['titleSearch', 'companySearch', 'locationSearch'].forEach((id) => {
-        document.getElementById(id)?.addEventListener('input', searchJobs);
-    });
-    ['jobType', 'salaryRange', 'sortBy'].forEach((id) => {
-        document.getElementById(id)?.addEventListener('change', searchJobs);
-    });
+    document.getElementById('titleSearch')?.addEventListener('input', searchJobs);
+    document.getElementById('sortBy')?.addEventListener('change', searchJobs);
     document.getElementById('loadLiveJobsBtn')?.addEventListener('click', () => fetchLiveJobsFromServer(true));
     document.getElementById('detectLocationBtn')?.addEventListener('click', detectUserLocation);
 
