@@ -165,15 +165,106 @@
       </section>
 
       <!-- Billing / Subscriptions -->
-      <section data-panel="billing" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 class="text-base font-extrabold text-slate-900">Subscription Architecture (Billing Inactive)</h2>
-        <p class="text-xs text-slate-600">Current Plan: <strong id="empCurrentPlan">Free Employer</strong> • Live payment collection is disabled until explicitly enabled.</p>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div class="p-4 rounded-xl border-2 border-blue-600 bg-blue-50/40"><h3 class="font-extrabold">Free Employer</h3><p class="mt-1 text-slate-600">Up to 5 active jobs &amp; basic ATS.</p></div>
-          <div class="p-4 rounded-xl border border-slate-200"><h3 class="font-extrabold">Professional Employer</h3><p class="mt-1 text-slate-600">Unlimited jobs, analytics &amp; interview scheduler.</p></div>
-          <div class="p-4 rounded-xl border border-slate-200"><h3 class="font-extrabold">Enterprise</h3><p class="mt-1 text-slate-600">Multi-recruiter RBAC &amp; bulk hiring reports.</p></div>
+      <section data-panel="billing" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Subscription Plans &amp; Billing</h2>
+              <p class="text-xs text-slate-600 mt-0.5">Current Plan: <strong id="empCurrentPlan">Free Employer</strong> • <span id="empPlanQuotaText">Up to 5 active jobs</span></p>
+            </div>
+            <span id="empGatewayBadge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Razorpay Sandbox</span>
+          </div>
+          <div id="empBillingAlert" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+          <div id="empPlansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Saved Payment Methods -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-wallet text-blue-600 mr-1.5"></i>Saved Payment Methods</h3>
+            <div id="empPaymentMethodsList" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <!-- Add Payment Method -->
+          <form id="empAddPmForm" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3 text-xs">
+            <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-plus-circle text-blue-600 mr-1.5"></i>Add Payment Method</h3>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Method Type</label>
+              <select id="pmType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
+                <option value="card">Credit / Debit Card (Last 4 Digits)</option>
+                <option value="netbanking">NetBanking</option>
+                <option value="wallet">Digital Wallet</option>
+              </select>
+            </div>
+            <div id="pmUpiFields">
+              <label class="block font-semibold text-slate-700 mb-1">UPI ID</label>
+              <input id="pmUpiId" class="w-full px-3 py-2 rounded-xl border border-slate-300" placeholder="billing@okaxis" />
+            </div>
+            <div id="pmCardFields" class="hidden grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Card Brand</label>
+                <select id="pmCardBrand" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="Visa">Visa</option>
+                  <option value="Mastercard">Mastercard</option>
+                  <option value="RuPay">RuPay</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Last 4 Digits</label>
+                <input id="pmCardLast4" maxlength="4" class="w-full px-3 py-2 rounded-xl border border-slate-300" placeholder="4242" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Exp Month (MM)</label>
+                <input id="pmCardExpMonth" maxlength="2" class="w-full px-3 py-2 rounded-xl border border-slate-300" placeholder="08" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Exp Year (YY)</label>
+                <input id="pmCardExpYear" maxlength="4" class="w-full px-3 py-2 rounded-xl border border-slate-300" placeholder="28" />
+              </div>
+            </div>
+            <div id="pmProviderFields" class="hidden">
+              <label class="block font-semibold text-slate-700 mb-1">Bank / Wallet Provider</label>
+              <input id="pmProviderName" class="w-full px-3 py-2 rounded-xl border border-slate-300" placeholder="HDFC Bank / ICICI Bank / Paytm Wallet" />
+            </div>
+            <label class="inline-flex items-center gap-2 text-slate-700 font-semibold pt-1">
+              <input id="pmIsDefault" type="checkbox" checked class="rounded" /> Set as default payment method
+            </label>
+            <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">Save Payment Method</button>
+          </form>
+        </div>
+
+        <!-- Payment & Invoice History -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Payment &amp; Invoice History</h3>
+          <div id="empPaymentsHistory" class="space-y-2 text-xs"></div>
         </div>
       </section>
+
+      <!-- Sandbox Checkout Modal -->
+      <div id="empSandboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#101B33] text-[#F8FAFC] border border-[#263653] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">Sandbox Checkout</span>
+              <h3 id="sbCheckoutTitle" class="text-base font-extrabold mt-1">Complete Subscription Payment</h3>
+            </div>
+            <button type="button" id="sbCloseBtn" class="w-8 h-8 rounded-lg bg-[#14213D] border border-[#263653] text-[#A7B4CC] hover:text-white">×</button>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#14213D] border border-[#263653] flex items-center justify-between text-xs">
+            <span id="sbPlanName" class="font-bold text-[#F8FAFC]">Professional Employer</span>
+            <span id="sbPlanAmount" class="text-base font-extrabold text-[#3978F6]">₹2,999</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <label class="block font-semibold text-[#A7B4CC]">Select Payment Method</label>
+            <select id="sbMethodSelect" class="w-full px-3 py-2.5 rounded-xl bg-[#0B152A] border border-[#263653] text-[#F8FAFC]"></select>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" id="sbCancelBtn" class="px-4 py-2 rounded-xl border border-[#263653] bg-[#14213D] text-[#A7B4CC] text-xs font-semibold">Cancel</button>
+            <button type="button" id="sbPayBtn" class="px-5 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white text-xs font-bold">Pay &amp; Activate</button>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 

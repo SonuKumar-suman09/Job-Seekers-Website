@@ -329,6 +329,313 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     });
   });
 
+  // ====== EMPLOYER PAYMENT METHODS & BILLING (RAZORPAY + SANDBOX) ======
+  const SUBSCRIPTION_PLANS = [
+    { id: 'free', name: 'Free Employer', priceInr: 0, amountPaise: 0, maxActiveJobs: 5, description: 'Up to 5 active jobs & basic ATS.' },
+    { id: 'pro', name: 'Professional Employer', priceInr: 2999, amountPaise: 299900, maxActiveJobs: 999, description: 'Unlimited jobs, analytics & interview scheduler.' },
+    { id: 'enterprise', name: 'Enterprise', priceInr: 9999, amountPaise: 999900, maxActiveJobs: 9999, description: 'Multi-recruiter RBAC & bulk hiring reports.' }
+  ];
+
+  function getGatewayConfig() {
+    const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
+    const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+    const live = Boolean(keyId && keySecret);
+    return { provider: 'razorpay', mode: live ? 'live' : 'sandbox', keyId: live ? keyId : null, keySecret: live ? keySecret : null };
+  }
+
+  function upsertCompanySubscription(db, companyId, planObj, billingActive) {
+    let sub = db.subscriptions.find((s) => s.companyId === companyId);
+    if (!sub) {
+      sub = {
+        id: platformDb.uid('sub'),
+        companyId,
+        plan: planObj.name,
+        planId: planObj.id,
+        status: 'active',
+        maxActiveJobs: planObj.maxActiveJobs,
+        billingActive,
+        createdAt: new Date().toISOString()
+      };
+      db.subscriptions.push(sub);
+    } else {
+      sub.plan = planObj.name;
+      sub.planId = planObj.id;
+      sub.status = 'active';
+      sub.maxActiveJobs = planObj.maxActiveJobs;
+      sub.billingActive = billingActive;
+      sub.updatedAt = new Date().toISOString();
+    }
+    return sub;
+  }
+
+  router.get('/api/employer/billing', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    if (!companyId) return res.status(403).json({ error: 'Company context required.' });
+
+    const subscription = db.subscriptions.find((s) => s.companyId === companyId) || {
+      plan: 'Free Employer',
+      planId: 'free',
+      status: 'active',
+      maxActiveJobs: 5,
+      billingActive: false
+    };
+    const paymentMethods = (db.paymentMethods || []).filter((m) => m.companyId === companyId);
+    const payments = (db.payments || [])
+      .filter((p) => p.companyId === companyId)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const gw = getGatewayConfig();
+
+    return res.json({
+      plans: SUBSCRIPTION_PLANS,
+      subscription,
+      paymentMethods,
+      payments,
+      gateway: { provider: gw.provider, mode: gw.mode, keyId: gw.keyId }
+    });
+  });
+
+  router.post('/api/employer/payment-methods', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    if (!companyId) return res.status(403).json({ error: 'Company context required.' });
+
+    const body = req.body || {};
+    const type = String(body.type || '').toLowerCase();
+    if (!['upi', 'card', 'netbanking', 'wallet'].includes(type)) {
+      return res.status(400).json({ error: 'Payment method type must be upi, card, netbanking, or wallet.' });
+    }
+
+    const record = {
+      id: platformDb.uid('pm'),
+      companyId,
+      userId: req.user.id,
+      type,
+      label: '',
+      brand: '',
+      last4: '',
+      expiryMonth: '',
+      expiryYear: '',
+      upiId: '',
+      provider: '',
+      isDefault: false,
+      createdAt: new Date().toISOString()
+    };
+
+    if (type === 'upi') {
+      const upiId = String(body.upiId || '').trim();
+      if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId)) {
+        return res.status(400).json({ error: 'Enter a valid UPI ID (e.g. company@okaxis).' });
+      }
+      record.upiId = upiId;
+      record.provider = 'UPI';
+      record.label = `UPI • ${upiId}`;
+    } else if (type === 'card') {
+      const last4 = String(body.last4 || '').replace(/\D/g, '');
+      const expMonth = String(body.expiryMonth || '').trim().padStart(2, '0');
+      const expYear = String(body.expiryYear || '').trim();
+      const brand = String(body.brand || 'Visa').trim();
+      if (last4.length !== 4) return res.status(400).json({ error: 'Provide only the last 4 digits of the card.' });
+      if (!/^(0[1-9]|1[0-2])$/.test(expMonth) || !/^\d{2,4}$/.test(expYear)) {
+        return res.status(400).json({ error: 'Provide a valid expiry month (01-12) and year.' });
+      }
+      record.brand = brand;
+      record.last4 = last4;
+      record.expiryMonth = expMonth;
+      record.expiryYear = expYear.slice(-2);
+      record.provider = brand;
+      record.label = `${brand} •••• ${last4} (${record.expiryMonth}/${record.expiryYear})`;
+    } else {
+      const provider = String(body.provider || '').trim();
+      if (!provider) return res.status(400).json({ error: 'Select or enter a bank / wallet provider.' });
+      record.provider = provider;
+      record.label = `${type === 'netbanking' ? 'NetBanking' : 'Wallet'} • ${provider}`;
+    }
+
+    db.paymentMethods = db.paymentMethods || [];
+    const companyMethods = db.paymentMethods.filter((m) => m.companyId === companyId);
+    const makeDefault = body.isDefault === true || companyMethods.length === 0;
+    if (makeDefault) {
+      companyMethods.forEach((m) => { m.isDefault = false; });
+      record.isDefault = true;
+    }
+
+    db.paymentMethods.push(record);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'payment_method.added',
+      targetType: 'payment_method',
+      targetId: record.id,
+      details: { companyId, type, label: record.label }
+    });
+    platformDb.saveDb();
+    return res.status(201).json({ paymentMethod: record });
+  });
+
+  router.patch('/api/employer/payment-methods/:id/default', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const methods = (db.paymentMethods || []).filter((m) => m.companyId === companyId);
+    const target = methods.find((m) => m.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'Payment method not found.' });
+    methods.forEach((m) => { m.isDefault = m.id === target.id; });
+    platformDb.saveDb();
+    return res.json({ paymentMethod: target });
+  });
+
+  router.delete('/api/employer/payment-methods/:id', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    db.paymentMethods = db.paymentMethods || [];
+    const idx = db.paymentMethods.findIndex((m) => m.id === req.params.id && m.companyId === companyId);
+    if (idx === -1) return res.status(404).json({ error: 'Payment method not found.' });
+    const [removed] = db.paymentMethods.splice(idx, 1);
+    if (removed.isDefault) {
+      const next = db.paymentMethods.find((m) => m.companyId === companyId);
+      if (next) next.isDefault = true;
+    }
+    platformDb.saveDb();
+    return res.json({ deleted: true });
+  });
+
+  router.post('/api/employer/billing/create-order', ...empAuth, async (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    if (!companyId) return res.status(403).json({ error: 'Company context required.' });
+
+    const planId = String(req.body?.planId || '').trim();
+    const planObj = SUBSCRIPTION_PLANS.find((p) => p.id === planId);
+    if (!planObj) return res.status(400).json({ error: 'Invalid subscription plan.' });
+
+    if (planObj.amountPaise === 0) {
+      const subscription = upsertCompanySubscription(db, companyId, planObj, false);
+      platformDb.saveDb();
+      return res.json({ freeSwitch: true, subscription });
+    }
+
+    const gw = getGatewayConfig();
+    let orderId = `order_sandbox_${crypto.randomBytes(6).toString('hex')}`;
+
+    if (gw.mode === 'live') {
+      try {
+        const auth = Buffer.from(`${gw.keyId}:${gw.keySecret}`).toString('base64');
+        const rpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: planObj.amountPaise,
+            currency: 'INR',
+            receipt: `rcpt_${companyId.slice(0, 12)}_${Date.now()}`,
+            notes: { companyId, planId: planObj.id, userId: req.user.id }
+          })
+        });
+        const rpData = await rpRes.json();
+        if (!rpRes.ok || !rpData.id) {
+          return res.status(502).json({ error: rpData?.error?.description || 'Failed to create Razorpay order.' });
+        }
+        orderId = rpData.id;
+      } catch (err) {
+        return res.status(502).json({ error: `Payment gateway error: ${err.message}` });
+      }
+    }
+
+    db.payments = db.payments || [];
+    const payment = {
+      id: platformDb.uid('pay'),
+      companyId,
+      userId: req.user.id,
+      planId: planObj.id,
+      planName: planObj.name,
+      amountPaise: planObj.amountPaise,
+      currency: 'INR',
+      gateway: gw.provider,
+      mode: gw.mode,
+      orderId,
+      paymentId: '',
+      invoiceId: '',
+      paymentMethodId: '',
+      methodSummary: '',
+      status: 'created',
+      createdAt: new Date().toISOString(),
+      paidAt: null
+    };
+    db.payments.push(payment);
+    platformDb.saveDb();
+
+    return res.status(201).json({
+      order: { id: orderId, amount: planObj.amountPaise, currency: 'INR', planId: planObj.id, planName: planObj.name },
+      gateway: { provider: gw.provider, mode: gw.mode, keyId: gw.keyId }
+    });
+  });
+
+  router.post('/api/employer/billing/verify-payment', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    if (!companyId) return res.status(403).json({ error: 'Company context required.' });
+
+    const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature, paymentMethodId, methodSummary } = req.body || {};
+    const targetOrderId = String(razorpay_order_id || orderId || '').trim();
+    if (!targetOrderId) return res.status(400).json({ error: 'orderId is required.' });
+
+    const payment = (db.payments || []).find((p) => p.orderId === targetOrderId && p.companyId === companyId);
+    if (!payment) return res.status(404).json({ error: 'Payment order not found.' });
+    if (payment.status === 'paid') {
+      const subscription = db.subscriptions.find((s) => s.companyId === companyId);
+      return res.json({ verified: true, payment, subscription });
+    }
+
+    const gw = getGatewayConfig();
+    if (payment.mode === 'live') {
+      if (!gw.keySecret || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({ error: 'Missing Razorpay signature verification fields.' });
+      }
+      const expectedSig = crypto
+        .createHmac('sha256', gw.keySecret)
+        .update(`${targetOrderId}|${razorpay_payment_id}`)
+        .digest('hex');
+      const sigBuf = Buffer.from(String(razorpay_signature));
+      const expBuf = Buffer.from(expectedSig);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        payment.status = 'failed';
+        platformDb.saveDb();
+        return res.status(400).json({ error: 'Payment signature verification failed.' });
+      }
+      payment.paymentId = String(razorpay_payment_id);
+      payment.methodSummary = String(methodSummary || 'Razorpay Checkout');
+    } else {
+      const savedMethod = (db.paymentMethods || []).find((m) => m.id === paymentMethodId && m.companyId === companyId);
+      payment.paymentId = `pay_sandbox_${crypto.randomBytes(6).toString('hex')}`;
+      payment.paymentMethodId = savedMethod ? savedMethod.id : '';
+      payment.methodSummary = savedMethod ? savedMethod.label : String(methodSummary || 'Sandbox Checkout');
+    }
+
+    const planObj = SUBSCRIPTION_PLANS.find((p) => p.id === payment.planId) || SUBSCRIPTION_PLANS[1];
+    payment.status = 'paid';
+    payment.paidAt = new Date().toISOString();
+    payment.invoiceId = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const subscription = upsertCompanySubscription(db, companyId, planObj, true);
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'subscription.upgraded',
+      targetType: 'subscription',
+      targetId: subscription.id,
+      details: { companyId, plan: planObj.name, amountPaise: payment.amountPaise, invoiceId: payment.invoiceId, mode: payment.mode }
+    });
+    const notif = platformDb.createNotification({
+      userId: req.user.id,
+      type: 'billing_paid',
+      title: 'Subscription Activated',
+      message: `${planObj.name} activated (${payment.invoiceId}).`
+    });
+    realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: notif });
+    platformDb.saveDb();
+
+    return res.json({ verified: true, payment, subscription });
+  });
+
   router.get('/api/employer/company', ...empAuth, (req, res) => {
     const db = platformDb.getDb();
     const companyId = getAuthorizedCompanyId(req.user);

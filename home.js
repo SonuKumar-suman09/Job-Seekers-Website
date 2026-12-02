@@ -942,6 +942,26 @@ function searchJobs() {
     }, 220);
 }
 
+async function triggerImmediateSearch() {
+    clearTimeout(searchTimeout);
+    visibleCount = PAGE_SIZE;
+    const btn = document.getElementById('searchJobsBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span>Searching...</span>';
+    }
+    try {
+        applyFiltersAndRender();
+        await fetchLiveJobsFromServer(true);
+        document.getElementById('jobsTitle')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-search" aria-hidden="true"></i> <span>Search Jobs</span>';
+        }
+    }
+}
+
 function updateCategoryButtonsUI() {
     const counts = {};
     liveJobsCatalog.forEach((j) => {
@@ -1650,6 +1670,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('titleSearch')?.addEventListener('input', searchJobs);
+    document.getElementById('titleSearch')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            triggerImmediateSearch();
+        }
+    });
+    document.getElementById('searchJobsBtn')?.addEventListener('click', triggerImmediateSearch);
     document.getElementById('sortBy')?.addEventListener('change', searchJobs);
     document.getElementById('loadLiveJobsBtn')?.addEventListener('click', () => fetchLiveJobsFromServer(true));
     document.getElementById('detectLocationBtn')?.addEventListener('click', detectUserLocation);

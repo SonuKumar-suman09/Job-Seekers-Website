@@ -228,6 +228,8 @@ function createEmptyDb() {
     conversations: [],
     messages: [],
     subscriptions: [],
+    paymentMethods: [],
+    payments: [],
     jobReports: [],
     loginHistory: [],
     passwordResets: [],

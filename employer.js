@@ -72,7 +72,7 @@ async function loadEmployerDashboard() {
     set('cmpAbout', c.about);
   }
 
-  await Promise.all([loadCompanyJobs(), loadKanbanAts(), loadInterviews(), loadAssessments(), loadConversations(), loadTeam()]);
+  await Promise.all([loadCompanyJobs(), loadKanbanAts(), loadInterviews(), loadAssessments(), loadConversations(), loadTeam(), loadBillingData()]);
 }
 
 async function loadCompanyJobs() {
@@ -308,6 +308,239 @@ document.getElementById('empMsgStartForm').addEventListener('submit', async (e) 
   });
   e.target.reset();
   loadConversations();
+});
+
+// ====== EMPLOYER BILLING & PAYMENT METHODS ======
+let billingCache = { plans: [], subscription: null, paymentMethods: [], payments: [], gateway: { mode: 'sandbox' } };
+let pendingCheckoutOrder = null;
+
+function showBillingAlert(msg, isError = false) {
+  const el = document.getElementById('empBillingAlert');
+  if (!el) return;
+  el.className = `p-3 rounded-xl text-xs font-semibold border ${isError ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function loadRazorpayScript() {
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+}
+
+async function loadBillingData() {
+  const res = await fetch('/api/employer/billing');
+  if (!res.ok) return;
+  billingCache = await res.json();
+  const sub = billingCache.subscription || { plan: 'Free Employer', planId: 'free', maxActiveJobs: 5 };
+  const gw = billingCache.gateway || { mode: 'sandbox' };
+
+  const planEl = document.getElementById('empCurrentPlan');
+  const quotaEl = document.getElementById('empPlanQuotaText');
+  const gwBadge = document.getElementById('empGatewayBadge');
+  if (planEl) planEl.textContent = sub.plan || 'Free Employer';
+  if (quotaEl) quotaEl.textContent = sub.maxActiveJobs >= 999 ? 'Unlimited active jobs' : `Up to ${sub.maxActiveJobs || 5} active jobs`;
+  if (gwBadge) {
+    gwBadge.textContent = gw.mode === 'live' ? 'Razorpay Live' : 'Razorpay Sandbox';
+    gwBadge.className = `px-3 py-1 rounded-full text-[11px] font-bold ${gw.mode === 'live' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
+  }
+
+  const plansGrid = document.getElementById('empPlansGrid');
+  if (plansGrid) {
+    plansGrid.innerHTML = (billingCache.plans || []).map((p) => {
+      const isCurrent = (sub.planId || '').toLowerCase() === p.id || sub.plan === p.name;
+      return `
+        <div class="p-4 rounded-xl border-2 ${isCurrent ? 'border-blue-600 bg-blue-50/40' : 'border-slate-200'} flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-extrabold text-slate-900">${esc(p.name)}</h3>
+              ${isCurrent ? '<span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">Active</span>' : ''}
+            </div>
+            <p class="text-lg font-extrabold text-slate-900 mt-1">${p.priceInr === 0 ? 'Free' : `₹${p.priceInr.toLocaleString('en-IN')}<span class="text-[11px] font-normal text-slate-500">/mo</span>`}</p>
+            <p class="mt-1 text-slate-600">${esc(p.description)}</p>
+          </div>
+          <button type="button" data-select-plan="${esc(p.id)}" ${isCurrent ? 'disabled' : ''}
+            class="w-full py-2 rounded-xl font-bold text-xs ${isCurrent ? 'bg-slate-200 text-slate-500 cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white'}">
+            ${isCurrent ? 'Current Plan' : p.priceInr === 0 ? 'Switch to Free' : `Upgrade • ₹${p.priceInr.toLocaleString('en-IN')}`}
+          </button>
+        </div>
+      `;
+    }).join('');
+    plansGrid.querySelectorAll('[data-select-plan]').forEach((btn) => {
+      btn.addEventListener('click', () => startPlanCheckout(btn.getAttribute('data-select-plan')));
+    });
+  }
+
+  const pmHost = document.getElementById('empPaymentMethodsList');
+  if (pmHost) {
+    const methods = billingCache.paymentMethods || [];
+    if (!methods.length) {
+      pmHost.innerHTML = '<p class="text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-xl">No payment methods saved yet. Add UPI, Card, NetBanking, or Wallet on the right.</p>';
+    } else {
+      pmHost.innerHTML = methods.map((m) => `
+        <div class="p-3 rounded-xl border ${m.isDefault ? 'border-blue-500 bg-blue-50/30' : 'border-slate-200'} flex items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-slate-900">${esc(m.label)} ${m.isDefault ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px]">Default</span>' : ''}</p>
+            <p class="text-[11px] text-slate-500 uppercase">${esc(m.type)}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${!m.isDefault ? `<button type="button" data-default-pm="${esc(m.id)}" class="text-blue-600 font-semibold hover:underline">Set Default</button>` : ''}
+            <button type="button" data-del-pm="${esc(m.id)}" class="text-rose-600 font-semibold hover:underline">Remove</button>
+          </div>
+        </div>
+      `).join('');
+      pmHost.querySelectorAll('[data-default-pm]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          await fetch(`/api/employer/payment-methods/${encodeURIComponent(b.getAttribute('data-default-pm'))}/default`, { method: 'PATCH' });
+          loadBillingData();
+        });
+      });
+      pmHost.querySelectorAll('[data-del-pm]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          await fetch(`/api/employer/payment-methods/${encodeURIComponent(b.getAttribute('data-del-pm'))}`, { method: 'DELETE' });
+          loadBillingData();
+        });
+      });
+    }
+  }
+
+  const histHost = document.getElementById('empPaymentsHistory');
+  if (histHost) {
+    const pays = billingCache.payments || [];
+    if (!pays.length) {
+      histHost.innerHTML = '<p class="text-slate-500">No transactions recorded yet.</p>';
+    } else {
+      histHost.innerHTML = pays.map((p) => `
+        <div class="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-slate-900">${esc(p.planName)} ${p.invoiceId ? `• <code class="text-blue-600">${esc(p.invoiceId)}</code>` : ''}</p>
+            <p class="text-[11px] text-slate-500">${new Date(p.createdAt).toLocaleString('en-IN')} • ${esc(p.methodSummary || p.mode)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-slate-900">₹${Math.round((p.amountPaise || 0) / 100).toLocaleString('en-IN')}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${p.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : p.status === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${esc(p.status)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+async function startPlanCheckout(planId) {
+  const res = await fetch('/api/employer/billing/create-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showBillingAlert(data.error || 'Could not initiate checkout.', true);
+  if (data.freeSwitch) {
+    showBillingAlert('Switched to Free Employer plan.');
+    return loadBillingData();
+  }
+
+  const order = data.order;
+  const gw = data.gateway || { mode: 'sandbox' };
+  if (gw.mode === 'live' && gw.keyId) {
+    const loaded = await loadRazorpayScript();
+    if (!loaded || !window.Razorpay) {
+      return showBillingAlert('Could not load Razorpay Checkout script.', true);
+    }
+    const rzp = new window.Razorpay({
+      key: gw.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      name: 'CareerHub',
+      description: order.planName,
+      order_id: order.id,
+      handler: async (resp) => {
+        const vRes = await fetch('/api/employer/billing/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(resp)
+        });
+        const vData = await vRes.json().catch(() => ({}));
+        if (!vRes.ok) return showBillingAlert(vData.error || 'Verification failed.', true);
+        showBillingAlert(`${order.planName} activated! Invoice ${vData.payment?.invoiceId || ''}`);
+        loadBillingData();
+      }
+    });
+    rzp.open();
+    return;
+  }
+
+  pendingCheckoutOrder = order;
+  document.getElementById('sbPlanName').textContent = order.planName;
+  document.getElementById('sbPlanAmount').textContent = `₹${Math.round(order.amount / 100).toLocaleString('en-IN')}`;
+  const sel = document.getElementById('sbMethodSelect');
+  const methods = billingCache.paymentMethods || [];
+  sel.innerHTML = methods.length
+    ? methods.map((m) => `<option value="${esc(m.id)}" ${m.isDefault ? 'selected' : ''}>${esc(m.label)}</option>`).join('')
+    : '<option value="">Sandbox UPI (demo@upi)</option>';
+  document.getElementById('empSandboxModal').classList.remove('hidden');
+}
+
+document.getElementById('pmType')?.addEventListener('change', (e) => {
+  const t = e.target.value;
+  document.getElementById('pmUpiFields').classList.toggle('hidden', t !== 'upi');
+  document.getElementById('pmCardFields').classList.toggle('hidden', t !== 'card');
+  document.getElementById('pmProviderFields').classList.toggle('hidden', t !== 'netbanking' && t !== 'wallet');
+});
+
+document.getElementById('empAddPmForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const type = document.getElementById('pmType').value;
+  const payload = {
+    type,
+    upiId: document.getElementById('pmUpiId').value,
+    brand: document.getElementById('pmCardBrand').value,
+    last4: document.getElementById('pmCardLast4').value,
+    expiryMonth: document.getElementById('pmCardExpMonth').value,
+    expiryYear: document.getElementById('pmCardExpYear').value,
+    provider: document.getElementById('pmProviderName').value,
+    isDefault: document.getElementById('pmIsDefault').checked
+  };
+  const res = await fetch('/api/employer/payment-methods', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showBillingAlert(data.error || 'Could not save payment method.', true);
+  e.target.reset();
+  document.getElementById('pmType').dispatchEvent(new Event('change'));
+  showBillingAlert(`Saved ${data.paymentMethod.label}`);
+  loadBillingData();
+});
+
+const closeSbModal = () => {
+  pendingCheckoutOrder = null;
+  document.getElementById('empSandboxModal')?.classList.add('hidden');
+};
+document.getElementById('sbCloseBtn')?.addEventListener('click', closeSbModal);
+document.getElementById('sbCancelBtn')?.addEventListener('click', closeSbModal);
+document.getElementById('sbPayBtn')?.addEventListener('click', async () => {
+  if (!pendingCheckoutOrder) return;
+  const methodId = document.getElementById('sbMethodSelect').value;
+  const res = await fetch('/api/employer/billing/verify-payment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      orderId: pendingCheckoutOrder.id,
+      paymentMethodId: methodId,
+      methodSummary: methodId ? undefined : 'Sandbox UPI (demo@upi)'
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  closeSbModal();
+  if (!res.ok) return showBillingAlert(data.error || 'Payment verification failed.', true);
+  showBillingAlert(`${data.subscription?.plan || 'Plan'} activated! Invoice ${data.payment?.invoiceId || ''}`);
+  loadBillingData();
 });
 
 document.addEventListener('DOMContentLoaded', loadEmployerDashboard);
