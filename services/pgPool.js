@@ -2,9 +2,13 @@ const { Pool } = require('pg');
 
 let pool = null;
 
+function cleanEnvValue(val) {
+  return String(val || '').trim().replace(/^['"]|['"]$/g, '');
+}
+
 function isConfigured() {
-  const url = String(process.env.DATABASE_URL || '').trim();
-  const driver = String(process.env.DB_DRIVER || '').trim().toLowerCase();
+  const url = cleanEnvValue(process.env.DATABASE_URL);
+  const driver = cleanEnvValue(process.env.DB_DRIVER).toLowerCase();
   if (driver === 'json') return false;
   return Boolean(url);
 }
@@ -13,9 +17,9 @@ function getPool() {
   if (!isConfigured()) return null;
   if (pool) return pool;
 
-  const url = String(process.env.DATABASE_URL).trim();
+  const url = cleanEnvValue(process.env.DATABASE_URL);
   const useSsl =
-    String(process.env.PGSSL || '').toLowerCase() === 'true' ||
+    cleanEnvValue(process.env.PGSSL).toLowerCase() === 'true' ||
     /sslmode=require/i.test(url) ||
     Boolean(process.env.VERCEL);
 
@@ -87,3 +91,4 @@ module.exports = {
   healthCheck,
   closePool
 };
+
