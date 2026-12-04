@@ -1574,6 +1574,12 @@ app.use(express.static(__dirname, {
   }
 }));
 
+app.get('/favicon.ico', (req, res) => {
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="g" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#g)"/><path d="M25.5 14.5A8 8 0 1 0 25.5 25.5" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><path d="M21 20H29M29 20L26 17M29 20L26 23" fill="none" stroke="#A5F3FC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+});
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });

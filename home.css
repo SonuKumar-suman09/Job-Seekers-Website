@@ -221,6 +221,10 @@ p {
     font-weight: 400;
 }
 
+footer p {
+    color: #CBD5E1;
+}
+
 /* ====== BUTTONS - MODERN DESIGN ====== */
 button, .btn {
     font-family: inherit;

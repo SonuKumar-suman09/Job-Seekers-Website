@@ -64,9 +64,18 @@ function injectThemeStyles() {
         body, nav, section, article, input, select, textarea {
             transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
         }
+        html.dark .text-blue-600 { color: #60A5FA !important; }
         html.dark .text-blue-700 { color: #93c5fd !important; }
+        html.dark .text-indigo-700 { color: #a5b4fc !important; }
         html.dark .text-purple-700 { color: #d8b4fe !important; }
         html.dark .text-emerald-700 { color: #6ee7b7 !important; }
+        html.dark .text-rose-600,
+        html.dark .text-red-600 { color: #FDA4AF !important; }
+        html.dark .bg-red-100,
+        html.dark .bg-rose-100 {
+            background-color: rgba(239, 68, 68, 0.2) !important;
+            color: #FECACA !important;
+        }
         html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.35) !important; }
         html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
         html.dark {
@@ -97,10 +106,12 @@ function injectThemeStyles() {
         html.dark ::-webkit-scrollbar-thumb:hover {
             background: #3978F6;
         }
-        html.dark nav {
+        html.dark nav,
+        html.dark header {
             background-color: rgba(11, 19, 43, 0.96) !important;
             backdrop-filter: blur(12px);
             color: #F8FAFC !important;
+            border-color: #263653 !important;
         }
         html.dark .bg-white,
         html.dark .bg-white\\/90,
@@ -152,13 +163,16 @@ function injectThemeStyles() {
         html.dark nav a {
             color: #CBD5E1 !important;
         }
+        html.dark nav a.text-white {
+            color: #FFFFFF !important;
+        }
         html.dark nav a:hover {
             color: #ffffff !important;
             background-color: rgba(255, 255, 255, 0.08) !important;
         }
         html.dark nav a[aria-current="page"] {
-            background-color: rgba(57, 120, 246, 0.22) !important;
-            color: #60a5fa !important;
+            background-color: rgba(57, 120, 246, 0.28) !important;
+            color: #FFFFFF !important;
         }
         html.dark .bg-slate-200 {
             background-color: #263653 !important;
@@ -234,7 +248,7 @@ function injectThemeStyles() {
             color: #CBD5E1 !important;
         }
         html.dark .text-slate-600 {
-            color: #A7B4CC !important;
+            color: #CBD5E1 !important;
         }
         html.dark .text-slate-500,
         html.dark .text-slate-400 {
