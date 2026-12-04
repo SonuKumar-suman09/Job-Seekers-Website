@@ -35,8 +35,8 @@ document.addEventListener('click', (e) => {
         !e.target.closest('.login-panel') &&
         !e.target.closest('#search-btn') &&
         !e.target.closest('#login-btn')) {
-        searchPanel.classList.remove('active');
-        loginPanel.classList.remove('active');
+        if (searchPanel) searchPanel.classList.remove('active');
+        if (loginPanel) loginPanel.classList.remove('active');
     }
 });
 
