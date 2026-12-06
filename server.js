@@ -7,6 +7,7 @@ const platformDb = require('./services/platformDb');
 const realtimeHub = require('./services/realtimeHub');
 const pgPool = require('./services/pgPool');
 const pgSyncBridge = require('./services/pgSyncBridge');
+const emailScheduler = require('./services/emailScheduler');
 const createMarketplaceRouter = require('./routes/marketplaceRoutes');
 
 // Load local .env file if present (Node 20.12+ / 24+)
@@ -345,7 +346,11 @@ app.post('/api/auth/google', async (req, res) => {
   try {
     const credential = req.body && req.body.credential;
     const profile = await verifyGoogleIdToken(credential, GOOGLE_CLIENT_ID);
+    const isNewGoogleUser = !(platformDb.findUserById(profile.sub) || platformDb.findUserByEmail(profile.email));
     const dbUser = platformDb.upsertGoogleUser(profile);
+    if (isNewGoogleUser) {
+      emailScheduler.scheduleWelcomeEmail(dbUser).catch(() => {});
+    }
     const nowSeconds = Math.floor(Date.now() / 1000);
     const sessionPayload = {
       sub: dbUser.id,
@@ -393,6 +398,7 @@ app.post('/api/auth/register', (req, res) => {
   try {
     const { name, email, password, phone, role, companyId, companyName } = req.body || {};
     const user = platformDb.registerLocalUser({ name, email, password, phone, role, companyId, companyName });
+    emailScheduler.scheduleWelcomeEmail(user).catch(() => {});
     const nowSeconds = Math.floor(Date.now() / 1000);
     const sessionPayload = {
       sub: user.id,
@@ -1600,6 +1606,7 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
   const PORT = process.env.PORT || 8000;
   pgSyncBridge.bootstrapPostgres(platformDb, companyStore).catch(() => {});
+  emailScheduler.startScheduler();
   const server = app.listen(PORT, () => {
     console.log(`CareerHub server running at http://localhost:${PORT}`);
     if (!IS_GOOGLE_CONFIGURED) {
@@ -1609,6 +1616,7 @@ if (require.main === module) {
 
   const gracefulShutdown = async (signal) => {
     console.log(`[CareerHub] Received ${signal}. Shutting down gracefully...`);
+    emailScheduler.stopScheduler();
     const forceTimer = setTimeout(() => {
       console.error('[CareerHub] Forced shutdown after 10s timeout.');
       process.exit(1);

@@ -238,7 +238,10 @@ function createEmptyDb() {
     adminAnnouncements: [],
     savedJobs: [],
     recruiters: [],
-    auditLogs: []
+    auditLogs: [],
+    scheduledEmails: [],
+    userFeedback: [],
+    emailActivityLogs: []
   };
 }
 

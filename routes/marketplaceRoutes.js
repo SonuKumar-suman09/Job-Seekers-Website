@@ -6,6 +6,7 @@ const realtimeHub = require('../services/realtimeHub');
 const aiEngine = require('../services/aiEngine');
 const companyStore = require('../services/companyStore');
 const razorpayService = require('../services/razorpayService');
+const emailScheduler = require('../services/emailScheduler');
 
 function slugify(text) {
   return String(text || '')
@@ -22,6 +23,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     try {
       const { name, email, phone, password, college, graduationYear, skills } = req.body || {};
       const user = platformDb.registerLocalUser({ name, email, password, phone, role: 'candidate' });
+      emailScheduler.scheduleWelcomeEmail(user).catch(() => {});
       const skillsList = Array.isArray(skills)
         ? skills
         : String(skills || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -72,6 +74,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         companyId,
         companyName
       });
+      emailScheduler.scheduleWelcomeEmail(user).catch(() => {});
       user.designation = String(designation || 'Employer Owner').trim();
 
       const now = new Date().toISOString();
@@ -147,6 +150,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         companyId,
         companyName
       });
+      emailScheduler.scheduleWelcomeEmail(user).catch(() => {});
       const now = new Date().toISOString();
       if (!existingCompany) {
         db.employerCompanies.unshift({
@@ -2163,6 +2167,62 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const profile = platformDb.getProfile(req.user.id);
     const jobs = platformDb.listInternalJobs();
     return res.json(aiEngine.buildCareerCopilotSuggestions(profile, jobs));
+  });
+
+  // ====== PERSONALIZED WELCOME FEEDBACK & ADMIN EMAIL SCHEDULER ======
+  router.get('/api/feedback/verify', (req, res) => {
+    const token = String(req.query.token || '').trim();
+    const verified = emailScheduler.verifyFeedbackToken(token);
+    if (!verified) {
+      return res.status(400).json({ valid: false, error: 'Feedback link is invalid or expired.' });
+    }
+    const user = platformDb.findUserById(verified.uid);
+    return res.json({
+      valid: true,
+      userName: user?.name || 'there'
+    });
+  });
+
+  router.post('/api/feedback', async (req, res) => {
+    try {
+      const { token, rating, liked, improvement, comment } = req.body || {};
+      const record = await emailScheduler.submitFeedback({ token, rating, liked, improvement, comment });
+      return res.status(201).json({
+        ok: true,
+        feedbackId: record.id,
+        message: 'Thank you for sharing your feedback!'
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Could not submit feedback.' });
+    }
+  });
+
+  router.get('/api/admin/email-scheduler', requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const data = await emailScheduler.getAdminOverview();
+      return res.json(data);
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to load email scheduler.' });
+    }
+  });
+
+  router.post('/api/admin/email-scheduler/run', requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const summary = await emailScheduler.processDueEmails();
+      return res.json({ ok: true, summary });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Scheduler run failed.' });
+    }
+  });
+
+  router.post('/api/admin/email-scheduler/:id/cancel', requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const updated = await emailScheduler.cancelScheduledEmail(req.params.id);
+      if (!updated) return res.status(404).json({ error: 'Scheduled email not found.' });
+      return res.json({ ok: true, email: updated });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Could not cancel scheduled email.' });
+    }
   });
 
   // Public company profile route (/companies/:slug)

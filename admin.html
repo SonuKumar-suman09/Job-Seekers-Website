@@ -84,6 +84,7 @@
         <button type="button" data-asec="reports" data-perm="manage_reports" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-flag w-4"></i> <span>Reports &amp; Complaints</span></button>
         <button type="button" data-asec="analytics" data-perm="view_analytics" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-chart-bar w-4"></i> <span>Analytics &amp; CSV</span></button>
         <button type="button" data-asec="notifications" data-perm="send_notifications" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-bullhorn w-4"></i> <span>Notifications</span></button>
+        <button type="button" data-asec="emails" data-perm="send_notifications" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-envelope-open-text w-4"></i> <span>Email &amp; Feedback</span></button>
         <button type="button" data-asec="audit" data-perm="view_audit" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-history w-4"></i> <span>Audit Logs</span></button>
         <button type="button" data-asec="settings" data-perm="manage_settings" class="w-full text-left px-3 py-2 rounded-xl text-[#A7B4CC] hover:bg-[#14213D] hover:text-white flex items-center gap-2"><i class="fas fa-cogs w-4"></i> <span>Platform Settings</span></button>
       </div>
@@ -253,6 +254,39 @@
           <button type="submit" class="sm:col-span-3 py-2 rounded-lg bg-[#3978F6] hover:bg-[#2563EB] text-white font-bold">Send Platform Notification</button>
         </form>
         <div id="admAnnouncementsList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- 12b. Email Scheduler & User Feedback -->
+      <section data-apanel="emails" class="hidden space-y-6">
+        <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-[#F8FAFC]">Automated Welcome Email &amp; Feedback Scheduler</h2>
+              <p class="text-xs text-[#A7B4CC] mt-0.5">Delivers personalized welcome &amp; experience-check emails 48–72 hours after registration.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <button type="button" onclick="loadEmailSchedulerPanel()" class="px-3.5 py-2 rounded-xl bg-[#14213D] border border-[#263653] text-[#F8FAFC] hover:border-[#3978F6]">Refresh</button>
+              <button type="button" onclick="runEmailSchedulerNow()" class="px-3.5 py-2 rounded-xl bg-[#3978F6] hover:bg-[#2563EB] text-white">Process Due Emails Now</button>
+            </div>
+          </div>
+          <div id="admEmailStats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-[#F8FAFC]">Scheduled Welcome Emails</h3>
+            <div id="admEmailQueue" class="space-y-2 text-xs max-h-[380px] overflow-y-auto"></div>
+          </div>
+          <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-[#F8FAFC]">Collected User Feedback</h3>
+            <div id="admFeedbackList" class="space-y-2 text-xs max-h-[380px] overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="bg-[#101B33] rounded-2xl border border-[#263653] p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-[#F8FAFC]">Email Activity Logs</h3>
+          <div id="admEmailLogs" class="space-y-1.5 text-xs max-h-[240px] overflow-y-auto"></div>
+        </div>
       </section>
 
       <!-- 13. Audit Logs -->

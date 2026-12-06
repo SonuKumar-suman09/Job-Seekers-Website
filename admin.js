@@ -591,8 +591,100 @@ document.getElementById('admStaffForm')?.addEventListener('submit', async (e) =>
   loadAdmin();
 });
 
+async function loadEmailSchedulerPanel() {
+  const statsEl = document.getElementById('admEmailStats');
+  const queueEl = document.getElementById('admEmailQueue');
+  const fbEl = document.getElementById('admFeedbackList');
+  const logsEl = document.getElementById('admEmailLogs');
+  if (!statsEl || !queueEl || !fbEl || !logsEl) return;
+
+  const res = await fetch('/api/admin/email-scheduler');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return;
+
+  const s = data.stats || {};
+  const cards = [
+    ['Total Scheduled', s.total ?? 0, 'text-[#F8FAFC]'],
+    ['Pending', s.pending ?? 0, 'text-[#F59E0B]'],
+    ['Sent', s.sent ?? 0, 'text-[#10B981]'],
+    ['Failed', s.failed ?? 0, 'text-[#EF4444]'],
+    ['Feedback', s.feedbackCount ?? 0, 'text-[#3978F6]'],
+    ['Avg Rating', s.avgRating ? `${s.avgRating} ★` : '—', 'text-[#F59E0B]']
+  ];
+  statsEl.innerHTML = cards.map(([k, v, cls]) => `
+    <div class="p-3 rounded-xl bg-[#14213D] border border-[#263653]">
+      <p class="text-[11px] text-[#A7B4CC]">${k}</p>
+      <p class="text-lg font-extrabold ${cls} mt-0.5">${v}</p>
+    </div>
+  `).join('');
+
+  const badgeCls = (st) => {
+    if (st === 'sent') return 'bg-[#10B981]/15 text-[#10B981]';
+    if (st === 'failed') return 'bg-[#EF4444]/15 text-[#EF4444]';
+    if (st === 'cancelled') return 'bg-slate-500/20 text-[#A7B4CC]';
+    if (st === 'processing') return 'bg-[#3978F6]/20 text-[#93C5FD]';
+    return 'bg-[#F59E0B]/15 text-[#F59E0B]';
+  };
+
+  queueEl.innerHTML = (data.emails || []).map((em) => `
+    <div class="p-3 rounded-xl bg-[#14213D] border border-[#263653] flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="font-bold text-[#F8FAFC] truncate">${esc(em.recipient_name || 'User')} <span class="font-normal text-[#A7B4CC]">(${esc(em.recipient_email)})</span></p>
+        <p class="text-[11px] text-[#A7B4CC] mt-0.5">Scheduled: ${new Date(em.scheduled_at).toLocaleString()} ${em.sent_at ? `• Sent: ${new Date(em.sent_at).toLocaleString()}` : ''}</p>
+        ${em.retry_count ? `<p class="text-[10px] text-[#F59E0B]">Retries: ${em.retry_count}/${em.max_retries || 3}</p>` : ''}
+        ${em.last_error ? `<p class="text-[10px] text-[#EF4444] mt-0.5">${esc(em.last_error)}</p>` : ''}
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeCls(em.status)}">${esc(em.status)}</span>
+        ${(em.status === 'pending' || em.status === 'failed') ? `<button type="button" onclick="cancelScheduledEmail('${esc(em.id)}')" class="px-2 py-1 rounded bg-[#0B152A] border border-[#263653] text-[#A7B4CC] hover:text-white text-[10px]">Cancel</button>` : ''}
+      </div>
+    </div>
+  `).join('') || '<p class="text-[#8291AA]">No scheduled welcome emails yet.</p>';
+
+  fbEl.innerHTML = (data.feedback || []).map((f) => `
+    <div class="p-3 rounded-xl bg-[#14213D] border border-[#263653] space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-bold text-[#F8FAFC]">${esc(f.user_name || 'User')}</span>
+        <span class="text-[#F59E0B] font-extrabold">${'★'.repeat(Number(f.rating || 0))}${'☆'.repeat(5 - Number(f.rating || 0))} (${f.rating}/5)</span>
+      </div>
+      ${f.liked ? `<p class="text-[11px] text-[#CBD5E1]"><strong>Liked:</strong> ${esc(f.liked)}</p>` : ''}
+      ${f.improvement ? `<p class="text-[11px] text-[#CBD5E1]"><strong>Improve:</strong> ${esc(f.improvement)}</p>` : ''}
+      ${f.comment ? `<p class="text-[11px] text-[#A7B4CC]">${esc(f.comment)}</p>` : ''}
+      <p class="text-[10px] text-[#8291AA]">${new Date(f.created_at).toLocaleString()}</p>
+    </div>
+  `).join('') || '<p class="text-[#8291AA]">No user feedback submitted yet.</p>';
+
+  logsEl.innerHTML = (data.logs || []).map((l) => `
+    <div class="p-2 rounded-lg bg-[#14213D] border border-[#263653] flex items-center justify-between gap-2">
+      <span><strong class="text-[#93C5FD]">${esc(l.event)}</strong> • ${esc(l.scheduled_email_id)} ${l.details ? `— <span class="text-[#A7B4CC]">${esc(l.details)}</span>` : ''}</span>
+      <span class="text-[10px] text-[#8291AA] shrink-0">${new Date(l.created_at).toLocaleString()}</span>
+    </div>
+  `).join('') || '<p class="text-[#8291AA]">No email activity logs yet.</p>';
+}
+window.loadEmailSchedulerPanel = loadEmailSchedulerPanel;
+
+async function runEmailSchedulerNow() {
+  const res = await fetch('/api/admin/email-scheduler/run', { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showAdmToast(data.error || 'Failed to run scheduler', 'error');
+  const s = data.summary || {};
+  showAdmToast(`Processed ${s.processed || 0} email(s): ${s.sent || 0} sent, ${s.retried || 0} retried`);
+  loadEmailSchedulerPanel();
+}
+window.runEmailSchedulerNow = runEmailSchedulerNow;
+
+async function cancelScheduledEmail(id) {
+  const res = await fetch(`/api/admin/email-scheduler/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  if (res.ok) {
+    showAdmToast('Scheduled email cancelled');
+    loadEmailSchedulerPanel();
+  }
+}
+window.cancelScheduledEmail = cancelScheduledEmail;
+
 document.addEventListener('DOMContentLoaded', () => {
   const sec = new URLSearchParams(window.location.search).get('sec');
   if (sec) switchAdminTab(sec);
   loadAdmin();
+  loadEmailSchedulerPanel();
 });

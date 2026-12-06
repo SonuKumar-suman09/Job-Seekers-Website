@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "express": "^5.2.1",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "razorpay": "^2.9.8"
   }
