@@ -205,21 +205,47 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     }
   });
 
-  router.post('/api/auth/forgot-password', (req, res) => {
+  router.post('/api/auth/forgot-password', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
+    const genericMsg = 'If an account exists for that email address, a password reset link has been sent.';
+    if (!email || !email.includes('@')) {
+      return res.json({ ok: true, message: genericMsg });
+    }
     const user = platformDb.findUserByEmail(email);
     if (!user) {
-      return res.json({ ok: true, message: 'If that email exists, a reset token has been generated.' });
+      return res.json({ ok: true, message: genericMsg });
     }
     const db = platformDb.getDb();
-    const token = crypto.randomBytes(16).toString('hex');
+    const token = crypto.randomBytes(24).toString('hex');
+    db.passwordResets = (db.passwordResets || []).filter((r) => r.userId !== user.id);
     db.passwordResets.unshift({
       token,
       userId: user.id,
       expiresAt: Date.now() + 30 * 60 * 1000
     });
     platformDb.saveDb();
-    return res.json({ ok: true, message: 'If that email exists, a reset token has been generated.' });
+
+    const baseUrl = String(process.env.APP_URL || `http://localhost:${process.env.PORT || 8000}`).replace(/\/$/, '');
+    const resetUrl = `${baseUrl}/reset-password.html?token=${encodeURIComponent(token)}`;
+    const smtpHost = String(process.env.SMTP_HOST || '').trim();
+    const smtpUser = String(process.env.SMTP_USER || '').trim();
+    const smtpPass = String(process.env.SMTP_PASS || '').trim();
+    if (smtpHost && smtpUser && smtpPass) {
+      try {
+        const nodemailer = require('nodemailer');
+        const port = Number(process.env.SMTP_PORT || 587);
+        const tx = nodemailer.createTransport({ host: smtpHost, port, secure: port === 465, auth: { user: smtpUser, pass: smtpPass } });
+        await tx.sendMail({
+          from: `"CareerHub Security" <${String(process.env.SMTP_FROM || smtpUser).trim()}>`,
+          to: user.email,
+          subject: 'Reset your CareerHub password',
+          text: `Hi ${user.name || 'there'},\n\nUse this link within 30 minutes to reset your CareerHub password:\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`
+        });
+      } catch (err) {
+        console.warn('[PasswordReset] SMTP delivery warning:', err.message);
+      }
+    }
+    return res.json({ ok: true, message: genericMsg });
   });
 
   router.post('/api/auth/reset-password', (req, res) => {

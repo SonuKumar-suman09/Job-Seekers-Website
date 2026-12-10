@@ -432,7 +432,8 @@ app.post('/api/auth/register', (req, res) => {
   }
 });
 
-function issueSessionForUser(req, res, user, provider = 'local') {
+function issueSessionForUser(req, res, user, provider = 'local', ttlOverrideSeconds = null) {
+  const ttlSeconds = Number(ttlOverrideSeconds) > 0 ? Number(ttlOverrideSeconds) : SESSION_TTL_SECONDS;
   const nowSeconds = Math.floor(Date.now() / 1000);
   const sessionPayload = {
     sub: user.id,
@@ -443,10 +444,10 @@ function issueSessionForUser(req, res, user, provider = 'local') {
     companyId: user.companyId || null,
     provider,
     iat: nowSeconds,
-    exp: nowSeconds + SESSION_TTL_SECONDS
+    exp: nowSeconds + ttlSeconds
   };
   const token = signSession(sessionPayload);
-  setSessionCookie(req, res, token, SESSION_TTL_SECONDS);
+  setSessionCookie(req, res, token, ttlSeconds);
   return {
     id: user.id,
     sub: user.id,
@@ -462,7 +463,7 @@ function issueSessionForUser(req, res, user, provider = 'local') {
 
 app.post('/api/auth/login', (req, res) => {
   try {
-    const { email, password } = req.body || {};
+    const { email, password, rememberMe } = req.body || {};
     const user = platformDb.authenticateLocalUser(email, password);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -470,7 +471,8 @@ app.post('/api/auth/login', (req, res) => {
     const db = platformDb.getDb();
     db.loginHistory.unshift({ id: platformDb.uid('log'), user_id: user.id, ip: req.ip, createdAt: new Date().toISOString() });
     platformDb.saveDb();
-    const sessionUser = issueSessionForUser(req, res, user, 'local');
+    const ttlSeconds = rememberMe ? 30 * 24 * 3600 : 24 * 3600;
+    const sessionUser = issueSessionForUser(req, res, user, 'local', ttlSeconds);
     return res.json({ authenticated: true, user: sessionUser });
   } catch (err) {
     const code = err.code === 'ACCOUNT_SUSPENDED' ? 403 : 401;

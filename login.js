@@ -1,4 +1,4 @@
-// Login page controller — supports Google Sign-In and local email/password login via /api/auth/login
+// Login page controller — supports local email/password login (with Remember Me) and server-verified Google Sign-In
 
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
@@ -14,28 +14,62 @@ document.addEventListener('DOMContentLoaded', () => {
     buttonText: 'signin_with'
   });
 
+  // Show/Hide Password toggle
+  const passInput = document.getElementById('password');
+  const toggleBtn = document.getElementById('toggleLoginPass');
+  if (passInput && toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const showing = passInput.type === 'text';
+      passInput.type = showing ? 'password' : 'text';
+      toggleBtn.setAttribute('aria-pressed', String(!showing));
+      toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      toggleBtn.innerHTML = `<i class="fas ${showing ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i>`;
+    });
+  }
+
   const loginForm = document.getElementById('loginForm');
   const submitBtn = document.getElementById('loginSubmitBtn');
+  const errorMsg = document.getElementById('error-msg');
+  const errorText = document.getElementById('errorText');
+  const errorIcon = document.getElementById('errorIcon');
+
+  const showStatus = (msg, isSuccess = false) => {
+    if (!errorMsg || !errorText) return;
+    errorText.textContent = msg;
+    errorMsg.className = isSuccess
+      ? 'p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl'
+      : 'p-3.5 bg-rose-50 border border-rose-200 rounded-xl';
+    errorText.className = isSuccess
+      ? 'text-emerald-700 font-semibold text-xs sm:text-sm'
+      : 'text-rose-700 font-semibold text-xs sm:text-sm';
+    if (errorIcon) {
+      errorIcon.className = isSuccess
+        ? 'fas fa-check-circle text-emerald-600 text-base shrink-0 mt-0.5'
+        : 'fas fa-exclamation-circle text-rose-600 text-base shrink-0 mt-0.5';
+    }
+    errorMsg.classList.remove('hidden');
+  };
+
   if (loginForm) {
     loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const email = String(document.getElementById('username')?.value || '').trim();
       const password = String(document.getElementById('password')?.value || '');
-      const errorMsg = document.getElementById('error-msg');
-      const errorText = document.getElementById('errorText');
+      const rememberMe = Boolean(document.getElementById('rememberMe')?.checked);
       if (errorMsg) errorMsg.classList.add('hidden');
 
-      if (!email || !password) {
-        if (errorMsg && errorText) {
-          errorText.textContent = 'Please enter your email address and password.';
-          errorMsg.classList.remove('hidden');
-        }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showStatus('Please enter a valid email address.');
+        return;
+      }
+      if (!password) {
+        showStatus('Please enter your password.');
         return;
       }
 
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Signing in...';
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span>Signing in...</span>';
       }
 
       try {
@@ -43,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email, password, rememberMe })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.authenticated || !data.user) {
@@ -54,6 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
           persistSessionUser(data.user);
         }
 
+        showStatus('Signed in successfully! Redirecting...', true);
         const role = data.user.role;
         const fallback = ['super_admin', 'admin', 'moderator', 'support'].includes(role)
           ? 'admin.html'
@@ -62,16 +97,10 @@ document.addEventListener('DOMContentLoaded', () => {
             : 'dashboard.html';
         handlePostLoginRedirect(fallback);
       } catch (err) {
-        if (errorMsg && errorText) {
-          errorText.textContent = err.message || 'Sign-in failed. Please try again.';
-          errorMsg.className = 'p-4 bg-red-50 border border-red-200 rounded-xl';
-          errorText.className = 'text-red-700 font-semibold text-sm';
-          errorMsg.classList.remove('hidden');
-        }
-      } finally {
+        showStatus(err.message || 'Sign-in failed. Please try again.');
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Sign In with Email';
+          submitBtn.innerHTML = '<span>Sign In with Email</span>';
         }
       }
     });
