@@ -376,18 +376,26 @@
       const loc = document.getElementById('cmpLocationFilter')?.value || '';
       const hasFilters = Boolean(q || ind || loc || activeCategory !== 'all');
 
-      document.getElementById('cmpResultCount').textContent = String(total);
+      const summaryLine = document.getElementById('cmpSummaryLine');
+      if (summaryLine) {
+        const countLabel = pages > 1
+          ? `Showing <span id="cmpResultCount" class="text-slate-900 dark:text-white font-bold">${companies.length}</span> of ${total} verified organizations`
+          : `Showing <span id="cmpResultCount" class="text-slate-900 dark:text-white font-bold">${companies.length}</span> verified organization${companies.length === 1 ? '' : 's'}`;
+        summaryLine.innerHTML = countLabel;
+      }
       document.getElementById('cmpQuickResetBtn')?.classList.toggle('hidden', !hasFilters);
 
       if (!companies.length) {
         grid.classList.add('hidden');
         pag.classList.add('hidden');
         empty.classList.remove('hidden');
+        const titleEl = empty.querySelector('h2');
+        if (titleEl) titleEl.textContent = 'No verified company found';
         const hint = document.getElementById('cmpEmptyHint');
         if (hint) {
           hint.textContent = q
-            ? `No verified organizations matched "${q}". Try a shorter name, domain, or reset filters.`
-            : 'No companies matched the selected filters.';
+            ? `No verified company matched "${q}". Try a different name, domain, or reset filters.`
+            : 'No verified companies matched the selected filters.';
         }
         return;
       }

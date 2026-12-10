@@ -369,6 +369,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     };
 
     for (const c of db.employerCompanies || []) {
+      if (String(c.verificationStatus || '').toLowerCase() !== 'verified') continue;
       addIfUnique({
         ...c,
         legalName: c.legalName || c.officialName,
@@ -380,8 +381,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
 
     for (const dc of companyStore.getAllCompanies() || []) {
       const displayName = dc.display_name || dc.official_name;
-      // Only include verified or domain-backed companies in Company Explorer
-      if (dc.verification_status !== 'verified' && !dc.website) continue;
+      // Only include verified organizations in Company Explorer
+      if (String(dc.verification_status || '').toLowerCase() !== 'verified') continue;
       const slug = slugify(displayName);
       addIfUnique({
         id: dc.company_id,
@@ -439,10 +440,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         domain,
         c.industry,
         c.headquarters,
-        c.about,
-        c.description,
-        ...(Array.isArray(c.aliases) ? c.aliases : []),
-        ...(Array.isArray(c.technologies) ? c.technologies : [])
+        ...(Array.isArray(c.aliases) ? c.aliases : [])
       ].filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
