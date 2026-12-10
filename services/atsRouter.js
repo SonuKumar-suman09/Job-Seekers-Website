@@ -14,7 +14,10 @@ const AGGREGATOR_DOMAINS = new Set([
   'ziprecruiter.com', 'simplyhired.com', 'jooble.org', 'adzuna.com', 'adzuna.in',
   'talent.com', 'careerjet.com', 'careerjet.co.in', 'jobrapido.com',
   'neuvoo.com', 'snagajob.com', 'jobdiagnosis.com', 'freshersworld.com',
-  'apna.co', 'workindia.in', 'quikr.com', 'olx.in'
+  'apna.co', 'workindia.in', 'quikr.com', 'olx.in',
+  'remotive.com', 'jobicy.com', 'remoteok.com', 'weworkremotely.com',
+  'wellfound.com', 'angel.co', 'himalayas.app', 'workingnomads.com',
+  'flexjobs.com', 'dynamitejobs.com', 'builtin.com'
 ]);
 
 const VERIFIED_ATS_HOSTS = [
@@ -341,11 +344,108 @@ async function submitToExternalAts({ provider, boardSlug, externalJobId, persona
   throw err;
 }
 
+/**
+ * Synchronous provenance & verification annotation for job feeds (/api/jobs).
+ * Preserves source_job_url, original_company_career_url, ats_provider, ats_job_id,
+ * company_domain, application_method, application_url, and url_verification_status.
+ */
+function annotateJobRouting(job) {
+  if (!job) return job;
+  const now = new Date().toISOString();
+  const atsMeta = extractAtsMetaFromJob(job);
+  const companyParsed = normalizeHostname(job.companyWebsite);
+  const companyDomain = (companyParsed && !isAggregatorDomain(companyParsed.hostname))
+    ? companyParsed.hostname
+    : '';
+  const sourceUrl = String(job.source_job_url || job.applyLink || '').trim();
+
+  if (job.status && !['Published', 'active'].includes(job.status)) {
+    return {
+      ...job,
+      source_job_url: sourceUrl,
+      original_company_career_url: job.original_company_career_url || '',
+      ats_provider: atsMeta.provider || '',
+      ats_job_id: atsMeta.externalJobId || '',
+      company_domain: companyDomain,
+      application_method: 'closed',
+      application_url: '',
+      url_verification_status: 'closed',
+      last_checked_at: now
+    };
+  }
+
+  if (job.application_type === 'internal') {
+    return {
+      ...job,
+      source_job_url: sourceUrl,
+      original_company_career_url: job.original_company_career_url || (companyParsed ? companyParsed.url : ''),
+      ats_provider: 'careerhub',
+      ats_job_id: String(job.id),
+      company_domain: companyDomain,
+      application_method: 'careerhub_direct',
+      application_url: '',
+      url_verification_status: 'verified',
+      last_checked_at: now
+    };
+  }
+
+  // Check if Greenhouse/Lever server credentials allow Method A direct submission
+  const hasDirectAtsKey =
+    (atsMeta.provider === 'greenhouse' && Boolean(getGreenhouseBoardToken(atsMeta.boardSlug))) ||
+    (atsMeta.provider === 'lever' && Boolean(getLeverPostingKey(atsMeta.boardSlug)));
+
+  const official = verifyOfficialApplicationUrl(job);
+  if (hasDirectAtsKey) {
+    return {
+      ...job,
+      source_job_url: sourceUrl,
+      original_company_career_url: official.verified ? official.url : sourceUrl,
+      ats_provider: atsMeta.provider,
+      ats_job_id: atsMeta.externalJobId,
+      company_domain: companyDomain || official.domain || '',
+      application_method: 'ats_direct',
+      application_url: official.verified ? official.url : '',
+      url_verification_status: 'verified',
+      last_checked_at: now
+    };
+  }
+
+  if (official.verified) {
+    return {
+      ...job,
+      source_job_url: sourceUrl,
+      original_company_career_url: official.url,
+      ats_provider: official.atsProvider || atsMeta.provider || '',
+      ats_job_id: atsMeta.externalJobId || '',
+      company_domain: companyDomain || official.domain || '',
+      application_method: 'official_website',
+      application_url: official.url,
+      url_verification_status: 'verified',
+      last_checked_at: now
+    };
+  }
+
+  return {
+    ...job,
+    source_job_url: sourceUrl,
+    original_company_career_url: '',
+    ats_provider: atsMeta.provider || '',
+    ats_job_id: atsMeta.externalJobId || '',
+    company_domain: companyDomain,
+    application_method: 'unverified',
+    application_url: '',
+    url_verification_status: 'unverified',
+    url_verification_reason: official.reason,
+    last_checked_at: now
+  };
+}
+
 module.exports = {
   AGGREGATOR_DOMAINS,
   isAggregatorDomain,
   verifyOfficialApplicationUrl,
   resolveApplicationRoute,
+  annotateJobRouting,
   fetchGreenhouseQuestions,
   submitToGreenhouse,
   submitToExternalAts

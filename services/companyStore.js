@@ -185,9 +185,35 @@ function scoreCompanyMatch(company, queryNorm) {
   return 0;
 }
 
+const BLOCKED_DISCOVERY_DOMAINS = new Set([
+  'remotive.com', 'jobicy.com', 'indeed.com', 'glassdoor.com', 'naukri.com',
+  'shine.com', 'timesjobs.com', 'monster.com', 'foundit.in', 'remoteok.com',
+  'weworkremotely.com', 'wellfound.com', 'himalayas.app', 'vercel.app'
+]);
+
+function isBlockedDiscoveryDomain(domain) {
+  if (!domain) return false;
+  for (const d of BLOCKED_DISCOVERY_DOMAINS) {
+    if (domain === d || domain.endsWith(`.${d}`)) return true;
+  }
+  return false;
+}
+
+function isInvalidCompanyName(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length < 2) return true;
+  if (/\d{10,}$/.test(s)) return true;
+  if (/^(cmp|usr)[-_]/i.test(s)) return true;
+  if (/^(other|othercorp|company|test|test company|unknown|n\/a)$/i.test(s)) return true;
+  return false;
+}
+
 function upsertDiscoveredCompany(candidate) {
-  const nameNorm = normalizeText(candidate.display_name || candidate.official_name);
-  const domain = extractDomain(candidate.domain || candidate.website);
+  const rawName = String(candidate.display_name || candidate.official_name || '').trim();
+  if (isInvalidCompanyName(rawName)) return null;
+  const nameNorm = normalizeText(rawName);
+  const rawDomain = extractDomain(candidate.domain || candidate.website);
+  const domain = isBlockedDiscoveryDomain(rawDomain) ? '' : rawDomain;
   if (!nameNorm) return null;
 
   const existing = companies.find((c) => {
@@ -208,14 +234,15 @@ function upsertDiscoveredCompany(candidate) {
     display_name: String(candidate.display_name || candidate.official_name).trim(),
     aliases: domain ? [domain.split('.')[0]] : [],
     website: domain ? `https://${domain}` : '',
-    logo_url: candidate.logo_url || logoFromDomain(domain),
+    logo_url: candidate.logo_url || (domain ? logoFromDomain(domain) : ''),
     industry: candidate.industry || 'Technology & Services',
     headquarters: candidate.headquarters || 'Global',
     operating_countries: candidate.operating_countries || ['Global'],
     india_presence: Boolean(domain && domain.endsWith('.in')),
     company_size: candidate.company_size || 'Undisclosed',
-    verification_status: 'discovered',
+    verification_status: domain ? 'discovered' : 'unverified',
     data_source: candidate.data_source || 'clearbit-autocomplete',
+    last_verified_at: null,
     is_popular: false,
     is_trending: false,
     created_at: now,

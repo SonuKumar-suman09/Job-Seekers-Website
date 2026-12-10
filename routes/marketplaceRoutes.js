@@ -315,6 +315,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
 
     for (const dc of companyStore.getAllCompanies() || []) {
       const displayName = dc.display_name || dc.official_name;
+      // Only include verified or domain-backed companies in Company Explorer
+      if (dc.verification_status !== 'verified' && !dc.website) continue;
       const slug = slugify(displayName);
       const activeJobsCount = (db.internalJobs || []).filter(
         (j) => (j.company_id === dc.company_id || String(j.company || '').toLowerCase() === String(displayName).toLowerCase()) &&

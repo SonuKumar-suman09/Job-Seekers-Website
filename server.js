@@ -1017,12 +1017,6 @@ async function fetchRemotiveJobs(searchQuery = '') {
     .map((j) => {
       const plainDesc = stripHtmlTags(j.description);
       const applyUrl = typeof j.url === 'string' && j.url.startsWith('https://') ? j.url : '';
-      let companySite = applyUrl;
-      try {
-        if (applyUrl) companySite = new URL(applyUrl).origin;
-      } catch {
-        companySite = applyUrl;
-      }
       return {
         id: `remotive-${j.id}`,
         title: String(j.title || 'Untitled Role'),
@@ -1033,7 +1027,8 @@ async function fetchRemotiveJobs(searchQuery = '') {
         category: mapCategory(j.category, j.tags),
         description: plainDesc.slice(0, 260) + (plainDesc.length > 260 ? '...' : ''),
         fullDescription: plainDesc.slice(0, 3500),
-        companyWebsite: companySite,
+        companyWebsite: '',
+        source_job_url: applyUrl,
         applyLink: applyUrl,
         logo: typeof j.company_logo === 'string' && j.company_logo.startsWith('https://') ? j.company_logo : '',
         postedAt: j.publication_date || new Date().toISOString(),
@@ -1079,7 +1074,8 @@ async function fetchJobicyJobs(geo = '') {
         category: mapCategory(Array.isArray(j.jobIndustry) ? j.jobIndustry[0] : j.jobIndustry, []),
         description: plainDesc.slice(0, 260) + (plainDesc.length > 260 ? '...' : ''),
         fullDescription: plainDesc.slice(0, 3500),
-        companyWebsite: applyUrl,
+        companyWebsite: '',
+        source_job_url: applyUrl,
         applyLink: applyUrl,
         logo: typeof j.companyLogo === 'string' && j.companyLogo.startsWith('https://') ? j.companyLogo : '',
         postedAt: j.pubDate || new Date().toISOString(),
@@ -1130,7 +1126,8 @@ async function fetchHimalayasJobs() {
         category: mapCategory(Array.isArray(j.categories) ? j.categories[0] : '', j.categories),
         description: plainDesc.slice(0, 260) + (plainDesc.length > 260 ? '...' : ''),
         fullDescription: plainDesc.slice(0, 3500),
-        companyWebsite: applyUrl,
+        companyWebsite: '',
+        source_job_url: applyUrl,
         applyLink: applyUrl,
         logo: typeof j.companyLogo === 'string' && j.companyLogo.startsWith('https://') ? j.companyLogo : '',
         postedAt: postedIso,
@@ -1445,7 +1442,7 @@ app.get('/api/jobs', async (req, res) => {
   }
 
   return res.json({
-    jobs: filtered,
+    jobs: filtered.map((j) => atsRouter.annotateJobRouting(j)),
     total: filtered.length,
     sources,
     fetchedAt,

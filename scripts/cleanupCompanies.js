@@ -113,6 +113,45 @@ function isSyntheticFallbackCompany(c) {
   db.employerCompanies = keptCompanies;
   platformDb.saveDb();
 
+  // Clean polluted/blocked discovered companies from data/companies.json
+  const companiesJsonPath = path.join(__dirname, '..', 'data', 'companies.json');
+  const BLOCKED_DOMAINS = new Set([
+    'remotive.com', 'jobicy.com', 'remoteok.com', 'weworkremotely.com', 'indeed.com',
+    'linkedin.com', 'glassdoor.com', 'ziprecruiter.com', 'wellfound.com', 'angel.co',
+    'himalayas.app', 'workingnomads.com', 'flexjobs.com', 'dynamitejobs.com', 'builtin.com'
+  ]);
+  const JUNK_CLEARBIT_DOMAINS = new Set([
+    'googlefeud.com', 'razrpay.com', 'infosystema.kg', '108infosys.com', 'info-sys.pl',
+    'shopifyrebellion.gg', 'shopifysalesforcemadeasy.com', 'shopify-guide.net',
+    'tci.ir', 'tccd.edu', 'tcm.com', 'tcu.edu', 'mturk.com', 'domains.google',
+    'creators.google', 'zeptolab.com', 'zeptometrix.com'
+  ]);
+  let dirBefore = 0;
+  let dirAfter = 0;
+  const removedDirIds = [];
+  if (fs.existsSync(companiesJsonPath)) {
+    const dirList = JSON.parse(fs.readFileSync(companiesJsonPath, 'utf8'));
+    if (Array.isArray(dirList)) {
+      dirBefore = dirList.length;
+      const cleanedDir = dirList.filter((c) => {
+        if (c.verification_status === 'verified') return true;
+        const dom = normalizeDomain(c.website);
+        const name = String(c.official_name || c.display_name || '').trim();
+        const isBlocked = BLOCKED_DOMAINS.has(dom) || JUNK_CLEARBIT_DOMAINS.has(dom);
+        const isInvalidName = !name || /^@/.test(name) || /^\d+\s+/.test(name) || /^(other|othercorp|test|company)\b/i.test(name);
+        if (isBlocked || isInvalidName) {
+          if (c.company_id) removedDirIds.push(c.company_id);
+          return false;
+        }
+        return true;
+      });
+      dirAfter = cleanedDir.length;
+      if (removedDirIds.length > 0) {
+        fs.writeFileSync(companiesJsonPath, JSON.stringify(cleanedDir, null, 2), 'utf8');
+      }
+    }
+  }
+
   // Also sync cleanup to PostgreSQL if configured
   if (pgPool.isConfigured()) {
     await pgPool.withTransaction(async (client) => {
@@ -133,6 +172,12 @@ function isSyntheticFallbackCompany(c) {
           [c.id, c.officialName, c.slug]
         );
       }
+      if (removedDirIds.length > 0) {
+        await client.query('DELETE FROM company_directory WHERE company_id = ANY($1::text[])', [removedDirIds]);
+      }
+      await client.query(
+        "DELETE FROM company_directory WHERE verification_status <> 'verified' AND (website ~* '(remotive\\.com|jobicy\\.com|remoteok\\.com|weworkremotely\\.com|indeed\\.com|googlefeud\\.com|razrpay\\.com|infosystema\\.kg|108infosys\\.com|info-sys\\.pl|shopifyrebellion\\.gg|shopify-guide\\.net|tci\\.ir|tccd\\.edu|tcm\\.com|tcu\\.edu|mturk\\.com|domains\\.google|creators\\.google|zeptolab\\.com|zeptometrix\\.com)')"
+      );
     });
   }
 
@@ -141,6 +186,9 @@ function isSyntheticFallbackCompany(c) {
     afterCount: keptCompanies.length,
     removedSynthetic: removedIds.size,
     mergedDuplicates: idRemap.size,
+    directoryBefore: dirBefore,
+    directoryAfter: dirAfter,
+    directoryRemoved: removedDirIds.length,
     companies: keptCompanies.map((c) => ({
       id: c.id,
       officialName: c.officialName,
