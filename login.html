@@ -110,17 +110,19 @@
         </div>
 
         <button type="submit" id="loginSubmitBtn"
-          class="w-full h-11 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          class="w-full h-11 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold rounded-full shadow-sm transition flex items-center justify-center gap-2">
           <span>Sign In with Email</span>
         </button>
       </form>
 
-      <div class="ch-or-divider" role="separator" aria-label="or">
-        <span>or</span>
+      <div class="flex items-center gap-3 my-1" role="separator" aria-label="or">
+        <span class="h-px flex-1 bg-[#263653]"></span>
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">or</span>
+        <span class="h-px flex-1 bg-[#263653]"></span>
       </div>
 
       <!-- Official Google Identity Services Button -->
-      <div id="googleSignInBtn" class="w-full flex justify-center"></div>
+      <div id="googleSignInBtn" class="w-full max-w-[400px] mx-auto rounded-full overflow-hidden bg-white flex items-center justify-center"></div>
 
       <!-- Guest & Admin Links -->
       <div class="pt-3 border-t border-[#1E2D4A] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">

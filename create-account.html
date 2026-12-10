@@ -55,7 +55,7 @@
 
   <!-- Compact Centered Registration Card -->
   <main class="flex-1 flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6 bg-[#080F20]">
-    <section class="w-full max-w-lg rounded-2xl border border-[#263653] bg-[#0F1B33] shadow-2xl p-6 sm:p-8 space-y-5">
+    <section class="w-full max-w-md rounded-2xl border border-[#263653] bg-[#0F1B33] shadow-2xl p-6 sm:p-8 space-y-5">
       <!-- Mode Switcher -->
       <div class="flex rounded-xl bg-[#080F20] p-1 border border-[#223354]" role="tablist" aria-label="Authentication mode">
         <a href="login.html" class="flex-1 text-center py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition">
@@ -164,17 +164,19 @@
             <span>I agree to CareerHub's <strong>Terms of Service</strong> and <strong>Privacy Policy</strong>.</span>
           </label>
 
-          <button type="submit" id="regSubmitBtn" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+          <button type="submit" id="regSubmitBtn" class="w-full h-11 rounded-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
             <span>Create Account</span>
           </button>
         </form>
 
-        <div class="ch-or-divider" role="separator" aria-label="or">
-          <span>or</span>
+        <div class="flex items-center gap-3 my-1" role="separator" aria-label="or">
+          <span class="h-px flex-1 bg-[#263653]"></span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">or</span>
+          <span class="h-px flex-1 bg-[#263653]"></span>
         </div>
 
         <!-- Official Google Identity Services Button -->
-        <div id="googleSignUpBtn" class="w-full flex justify-center"></div>
+        <div id="googleSignUpBtn" class="w-full max-w-[400px] mx-auto rounded-full overflow-hidden bg-white flex items-center justify-center"></div>
 
         <div class="pt-2 border-t border-[#1E2D4A] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <span>Already have an account? <a href="login.html" class="text-blue-400 font-semibold hover:underline">Sign In</a></span>

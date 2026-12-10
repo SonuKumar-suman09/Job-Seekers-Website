@@ -1047,7 +1047,7 @@ async function initGoogleAuthFlow({
                 type: 'standard',
                 theme: 'outline',
                 size: 'large',
-                shape: 'rectangular',
+                shape: 'pill',
                 width: hostWidth,
                 text: buttonText || 'continue_with'
             });
