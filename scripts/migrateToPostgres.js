@@ -18,7 +18,8 @@ const MIGRATIONS = [
   '004_admin_portal.sql',
   '005_welcome_email_feedback.sql',
   '006_application_routing_ats.sql',
-  '007_fix_applications_status_check.sql'
+  '007_fix_applications_status_check.sql',
+  '008_jobs_application_verification.sql'
 ];
 
 async function applySqlMigrations(client) {

@@ -737,7 +737,7 @@ app.post('/api/applications/resolve-route', async (req, res) => {
     const internalJob = jobId ? (db.internalJobs || []).find((j) => j.id === jobId) : null;
     const targetJob = internalJob || job;
     if (!targetJob) return res.status(404).json({ error: 'Job details not found.' });
-    const route = await atsRouter.resolveApplicationRoute(targetJob);
+    const route = await atsRouter.resolveApplicationRoute(targetJob, { checkRedirects: true });
     return res.json({ route });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Could not resolve application route.' });

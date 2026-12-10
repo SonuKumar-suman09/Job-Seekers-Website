@@ -476,7 +476,8 @@ async function applyToJob(jobId) {
         return;
     }
 
-    // Smart Application Routing Engine (Method A / B / C)
+    // Smart Application Routing Engine (Method A / B / C) — always verified server-side
+    showNotification('Checking application destination...', 'info', 1800);
     let route = null;
     try {
         const routeRes = await fetch('/api/applications/resolve-route', {
@@ -491,14 +492,12 @@ async function applyToJob(jobId) {
     if (!route) {
         route = job.application_type === 'internal'
             ? { method: 'careerhub_direct', code: 'A', provider: 'careerhub' }
-            : (job.applyLink && String(job.applyLink).startsWith('https://'))
-                ? { method: 'official_website', code: 'B', officialUrl: job.applyLink }
-                : { method: 'unverified', code: 'C', reason: 'Application destination could not be verified.' };
+            : { method: 'unverified', code: 'C', reason: 'Unable to verify application destination right now. Please try again.' };
     }
 
-    // Method C: No verified application link (block random/aggregator redirect)
+    // Method C: Unverified or closed (block unsafe/aggregator redirects cleanly)
     if (route.method === 'unverified' || route.method === 'closed') {
-        showNotification(route.reason || 'Application destination could not be verified as an official employer website.', 'error', 5000);
+        showNotification(route.reason || 'Application destination unavailable for this listing.', 'info', 4500);
         return;
     }
 
@@ -1208,19 +1207,50 @@ function displayJobs(jobs, title = 'Live Job Feed') {
             actionButtonsHtml = `
                 <span class="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 font-semibold text-xs sm:text-sm">Application Recorded ✓</span>
             `;
-        } else if (isInternal) {
+        } else if (isInternal || job.application_method === 'careerhub_direct' || job.application_method === 'ats_direct') {
             actionButtonsHtml = `
                 <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm">
                     <i class="fas fa-paper-plane" aria-hidden="true"></i> Apply Now
                 </button>
             `;
-        } else {
+        } else if (job.application_method === 'verified_ats') {
             actionButtonsHtml = `
-                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' ${hasApply ? '' : 'disabled'} class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${hasApply ? '' : 'opacity-50 cursor-not-allowed'}">
+                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Verified ATS
+                </button>
+            `;
+        } else if (job.application_method === 'official_website' && hasApply) {
+            actionButtonsHtml = `
+                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                     <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Company Website
                 </button>
             `;
+        } else {
+            const unavailReason = job.verification_reason || 'Application destination unavailable or unverified.';
+            actionButtonsHtml = `
+                <button type="button" disabled title="${safeEscapeHtml(unavailReason)}" class="flex-1 py-2 px-4 bg-slate-200 text-slate-500 font-semibold rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed">
+                    <i class="fas fa-shield-alt" aria-hidden="true"></i> Application Link Unavailable
+                </button>
+            `;
         }
+
+        const verificationBadgeHtml = (() => {
+            const m = job.application_method;
+            if (m === 'careerhub_direct' || isInternal) {
+                return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>CareerHub Direct</span>';
+            }
+            if (m === 'ats_direct' || m === 'verified_ats') {
+                const prov = job.ats_provider ? ` (${safeEscapeHtml(job.ats_provider)})` : '';
+                return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Verified ATS${prov}</span>`;
+            }
+            if (m === 'official_website') {
+                return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Official Employer Site</span>';
+            }
+            if (m === 'closed') {
+                return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Closed / Expired</span>';
+            }
+            return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200" title="External aggregator listing without verified employer URL">Unverified Destination</span>';
+        })();
 
         return `
             <article class="bg-white rounded-xl p-5 shadow-sm hover:shadow-lg border border-slate-200 hover:border-blue-300 transition-all duration-200">
@@ -1230,8 +1260,9 @@ function displayJobs(jobs, title = 'Live Job Feed') {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2 mb-0.5">
                                 <h3 class="text-base sm:text-lg font-bold text-slate-900 truncate">${safeEscapeHtml(job.title)}</h3>
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isInternal ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
-                                    ${isInternal ? 'Internal • CareerHub Direct' : `External • ${safeEscapeHtml(job.source || 'API')}`}
+                                ${verificationBadgeHtml}
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                    ${safeEscapeHtml(job.source || (isInternal ? 'CareerHub' : 'Feed'))}
                                 </span>
                                 ${matchInfo.score > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${matchInfo.score}% Skill Match</span>` : ''}
                                 ${statusBadgeHtml}
