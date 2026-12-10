@@ -175,13 +175,133 @@ function renderOverview(copilot) {
         : '<p class="text-slate-500">Loading live recommendations...</p>';
 
     if (copilot) {
-        document.getElementById('candCopilotBox').innerHTML = `
-            <p class="font-bold text-slate-900">AI Career Copilot</p>
-            <p class="text-slate-700">${esc(copilot.guidance)}</p>
-            <div class="flex flex-wrap gap-1.5 pt-1">
-                ${(copilot.recommendedSkillsToLearn || []).map((s) => `<span class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700 font-semibold">${esc(s.skill)} (${s.demandCount} roles)</span>`).join('')}
-            </div>
-        `;
+        const legacyBox = document.getElementById('candCopilotBox');
+        if (legacyBox) {
+            legacyBox.innerHTML = `
+                <p class="font-bold text-slate-900">AI Career Copilot</p>
+                <p class="text-slate-700">${esc(copilot.guidance)}</p>
+            `;
+        }
+        renderAiCopilot(copilot);
+    }
+}
+
+let aiCoachSession = { questions: [], index: 0, evaluations: {} };
+let lastCopilotData = null;
+
+function renderAiCopilot(copilot) {
+    lastCopilotData = copilot;
+    const provBadge = document.getElementById('aiProviderBadge');
+    if (provBadge) {
+        const p = copilot.aiProvider;
+        if (p?.configured) {
+            provBadge.textContent = `${p.provider.toUpperCase()} (${p.model}) Ready`;
+            provBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold';
+        } else {
+            provBadge.textContent = 'LLM Key Not Set (Data Analytics Active)';
+            provBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-semibold';
+        }
+    }
+
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setEl('aiCopilotGuidance', copilot.guidance || '');
+    setEl('aiStatJobs', String(copilot.totalJobsAnalyzed || 0));
+    setEl('aiStatMatched', String((copilot.matchedSkills || []).length));
+    setEl('aiStatMissing', String((copilot.missingSkills || []).length));
+    setEl('aiStatProfileSkills', String(copilot.currentSkillsCount || 0));
+
+    const prefRolesInp = document.getElementById('aiPrefRolesInput');
+    if (prefRolesInp && !prefRolesInp.value && candState.profile?.experience?.preferredRoles) {
+        prefRolesInp.value = candState.profile.experience.preferredRoles.join(', ');
+    }
+    const prefSkillsInp = document.getElementById('aiPrefSkillsInput');
+    if (prefSkillsInp && !prefSkillsInp.value && candState.profile?.skills) {
+        prefSkillsInp.value = candState.profile.skills.join(', ');
+    }
+
+    const chipsHost = document.getElementById('aiDemandedChips');
+    if (chipsHost) {
+        const skills = copilot.mostDemandedSkills || [];
+        chipsHost.innerHTML = skills.length
+            ? skills.map((s, idx) => {
+                const cls = s.matchedByUser
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:border-emerald-400'
+                    : 'bg-blue-50 border-blue-200 text-blue-800 hover:border-blue-400';
+                return `<button type="button" data-skill-idx="${idx}" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${cls}">
+                    ${esc(s.skill)} <span class="opacity-75 font-semibold">(${s.demandCount} • ${s.demandPercent}%)</span>
+                    ${s.matchedByUser ? '<i class="fas fa-check ml-1 text-emerald-600" aria-hidden="true"></i>' : ''}
+                </button>`;
+            }).join('')
+            : '<p class="text-xs text-slate-500">No skill tags found in analyzed jobs.</p>';
+
+        chipsHost.querySelectorAll('[data-skill-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const item = skills[Number(btn.getAttribute('data-skill-idx'))];
+                const drawer = document.getElementById('aiSkillInsightDrawer');
+                if (!item || !drawer) return;
+                drawer.classList.remove('hidden');
+                drawer.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="font-extrabold text-slate-900 text-sm">${esc(item.skill)}</span>
+                            <span class="ml-2 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-[11px]">${esc(item.category)}</span>
+                        </div>
+                        <span class="font-bold text-blue-700">Requested in ${item.demandCount} of ${copilot.totalJobsAnalyzed} jobs (${item.demandPercent}%)</span>
+                    </div>
+                    <p class="text-slate-600">${item.matchedByUser ? 'This skill is already in your verified profile.' : 'This skill is missing from your profile. Adding/learning it matches the live roles below:'}</p>
+                    <div class="space-y-1.5 pt-1">
+                        ${(item.sampleJobs || []).map((j) => `
+                            <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2">
+                                <span class="truncate font-semibold text-slate-800">${esc(j.title)} — ${esc(j.company)} (${esc(j.location)})</span>
+                                <a href="home.html?q=${encodeURIComponent(item.skill)}" class="text-blue-600 font-bold shrink-0 hover:underline">Open</a>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            });
+        });
+    }
+
+    const catHost = document.getElementById('aiSkillCategoriesGrid');
+    if (catHost) {
+        const cats = Object.entries(copilot.skillsByCategory || {});
+        catHost.innerHTML = cats.length
+            ? cats.map(([cat, list]) => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <p class="font-extrabold text-slate-800">${esc(cat)}</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${list.slice(0, 6).map((s) => `<span class="px-2 py-0.5 rounded-lg ${s.matchedByUser ? 'bg-emerald-100 text-emerald-800' : 'bg-white border border-slate-200 text-slate-700'} font-semibold">${esc(s.skill)} (${s.demandCount})</span>`).join('')}
+                    </div>
+                </div>
+            `).join('')
+            : '<p class="text-slate-500">No categorized skill demand data available.</p>';
+    }
+
+    const matchHost = document.getElementById('aiJobMatchesList');
+    if (matchHost) {
+        const jobs = copilot.topMatchedJobs || [];
+        matchHost.innerHTML = jobs.length
+            ? jobs.map((j) => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-slate-900">${esc(j.title)}</h4>
+                            <p class="text-xs text-slate-500">${esc(j.company)} • ${esc(j.location)} • ${esc(j.source)}</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-blue-600 text-white font-extrabold text-xs">${j.match.overallScore}% Match</span>
+                    </div>
+                    <p class="text-slate-700">${esc(j.match.explanation)}</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                        <div class="p-2 rounded-lg bg-white border border-slate-200">Skills: <strong>${j.match.breakdown.technicalSkills}%</strong></div>
+                        <div class="p-2 rounded-lg bg-white border border-slate-200">Experience: <strong>${j.match.breakdown.experience}%</strong></div>
+                        <div class="p-2 rounded-lg bg-white border border-slate-200">Education: <strong>${j.match.breakdown.education}%</strong></div>
+                        <div class="p-2 rounded-lg bg-white border border-slate-200">Location: <strong>${j.match.breakdown.locationAndMode}%</strong></div>
+                    </div>
+                    ${(j.match.missingRequirements || []).length ? `<p class="text-amber-700"><strong>Missing:</strong> ${esc(j.match.missingRequirements.join(' | '))}</p>` : ''}
+                    ${(j.match.recommendedPrepTopics || []).length ? `<p class="text-indigo-700"><strong>Prep Topics:</strong> ${esc(j.match.recommendedPrepTopics.join(', '))}</p>` : ''}
+                </div>
+            `).join('')
+            : '<p class="text-slate-500">No active jobs available to score right now.</p>';
     }
 }
 
@@ -452,17 +572,208 @@ document.getElementById('candProfileForm')?.addEventListener('submit', async (e)
     }
 });
 
+// Copilot sub-tabs
+document.querySelectorAll('[data-aitab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-aitab');
+        document.querySelectorAll('[data-aitab]').forEach((b) => {
+            const active = b === btn;
+            b.className = active
+                ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition'
+                : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0B1222]/70 text-slate-300 border border-slate-700 hover:border-indigo-400 transition';
+        });
+        document.querySelectorAll('[data-aipanel]').forEach((p) => {
+            p.classList.toggle('hidden', p.getAttribute('data-aipanel') !== target);
+        });
+    });
+});
+
+document.getElementById('aiRefreshIntelBtn')?.addEventListener('click', async () => {
+    const role = document.getElementById('aiRoleFilterInput')?.value || '';
+    const res = await fetch(`/api/ai/career-copilot?role=${encodeURIComponent(role)}`);
+    if (res.ok) renderAiCopilot(await res.json());
+});
+
+document.getElementById('aiSavePrefsBtn')?.addEventListener('click', async () => {
+    const split = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const roles = split(document.getElementById('aiPrefRolesInput')?.value);
+    const skills = split(document.getElementById('aiPrefSkillsInput')?.value);
+    const msg = document.getElementById('aiPrefsMsg');
+    const res = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            skills,
+            experience: { ...(candState.profile?.experience || {}), preferredRoles: roles }
+        })
+    });
+    if (res.ok) {
+        if (msg) {
+            msg.textContent = 'Preferences saved! Refreshing Copilot...';
+            msg.classList.remove('hidden');
+        }
+        const copRes = await fetch(`/api/ai/career-copilot?role=${encodeURIComponent(document.getElementById('aiRoleFilterInput')?.value || '')}`);
+        if (copRes.ok) renderAiCopilot(await copRes.json());
+    }
+});
+
+function renderCoachQuestion() {
+    const host = document.getElementById('aiCoachResults');
+    const prog = document.getElementById('aiCoachProgress');
+    const { questions, index, evaluations } = aiCoachSession;
+    if (!questions.length) {
+        if (host) host.innerHTML = '';
+        if (prog) prog.textContent = '';
+        return;
+    }
+    const q = questions[index];
+    const doneCount = Object.keys(evaluations).length;
+    if (prog) prog.textContent = `Question ${index + 1} of ${questions.length} (${doneCount} evaluated)`;
+    const ev = evaluations[index];
+
+    host.innerHTML = `
+        <div class="p-5 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">${esc(q.category || 'Interview')}</span>
+                <span class="text-slate-500 font-semibold">Difficulty: ${esc(q.difficulty || 'Medium')}</span>
+            </div>
+            <p class="text-sm font-bold text-slate-900">${esc(q.question)}</p>
+            <textarea id="aiCoachAnswerInput" rows="4" placeholder="Write your answer here..." class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">${esc(ev?.userAnswer || '')}</textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                    <button type="button" id="aiCoachPrevBtn" ${index === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold disabled:opacity-40">Previous</button>
+                    <button type="button" id="aiCoachNextBtn" ${index >= questions.length - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold disabled:opacity-40">Next</button>
+                </div>
+                <button type="button" id="aiCoachEvalBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">Evaluate Answer with AI</button>
+            </div>
+            ${ev ? `
+                <div class="mt-3 p-4 rounded-xl bg-white border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <strong class="text-slate-900">AI Evaluation: ${esc(ev.verdict || '')}</strong>
+                        <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-extrabold">${ev.score}/100</span>
+                    </div>
+                    ${(ev.strengths || []).length ? `<p class="text-emerald-700"><strong>Strengths:</strong> ${esc(ev.strengths.join(' • '))}</p>` : ''}
+                    ${(ev.improvements || []).length ? `<p class="text-amber-700"><strong>Improvements:</strong> ${esc(ev.improvements.join(' • '))}</p>` : ''}
+                    ${ev.modelAnswer ? `<p class="text-slate-700 pt-1 border-t border-slate-100"><strong>Model Answer:</strong> ${esc(ev.modelAnswer)}</p>` : ''}
+                </div>
+            ` : ''}
+        </div>
+    `;
+
+    document.getElementById('aiCoachPrevBtn')?.addEventListener('click', () => { aiCoachSession.index = Math.max(0, index - 1); renderCoachQuestion(); });
+    document.getElementById('aiCoachNextBtn')?.addEventListener('click', () => { aiCoachSession.index = Math.min(questions.length - 1, index + 1); renderCoachQuestion(); });
+    document.getElementById('aiCoachEvalBtn')?.addEventListener('click', async () => {
+        const answer = document.getElementById('aiCoachAnswerInput')?.value?.trim();
+        const errBox = document.getElementById('aiCoachError');
+        if (!answer) return;
+        errBox?.classList.add('hidden');
+        const res = await fetch('/api/ai/interview-evaluate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jobTitle: document.getElementById('aiCoachRole')?.value || 'Software Engineer',
+                interviewType: document.getElementById('aiCoachType')?.value || 'Technical',
+                difficulty: document.getElementById('aiCoachDiff')?.value || 'Medium',
+                question: q.question,
+                answer
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            if (errBox) { errBox.textContent = data.error || 'AI evaluation failed.'; errBox.classList.remove('hidden'); }
+            return;
+        }
+        aiCoachSession.evaluations[index] = { ...(data.evaluation || {}), userAnswer: answer };
+        renderCoachQuestion();
+    });
+}
+
 document.getElementById('aiCoachBtn')?.addEventListener('click', async () => {
-    const role = document.getElementById('aiCoachRole')?.value || 'Software Engineer';
-    const res = await fetch('/api/ai/interview-prep', {
+    const errBox = document.getElementById('aiCoachError');
+    const btn = document.getElementById('aiCoachBtn');
+    errBox?.classList.add('hidden');
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/ai/interview-prep', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jobTitle: document.getElementById('aiCoachRole')?.value || 'Software Engineer',
+                experienceLevel: document.getElementById('aiCoachExp')?.value || '1–3 Years',
+                interviewType: document.getElementById('aiCoachType')?.value || 'Technical',
+                difficulty: document.getElementById('aiCoachDiff')?.value || 'Medium',
+                count: Number(document.getElementById('aiCoachCount')?.value || 5)
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            if (errBox) {
+                errBox.textContent = data.error || 'Could not generate AI interview session.';
+                errBox.classList.remove('hidden');
+            }
+            aiCoachSession = { questions: [], index: 0, evaluations: {} };
+            renderCoachQuestion();
+            return;
+        }
+        aiCoachSession = { questions: data.questions || [], index: 0, evaluations: {} };
+        renderCoachQuestion();
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+});
+
+document.getElementById('aiAnalyzeResumeBtn')?.addEventListener('click', async () => {
+    const fileInput = document.getElementById('aiResumeFile');
+    const textVal = (document.getElementById('aiResumeText')?.value || '').trim();
+    const jdVal = (document.getElementById('aiResumeJd')?.value || '').trim();
+    const statusEl = document.getElementById('aiResumeStatus');
+    const resHost = document.getElementById('aiResumeResults');
+    const file = fileInput?.files?.[0];
+
+    if (!file && !textVal) {
+        if (statusEl) statusEl.textContent = 'Please upload a PDF/DOCX/TXT resume or paste resume text.';
+        return;
+    }
+    if (statusEl) statusEl.textContent = 'Analyzing resume...';
+
+    let payload = { text: textVal, jobDescription: jdVal };
+    if (file) {
+        const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+        payload = { fileName: file.name, mimeType: file.type, fileBase64: base64, jobDescription: jdVal };
+    }
+
+    const res = await fetch('/api/ai/analyze-resume', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle: role, skills: candState.profile?.skills || [] })
+        body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    document.getElementById('aiCoachResults').innerHTML = (data.questions || []).map((q) => `
-        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50"><strong class="text-indigo-700">${esc(q.category)}:</strong> ${esc(q.question)}</div>
-    `).join('');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        if (statusEl) statusEl.textContent = data.error || 'Resume analysis failed.';
+        resHost?.classList.add('hidden');
+        return;
+    }
+    if (statusEl) statusEl.textContent = `Analyzed ${data.fileName} (${data.analysis.wordCount} words)`;
+    const a = data.analysis;
+    resHost.classList.remove('hidden');
+    resHost.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><p class="text-slate-500">ATS Compatibility</p><p class="text-xl font-extrabold text-blue-700">${a.atsCompatibility.score}%</p></div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><p class="text-slate-500">Technical Skills Found</p><p class="text-xl font-extrabold text-slate-900">${a.technicalSkills.length}</p></div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><p class="text-slate-500">JD Keyword Match</p><p class="text-xl font-extrabold text-emerald-700">${a.jobMatchPercentage !== null ? a.jobMatchPercentage + '%' : 'No JD'}</p></div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <p><strong>Detected Skills:</strong> ${a.technicalSkills.length ? esc(a.technicalSkills.join(', ')) : 'None detected'}</p>
+            ${a.missingKeywords.length ? `<p class="text-amber-700"><strong>Missing JD Keywords:</strong> ${esc(a.missingKeywords.join(', '))}</p>` : ''}
+            <p><strong>Experience Relevance:</strong> ${esc(a.experienceRelevance)}</p>
+            ${a.formattingIssues.length ? `<p class="text-rose-700"><strong>Formatting Checks:</strong> ${esc(a.formattingIssues.join(' | '))}</p>` : '<p class="text-emerald-700"><strong>Formatting Checks:</strong> All core ATS structure checks passed.</p>'}
+        </div>
+    `;
 });
 
 document.getElementById('savePrefsBtn')?.addEventListener('click', async () => {

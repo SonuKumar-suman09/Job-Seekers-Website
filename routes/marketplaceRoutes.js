@@ -2423,7 +2423,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
   router.get('/api/jobs/:id/match', requireAuth, (req, res) => {
     const db = platformDb.getDb();
     const profile = platformDb.getProfile(req.user.id);
-    const job = db.internalJobs.find((j) => j.id === req.params.id) || {
+    const allJobs = getActiveCanonicalJobs(db);
+    const job = allJobs.find((j) => String(j.id) === String(req.params.id)) || {
       id: req.params.id,
       title: req.query.title || 'Role',
       tags: String(req.query.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
@@ -2431,7 +2432,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       experienceLevel: req.query.experienceLevel || '1–3 Years',
       education: req.query.education || 'Any Qualification'
     };
-    return res.json({ match: aiEngine.computeExplainableJobMatch(profile, job) });
+    return res.json({ job, match: aiEngine.computeExplainableJobMatch(profile, job) });
   });
 
   router.post('/api/ai/parse-resume', requireAuth, (req, res) => {
@@ -2440,15 +2441,93 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ parsed: aiEngine.extractResumeSuggestions(text) });
   });
 
-  router.post('/api/ai/interview-prep', requireAuth, (req, res) => {
-    const { jobTitle, skills } = req.body || {};
-    return res.json(aiEngine.generateInterviewPrep({ jobTitle, skills }));
+  router.post('/api/ai/analyze-resume', requireAuth, (req, res) => {
+    try {
+      const { fileName, mimeType, fileBase64, text, jobDescription } = req.body || {};
+      let extractedText = String(text || '').trim();
+      if (!extractedText && fileBase64) {
+        const cleanB64 = String(fileBase64).replace(/^data:[^;]+;base64,/, '');
+        const buffer = Buffer.from(cleanB64, 'base64');
+        if (buffer.length > 5 * 1024 * 1024) {
+          return res.status(400).json({ error: 'Resume file exceeds 5 MB limit.' });
+        }
+        extractedText = aiEngine.extractTextFromUploadedResume({
+          buffer,
+          mimetype: String(mimeType || ''),
+          originalname: String(fileName || 'resume.pdf')
+        });
+      }
+      if (!extractedText || extractedText.length < 20) {
+        return res.status(422).json({
+          error: 'Could not extract readable text from this file (it may be scanned/encrypted). Upload a text-based PDF, DOCX, TXT, or paste resume text.'
+        });
+      }
+      const analysis = aiEngine.analyzeResume({
+        text: extractedText,
+        jobDescription: String(jobDescription || '')
+      });
+      return res.json({
+        fileName: fileName || 'Pasted Resume',
+        extractedLength: extractedText.length,
+        analysis
+      });
+    } catch (err) {
+      return res.status(err.status || 400).json({ error: err.message || 'Resume analysis failed.' });
+    }
+  });
+
+  router.post('/api/ai/interview-prep', requireAuth, async (req, res) => {
+    try {
+      const profile = platformDb.getProfile(req.user.id);
+      const { jobTitle, experienceLevel, interviewType, difficulty, count } = req.body || {};
+      const result = await aiEngine.generateAiInterviewQuestions({
+        role: jobTitle || 'Software Engineer',
+        experienceLevel: experienceLevel || profile?.experience?.level || '1–3 Years',
+        interviewType: interviewType || 'Technical',
+        difficulty: difficulty || 'Medium',
+        count: count || 5,
+        profile
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        error: err.message || 'Failed to generate interview questions.',
+        code: err.code || 'AI_ERROR'
+      });
+    }
+  });
+
+  router.post('/api/ai/interview-evaluate', requireAuth, async (req, res) => {
+    try {
+      const profile = platformDb.getProfile(req.user.id);
+      const { jobTitle, interviewType, difficulty, question, answer } = req.body || {};
+      const result = await aiEngine.evaluateAiInterviewAnswer({
+        role: jobTitle || 'Software Engineer',
+        interviewType: interviewType || 'Technical',
+        difficulty: difficulty || 'Medium',
+        question,
+        answer,
+        profile
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        error: err.message || 'Failed to evaluate interview answer.',
+        code: err.code || 'AI_ERROR'
+      });
+    }
   });
 
   router.get('/api/ai/career-copilot', requireAuth, (req, res) => {
+    const db = platformDb.getDb();
     const profile = platformDb.getProfile(req.user.id);
-    const jobs = platformDb.listInternalJobs();
-    return res.json(aiEngine.buildCareerCopilotSuggestions(profile, jobs));
+    const roleFilter = String(req.query.role || '').trim();
+    const jobs = getActiveCanonicalJobs(db);
+    const intelligence = aiEngine.buildCareerCopilotIntelligence(profile, jobs, { roleFilter });
+    return res.json({
+      ...intelligence,
+      aiProvider: aiEngine.getAiProviderStatus()
+    });
   });
 
   // ====== PERSONALIZED WELCOME FEEDBACK & ADMIN EMAIL SCHEDULER ======
