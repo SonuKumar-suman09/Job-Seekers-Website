@@ -953,7 +953,7 @@ async function initGoogleAuthFlow({
         btn.type = 'button';
         btn.disabled = true;
         btn.className = 'ch-google-btn';
-        btn.innerHTML = `${googleSvgLogo}<span class="min-w-0"><span class="ch-google-btn-title">${escapeHtml(label)}</span><span class="ch-google-btn-sub">Server configuration required</span></span>`;
+        btn.innerHTML = `${googleSvgLogo}<span class="ch-google-btn-title">${escapeHtml(label)}</span>`;
         btnHost.appendChild(btn);
     }
 
@@ -1046,13 +1046,10 @@ async function initGoogleAuthFlow({
         const visualBtn = document.createElement('button');
         visualBtn.type = 'button';
         visualBtn.className = 'ch-google-btn';
-        visualBtn.setAttribute('aria-label', 'Continue with Google — Fast, secure and seamless sign-in');
+        visualBtn.setAttribute('aria-label', 'Continue with Google');
         visualBtn.innerHTML = `
             ${googleSvgLogo}
-            <span class="min-w-0">
-                <span class="ch-google-btn-title">Continue with Google</span>
-                <span class="ch-google-btn-sub">Fast, secure and seamless sign-in</span>
-            </span>
+            <span class="ch-google-btn-title">Continue with Google</span>
         `;
         visualBtn.addEventListener('click', () => {
             try { window.google.accounts.id.prompt(); } catch {}
