@@ -1042,7 +1042,7 @@ async function initGoogleAuthFlow({
         const renderGisBtn = () => {
             btnHost.replaceChildren();
             btnHost.classList.add('flex', 'justify-center', 'w-full');
-            const hostWidth = Math.min(400, Math.max(220, btnHost.clientWidth || 360));
+            const hostWidth = Math.min(400, Math.max(200, (btnHost.clientWidth || 360) - 24));
             window.google.accounts.id.renderButton(btnHost, {
                 type: 'standard',
                 theme: 'outline',
