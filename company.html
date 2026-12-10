@@ -3,101 +3,512 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Company Profile - CareerHub India</title>
+  <title>Explore Top Companies - CareerHub</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>* { font-family: 'Poppins', sans-serif; }</style>
+  <style>
+    * { font-family: 'Poppins', sans-serif; }
+    .company-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .company-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+    html.dark .company-card:hover {
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+  </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
-  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-      <a href="/home.html" class="flex items-center gap-2 font-bold text-slate-900">
-        <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center"><i class="fas fa-arrow-left text-xs"></i></span>
-        <span>CareerHub Jobs</span>
+<body class="bg-white text-slate-900 min-h-screen flex flex-col">
+  <!-- Consistent CareerHub Navigation -->
+  <nav class="bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-sm sticky top-0 z-50" aria-label="Main navigation">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="/index.html" class="flex items-center gap-2.5 text-slate-900 font-bold text-xl hover:opacity-90 transition rounded-xl shrink-0">
+        <span class="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm">
+          <svg viewBox="0 0 40 40" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs><linearGradient id="chLogoCmp" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="55%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>
+            <rect width="40" height="40" rx="11" fill="url(#chLogoCmp)"/>
+            <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" stroke="white" stroke-opacity="0.22" stroke-width="1.5"/>
+            <path d="M25.5 14.5A8 8 0 1 0 25.5 25.5" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M21 20H29M29 20L26 17M29 20L26 23" stroke="#A5F3FC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="tracking-tight">CareerHub</span>
       </a>
-      <div id="authContainer" class="flex items-center gap-2"></div>
+
+      <div class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
+        <a href="/index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+          <i class="fas fa-home text-xs" aria-hidden="true"></i> Home
+        </a>
+        <a href="/home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+          <i class="fas fa-briefcase text-xs" aria-hidden="true"></i> Live Jobs
+        </a>
+        <a href="/company.html" aria-current="page" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-50 text-blue-600 shadow-sm transition flex items-center gap-2">
+          <i class="fas fa-building text-xs" aria-hidden="true"></i> Companies
+        </a>
+        <a href="/employer.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+          <i class="fas fa-user-tie text-xs" aria-hidden="true"></i> For Employers
+        </a>
+      </div>
+
+      <div id="authContainer" class="flex items-center gap-2.5 shrink-0"></div>
     </div>
   </nav>
 
-  <main class="max-w-6xl mx-auto px-4 py-8 space-y-6">
-    <div id="cmpErr" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold"></div>
-    <div id="cmpMain" class="hidden space-y-6">
-      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="flex items-center gap-4">
-            <img id="cmpLogo" src="" alt="" class="w-16 h-16 rounded-2xl border border-slate-200 object-contain bg-white p-1.5" />
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h1 id="cmpName" class="text-2xl font-extrabold text-slate-900">Company</h1>
-                <span id="cmpBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
-              </div>
-              <p id="cmpMeta" class="text-sm text-slate-600 mt-1"></p>
+  <!-- Explorer View -->
+  <div id="explorerView" class="flex-1">
+    <!-- Hero -->
+    <section class="bg-slate-50/70 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div class="max-w-3xl space-y-4">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
+            <i class="fas fa-compass" aria-hidden="true"></i> Company Explorer
+          </span>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">Explore Top Companies</h1>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Discover organizations, explore their technology and understand their career opportunities.
+          </p>
+
+          <!-- Search Bar -->
+          <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <i class="fas fa-search absolute left-4 top-3.5 text-sm text-slate-400" aria-hidden="true"></i>
+              <input
+                type="text"
+                id="cmpSearchInput"
+                placeholder="Search by company name, industry, headquarters, or technology..."
+                class="w-full h-11 pl-11 pr-10 text-sm bg-white text-slate-900 placeholder-slate-400 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition"
+              />
+              <button type="button" id="cmpSearchClear" aria-label="Clear search" class="hidden absolute right-3 top-3 text-slate-400 hover:text-slate-700 text-sm">
+                <i class="fas fa-times"></i>
+              </button>
             </div>
           </div>
-          <a id="cmpWebsite" href="#" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
-            Visit Website <i class="fas fa-external-link-alt ml-1"></i>
-          </a>
         </div>
-        <p id="cmpAbout" class="text-sm text-slate-700 mt-4 leading-relaxed"></p>
-        <div id="cmpTags" class="flex flex-wrap gap-2 mt-4"></div>
+
+        <!-- Category Discovery Pills -->
+        <div id="cmpCategoryBar" class="mt-7 flex flex-wrap items-center gap-2" role="tablist" aria-label="Company categories">
+          <button type="button" data-cat="all" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition">All Companies</button>
+          <button type="button" data-cat="it" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">IT &amp; Software</button>
+          <button type="button" data-cat="fintech" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">Fintech</button>
+          <button type="button" data-cat="product" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">Product Based</button>
+          <button type="button" data-cat="startups" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">Startups</button>
+          <button type="button" data-cat="consulting" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">Consulting</button>
+          <button type="button" data-cat="ecommerce" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition">E-commerce</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Grid -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs sm:text-sm font-semibold text-slate-600">
+          Showing <span id="cmpResultCount" class="text-slate-900 font-bold">0</span> organizations
+        </p>
+      </div>
+
+      <!-- Loading State -->
+      <div id="cmpLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="p-6 rounded-2xl border border-slate-200 bg-white animate-pulse space-y-3">
+          <div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-slate-200"></div><div class="space-y-2 flex-1"><div class="h-4 bg-slate-200 rounded w-2/3"></div><div class="h-3 bg-slate-200 rounded w-1/2"></div></div></div>
+          <div class="h-3 bg-slate-200 rounded w-full"></div>
+          <div class="h-3 bg-slate-200 rounded w-4/5"></div>
+        </div>
+        <div class="p-6 rounded-2xl border border-slate-200 bg-white animate-pulse space-y-3">
+          <div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-slate-200"></div><div class="space-y-2 flex-1"><div class="h-4 bg-slate-200 rounded w-2/3"></div><div class="h-3 bg-slate-200 rounded w-1/2"></div></div></div>
+          <div class="h-3 bg-slate-200 rounded w-full"></div>
+          <div class="h-3 bg-slate-200 rounded w-4/5"></div>
+        </div>
+        <div class="p-6 rounded-2xl border border-slate-200 bg-white animate-pulse space-y-3 hidden lg:block">
+          <div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-slate-200"></div><div class="space-y-2 flex-1"><div class="h-4 bg-slate-200 rounded w-2/3"></div><div class="h-3 bg-slate-200 rounded w-1/2"></div></div></div>
+          <div class="h-3 bg-slate-200 rounded w-full"></div>
+          <div class="h-3 bg-slate-200 rounded w-4/5"></div>
+        </div>
+      </div>
+
+      <!-- Error State -->
+      <div id="cmpExplorerErr" class="hidden p-8 rounded-2xl border border-rose-200 bg-rose-50 text-center space-y-3">
+        <i class="fas fa-exclamation-triangle text-2xl text-rose-600" aria-hidden="true"></i>
+        <h2 class="text-base font-bold text-slate-900">Unable to load companies</h2>
+        <p id="cmpExplorerErrText" class="text-xs sm:text-sm text-slate-600">Please check your connection and try again.</p>
+        <button type="button" onclick="loadExplorer()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">Retry</button>
+      </div>
+
+      <!-- Empty State -->
+      <div id="cmpEmpty" class="hidden p-12 rounded-2xl border border-slate-200 bg-slate-50/50 text-center space-y-3">
+        <i class="fas fa-building text-3xl text-slate-400" aria-hidden="true"></i>
+        <h2 class="text-base font-bold text-slate-900">No matching companies found</h2>
+        <p class="text-xs sm:text-sm text-slate-600">Try clearing your search or switching to All Companies.</p>
+        <button type="button" onclick="resetExplorerFilters()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition">Reset Filters</button>
+      </div>
+
+      <!-- Company Cards Grid -->
+      <div id="cmpGrid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+  </div>
+
+  <!-- Company Profile View (when ?slug= or /companies/:slug is active) -->
+  <main id="profileView" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div>
+      <a href="/company.html" id="backToExplorerBtn" class="inline-flex items-center gap-2 text-xs font-bold text-blue-600 hover:underline">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Company Explorer
+      </a>
+    </div>
+
+    <div id="cmpProfileLoading" class="p-8 rounded-2xl border border-slate-200 bg-white animate-pulse space-y-4">
+      <div class="flex items-center gap-4"><div class="w-16 h-16 rounded-2xl bg-slate-200"></div><div class="space-y-2 flex-1"><div class="h-5 bg-slate-200 rounded w-1/3"></div><div class="h-3.5 bg-slate-200 rounded w-1/2"></div></div></div>
+      <div class="h-4 bg-slate-200 rounded w-full"></div>
+      <div class="h-4 bg-slate-200 rounded w-3/4"></div>
+    </div>
+
+    <div id="cmpErr" class="hidden p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-3">
+      <p id="cmpErrMsg" class="text-sm font-semibold text-rose-700"></p>
+      <a href="/company.html" class="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Browse All Companies</a>
+    </div>
+
+    <div id="cmpMain" class="hidden space-y-6">
+      <!-- Overview Header Card -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <img id="cmpLogo" src="" alt="" class="w-16 h-16 rounded-2xl border border-slate-200 object-contain bg-white p-1.5 shrink-0" />
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 id="cmpName" class="text-2xl font-extrabold text-slate-900"></h1>
+                <span id="cmpBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+              </div>
+              <p id="cmpMeta" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <a id="cmpWebsite" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition inline-flex items-center gap-1.5">
+              <i class="fas fa-globe text-blue-600" aria-hidden="true"></i> Official Website
+            </a>
+            <a id="cmpLinkedIn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition inline-flex items-center gap-1.5">
+              <i class="fab fa-linkedin text-blue-700" aria-hidden="true"></i> LinkedIn
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 space-y-2">
+          <h2 class="text-sm font-extrabold text-slate-900">About the Company</h2>
+          <p id="cmpAbout" class="text-sm text-slate-600 leading-relaxed"></p>
+        </div>
+
+        <!-- Industry & Headquarters Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-[11px] font-semibold text-slate-500">Industry</p>
+            <p id="cmpIndustryVal" class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5"></p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-[11px] font-semibold text-slate-500">Headquarters</p>
+            <p id="cmpHqVal" class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5"></p>
+          </div>
+          <div id="cmpSizeCard" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-[11px] font-semibold text-slate-500">Company Size</p>
+            <p id="cmpSizeVal" class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5"></p>
+          </div>
+        </div>
       </section>
 
-      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <h2 class="text-lg font-extrabold text-slate-900 mb-4">Active Job Openings (<span id="cmpJobCount">0</span>)</h2>
-        <div id="cmpJobs" class="space-y-3"></div>
+      <!-- Verified Technology Stack (only shown if present in real data) -->
+      <section id="cmpTechSection" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fas fa-microchip text-blue-600" aria-hidden="true"></i> Verified Technology Stack
+        </h2>
+        <div id="cmpTechTags" class="flex flex-wrap gap-2"></div>
+      </section>
+
+      <!-- Career Opportunities (connects directly to Live Jobs with company filter) -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Career Opportunities</h2>
+          <p id="cmpCareerDesc" class="text-xs sm:text-sm text-slate-600">
+            Explore open positions and apply directly through CareerHub Live Jobs.
+          </p>
+          <p id="cmpOpenCountBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold mt-1"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a id="cmpCareerPageLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition inline-flex items-center gap-1.5">
+            Official Career Page <i class="fas fa-external-link-alt text-[11px]" aria-hidden="true"></i>
+          </a>
+          <a id="cmpExploreJobsBtn" href="/home.html" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition inline-flex items-center gap-2">
+            <i class="fas fa-briefcase" aria-hidden="true"></i> Explore Jobs
+          </a>
+        </div>
       </section>
     </div>
   </main>
 
+  <footer class="bg-slate-900 text-slate-300 py-8 mt-auto border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <p>&copy; 2026 CareerHub. All rights reserved.</p>
+      <div class="flex items-center gap-4">
+        <a href="/index.html" class="hover:text-white transition">Home</a>
+        <a href="/home.html" class="hover:text-white transition">Live Jobs</a>
+        <a href="/company.html" class="hover:text-white transition">Companies</a>
+      </div>
+    </div>
+  </footer>
+
   <script src="/auth.js"></script>
   <script>
-    const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const pathParts = window.location.pathname.split('/').filter(Boolean);
-    const slug = new URLSearchParams(window.location.search).get('slug') || (pathParts[0] === 'companies' ? pathParts[1] : '');
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    async function loadCompany() {
-      const err = document.getElementById('cmpErr');
-      if (!slug) {
-        err.textContent = 'Company slug missing.';
-        err.classList.remove('hidden');
-        return;
-      }
-      const res = await fetch(`/api/marketplace/companies/${encodeURIComponent(slug)}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        err.textContent = data.error || 'Company not found.';
-        err.classList.remove('hidden');
-        return;
-      }
-      const c = data.company;
-      const jobs = data.jobs || [];
-      document.getElementById('cmpMain').classList.remove('hidden');
-      document.getElementById('cmpName').textContent = c.officialName;
-      document.getElementById('cmpBadge').textContent = c.verificationStatus === 'verified' ? 'Verified Employer' : 'Verification Pending';
-      document.getElementById('cmpMeta').textContent = `${c.industry || 'Tech'} • ${c.headquarters || 'India'} • ${c.size || ''} employees`;
-      document.getElementById('cmpAbout').textContent = c.about || c.description || '';
-      const logo = document.getElementById('cmpLogo');
-      if (c.logoUrl) logo.src = c.logoUrl; else logo.classList.add('hidden');
-      const web = document.getElementById('cmpWebsite');
-      if (c.website) web.href = c.website; else web.classList.add('hidden');
-
-      const tags = [...(c.technologies || []), ...(c.benefits || []), ...(c.officeLocations || [])];
-      document.getElementById('cmpTags').innerHTML = tags.map((t) => `<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold">${esc(t)}</span>`).join('');
-      document.getElementById('cmpJobCount').textContent = jobs.length;
-      document.getElementById('cmpJobs').innerHTML = jobs.length
-        ? jobs.map((j) => `
-          <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 class="font-bold text-slate-900 text-sm">${esc(j.title)}</h3>
-              <p class="text-xs text-slate-600">${esc(j.location)} • ${esc(j.type)} • ${esc(j.salary || 'Competitive')}</p>
-            </div>
-            <a href="/home.html?companies=${encodeURIComponent(c.officialName)}" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Apply on CareerHub</a>
-          </div>
-        `).join('')
-        : '<p class="text-xs text-slate-500">No active vacancies published right now.</p>';
+    function safeExternalUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) return s;
+      if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(s)) return `https://${s}`;
+      return '';
     }
-    document.addEventListener('DOMContentLoaded', loadCompany);
+
+    function initialsSvg(name) {
+      const words = String(name || 'C').trim().split(/\s+/);
+      const letters = ((words[0]?.[0] || '') + (words[1]?.[0] || '')).toUpperCase() || 'C';
+      return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="16" fill="#2563EB"/><text x="40" y="48" text-anchor="middle" fill="white" font-size="28" font-weight="700" font-family="Poppins,Arial,sans-serif">${letters}</text></svg>`)}`;
+    }
+
+    function getRequestedSlug() {
+      const qSlug = new URLSearchParams(window.location.search).get('slug');
+      if (qSlug) return qSlug.trim();
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      if (parts[0] === 'companies' && parts[1]) return decodeURIComponent(parts[1]);
+      return '';
+    }
+
+    let allCompanies = [];
+    let activeCategory = 'all';
+
+    function matchesCategory(company, cat) {
+      if (cat === 'all') return true;
+      const hay = `${company.industry || ''} ${company.about || ''} ${company.description || ''} ${(company.technologies || []).join(' ')}`.toLowerCase();
+      if (cat === 'it') return /\b(it|software|saas|cloud|tech|technology|ai|data|engineering|developer)\b/.test(hay);
+      if (cat === 'fintech') return /\b(fintech|finance|payments|banking|upi|lending|wealth|insurtech)\b/.test(hay);
+      if (cat === 'product') return /\b(product|saas|platform|app|consumer|enterprise)\b/.test(hay);
+      if (cat === 'startups') return /\b(startup|1-10|11-50|51-200|seed|series)\b/.test(`${hay} ${String(company.size || '').toLowerCase()}`);
+      if (cat === 'consulting') return /\b(consulting|consultancy|advisory|services|outsourcing)\b/.test(hay);
+      if (cat === 'ecommerce') return /\b(e-commerce|ecommerce|retail|marketplace|commerce|delivery|d2c)\b/.test(hay);
+      return true;
+    }
+
+    function renderExplorerCards() {
+      const q = String(document.getElementById('cmpSearchInput')?.value || '').trim().toLowerCase();
+      const clearBtn = document.getElementById('cmpSearchClear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+      const filtered = allCompanies.filter((c) => {
+        if (!matchesCategory(c, activeCategory)) return false;
+        if (!q) return true;
+        const text = `${c.officialName || ''} ${c.industry || ''} ${c.headquarters || ''} ${c.about || ''} ${c.description || ''} ${(c.technologies || []).join(' ')}`.toLowerCase();
+        return text.includes(q);
+      });
+
+      document.getElementById('cmpResultCount').textContent = String(filtered.length);
+      const grid = document.getElementById('cmpGrid');
+      const empty = document.getElementById('cmpEmpty');
+
+      if (!filtered.length) {
+        grid.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.classList.remove('hidden');
+      grid.innerHTML = filtered.map((c) => {
+        const logoSrc = c.logoUrl || initialsSvg(c.officialName);
+        const fallback = initialsSvg(c.officialName);
+        const webUrl = safeExternalUrl(c.website);
+        const desc = c.about || c.description || 'Verified organization profile on CareerHub.';
+        const profileHref = `/company.html?slug=${encodeURIComponent(c.slug)}`;
+        return `
+          <article class="company-card bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between gap-4">
+            <div class="space-y-3.5">
+              <div class="flex items-start gap-3.5">
+                <img src="${esc(logoSrc)}" alt="${esc(c.officialName)} logo" onerror="this.onerror=null;this.src='${fallback}'" class="w-12 h-12 rounded-xl border border-slate-200 object-contain bg-white p-1 shrink-0" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <h2 class="text-base font-extrabold text-slate-900 truncate">${esc(c.officialName)}</h2>
+                    ${c.verificationStatus === 'verified' ? '<i class="fas fa-check-circle text-emerald-500 text-xs shrink-0" title="Verified Company"></i>' : ''}
+                  </div>
+                  <p class="text-xs font-semibold text-blue-600 truncate mt-0.5">${esc(c.industry || 'Technology')}</p>
+                  <p class="text-xs text-slate-500 mt-0.5"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i>${esc(c.headquarters || 'India')}</p>
+                </div>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">${esc(desc)}</p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              ${webUrl
+                ? `<a href="${esc(webUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-slate-600 hover:text-blue-600 truncate inline-flex items-center gap-1"><i class="fas fa-globe text-[11px]" aria-hidden="true"></i> Website</a>`
+                : `<span class="text-xs text-slate-400">Profile</span>`}
+              <a href="${profileHref}" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shrink-0">
+                View Profile
+              </a>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function resetExplorerFilters() {
+      const inp = document.getElementById('cmpSearchInput');
+      if (inp) inp.value = '';
+      activeCategory = 'all';
+      document.querySelectorAll('#cmpCategoryBar [data-cat]').forEach((b) => {
+        const isAll = b.getAttribute('data-cat') === 'all';
+        b.className = isAll
+          ? 'px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition'
+          : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition';
+      });
+      renderExplorerCards();
+    }
+    window.resetExplorerFilters = resetExplorerFilters;
+
+    async function loadExplorer() {
+      const loading = document.getElementById('cmpLoading');
+      const err = document.getElementById('cmpExplorerErr');
+      const grid = document.getElementById('cmpGrid');
+      const empty = document.getElementById('cmpEmpty');
+      loading.classList.remove('hidden');
+      err.classList.add('hidden');
+      grid.classList.add('hidden');
+      empty.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/marketplace/companies', { headers: { Accept: 'application/json' } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load companies.');
+        allCompanies = Array.isArray(data.companies) ? data.companies : [];
+        loading.classList.add('hidden');
+        renderExplorerCards();
+      } catch (e) {
+        loading.classList.add('hidden');
+        document.getElementById('cmpExplorerErrText').textContent = e.message || 'Unable to load companies.';
+        err.classList.remove('hidden');
+      }
+    }
+    window.loadExplorer = loadExplorer;
+
+    async function loadCompanyProfile(slug) {
+      document.getElementById('explorerView').classList.add('hidden');
+      document.getElementById('profileView').classList.remove('hidden');
+      const loading = document.getElementById('cmpProfileLoading');
+      const err = document.getElementById('cmpErr');
+      const main = document.getElementById('cmpMain');
+      loading.classList.remove('hidden');
+      err.classList.add('hidden');
+      main.classList.add('hidden');
+
+      try {
+        const res = await fetch(`/api/marketplace/companies/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.company) throw new Error(data.error || 'Company profile not found.');
+
+        const c = data.company;
+        const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+        loading.classList.add('hidden');
+        main.classList.remove('hidden');
+
+        document.title = `${c.officialName} - Company Profile | CareerHub`;
+        document.getElementById('cmpName').textContent = c.officialName;
+        const badge = document.getElementById('cmpBadge');
+        if (c.verificationStatus === 'verified') {
+          badge.textContent = 'Verified Employer';
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+
+        const metaParts = [c.industry || 'Technology', c.headquarters || 'India'];
+        if (c.size) metaParts.push(`${c.size} employees`);
+        document.getElementById('cmpMeta').textContent = metaParts.join(' • ');
+        document.getElementById('cmpAbout').textContent = c.about || c.description || 'No company overview provided yet.';
+        document.getElementById('cmpIndustryVal').textContent = c.industry || 'Technology';
+        document.getElementById('cmpHqVal').textContent = c.headquarters || 'India';
+        if (c.size) {
+          document.getElementById('cmpSizeVal').textContent = `${c.size} employees`;
+          document.getElementById('cmpSizeCard').classList.remove('hidden');
+        }
+
+        const logo = document.getElementById('cmpLogo');
+        logo.src = c.logoUrl || initialsSvg(c.officialName);
+        logo.alt = `${c.officialName} logo`;
+        logo.onerror = () => { logo.onerror = null; logo.src = initialsSvg(c.officialName); };
+
+        const webUrl = safeExternalUrl(c.website);
+        const webEl = document.getElementById('cmpWebsite');
+        if (webUrl) {
+          webEl.href = webUrl;
+          webEl.classList.remove('hidden');
+        }
+
+        const liUrl = safeExternalUrl(c.socialLinks?.linkedin || c.linkedin);
+        const liEl = document.getElementById('cmpLinkedIn');
+        if (liUrl) {
+          liEl.href = liUrl;
+          liEl.classList.remove('hidden');
+        }
+
+        const techList = Array.isArray(c.technologies) ? c.technologies.filter(Boolean) : [];
+        if (techList.length) {
+          document.getElementById('cmpTechTags').innerHTML = techList.map((t) => `<span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 text-xs font-semibold">${esc(t)}</span>`).join('');
+          document.getElementById('cmpTechSection').classList.remove('hidden');
+        }
+
+        const countBadge = document.getElementById('cmpOpenCountBadge');
+        if (jobs.length > 0) {
+          countBadge.innerHTML = `<i class="fas fa-check-circle" aria-hidden="true"></i> ${jobs.length} active opening${jobs.length === 1 ? '' : 's'} on CareerHub`;
+          countBadge.classList.remove('hidden');
+        }
+
+        const careerUrl = safeExternalUrl(c.careerPage || c.careersUrl || c.website);
+        const careerEl = document.getElementById('cmpCareerPageLink');
+        if (careerUrl) {
+          careerEl.href = careerUrl;
+          careerEl.classList.remove('hidden');
+        }
+
+        document.getElementById('cmpExploreJobsBtn').href = `/home.html?companies=${encodeURIComponent(c.officialName)}`;
+      } catch (e) {
+        loading.classList.add('hidden');
+        document.getElementById('cmpErrMsg').textContent = e.message || 'Company profile not found.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('cmpSearchInput')?.addEventListener('input', renderExplorerCards);
+      document.getElementById('cmpSearchClear')?.addEventListener('click', () => {
+        document.getElementById('cmpSearchInput').value = '';
+        renderExplorerCards();
+      });
+      document.querySelectorAll('#cmpCategoryBar [data-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.getAttribute('data-cat') || 'all';
+          document.querySelectorAll('#cmpCategoryBar [data-cat]').forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition'
+              : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-400 transition';
+          });
+          renderExplorerCards();
+        });
+      });
+
+      const slug = getRequestedSlug();
+      if (slug) {
+        loadCompanyProfile(slug);
+      } else {
+        loadExplorer();
+      }
+    });
   </script>
 </body>
 </html>
