@@ -15,3 +15,6 @@ Thumbs.db
 private_uploads/
 data/
 backups/
+
+.vercel
+.env*.local
