@@ -133,3 +133,143 @@ aside,
     max-width: 145px;
   }
 }
+
+/* ====== PREMIUM GOOGLE SIGN-IN CARD & BUTTON ====== */
+@keyframes chFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ch-or-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0;
+}
+
+.ch-or-divider::before,
+.ch-or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.45), transparent);
+}
+
+.ch-or-divider span {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  background: rgba(241, 245, 249, 0.9);
+}
+
+.ch-google-card {
+  position: relative;
+  background: linear-gradient(145deg, rgba(11, 18, 34, 0.98) 0%, rgba(20, 33, 61, 0.95) 60%, rgba(24, 42, 82, 0.94) 100%);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  border-radius: 1rem;
+  padding: clamp(0.875rem, 2.2vw, 1.125rem);
+  box-shadow: 0 14px 30px rgba(8, 15, 32, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  animation: chFadeSlideUp 0.35s ease-out both;
+}
+
+.ch-gis-overlay {
+  position: relative;
+  width: 100%;
+  border-radius: 0.875rem;
+}
+
+.ch-google-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.625rem 1rem;
+  border-radius: 0.875rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.ch-gis-overlay:hover .ch-google-btn:not(:disabled),
+.ch-google-btn:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.01);
+  background: #ffffff;
+  border-color: rgba(147, 197, 253, 0.95);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.25);
+}
+
+.ch-google-btn:active:not(:disabled),
+.ch-gis-overlay:active .ch-google-btn:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.ch-google-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.55), 0 8px 20px rgba(37, 99, 235, 0.22);
+}
+
+.ch-google-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: #e2e8f0;
+}
+
+.ch-google-btn-title {
+  display: block;
+  color: #0f172a !important;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ch-google-btn-sub {
+  display: block;
+  color: #475569 !important;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  margin-top: 0.125rem;
+}
+
+.ch-gis-iframe-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.01;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.875rem;
+  z-index: 2;
+}
+
+.ch-gis-iframe-layer > div,
+.ch-gis-iframe-layer iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 52px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-google-card,
+  .ch-google-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
