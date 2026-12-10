@@ -13,7 +13,12 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
 const MIGRATIONS = [
   '001_application_platform.sql',
   '002_marketplace_expansion.sql',
-  '003_complete_marketplace_alignment.sql'
+  '003_complete_marketplace_alignment.sql',
+  '003_payments_billing.sql',
+  '004_admin_portal.sql',
+  '005_welcome_email_feedback.sql',
+  '006_application_routing_ats.sql',
+  '007_fix_applications_status_check.sql'
 ];
 
 async function applySqlMigrations(client) {
@@ -233,3 +238,4 @@ if (require.main === module) {
 }
 
 module.exports = { applySqlMigrations, backfillJsonToPostgres, runMigration };
+

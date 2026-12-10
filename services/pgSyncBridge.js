@@ -151,6 +151,14 @@ function syncPlatformDbAsync(db) {
             [u.id, u.name, u.email, u.phone || '', u.role || 'candidate', u.status || 'active', Boolean(u.emailVerified), u.passwordHash || null, u.companyId || null, u.provider || 'local', u.picture || '', JSON.stringify(u.profile_data || {}), u.createdAt || new Date().toISOString(), u.updatedAt || new Date().toISOString()]
           );
         }
+        for (const r of db.resumes || []) {
+          await client.query(
+            `INSERT INTO resumes (id, user_id, file_name, file_type, file_size, storage_key, is_default, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             ON CONFLICT (id) DO NOTHING`,
+            [r.id, r.user_id, r.file_name, r.file_type || 'application/pdf', r.file_size || 0, r.storage_key || '', Boolean(r.is_default), r.created_at || new Date().toISOString()]
+          );
+        }
         for (const a of db.applications || []) {
           await client.query(
             `INSERT INTO applications (id, user_id, job_id, application_type, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
@@ -171,3 +179,4 @@ module.exports = {
   loadAllFromPostgres,
   syncPlatformDbAsync
 };
+
