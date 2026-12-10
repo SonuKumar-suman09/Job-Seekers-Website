@@ -1053,7 +1053,7 @@ async function initGoogleAuthFlow({
             const measured = Math.floor(btnHost.getBoundingClientRect().width || btnHost.clientWidth || 360);
             const viewportCap = Math.max(200, (document.documentElement.clientWidth || window.innerWidth || 375) - 84);
             const available = Math.min(measured, viewportCap);
-            const targetWidth = Math.min(400, Math.max(196, available - 24));
+            const targetWidth = Math.min(360, Math.max(196, available - 32));
             if (renderedWidth && Math.abs(targetWidth - renderedWidth) < 4) return;
             renderedWidth = targetWidth;
             btnHost.replaceChildren();
@@ -1066,6 +1066,11 @@ async function initGoogleAuthFlow({
                 width: targetWidth,
                 text: buttonText || 'continue_with'
             });
+            const gsiIframe = btnHost.querySelector('iframe');
+            if (gsiIframe && gsiIframe.style.width && gsiIframe.style.width.endsWith('px')) {
+                const w = parseInt(gsiIframe.style.width, 10);
+                if (w > 0) gsiIframe.style.width = `${w + 8}px`;
+            }
         };
 
         renderGisBtn();
