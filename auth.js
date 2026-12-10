@@ -929,11 +929,11 @@ async function initGoogleAuthFlow({
         statusText.textContent = message;
         statusBox.classList.remove('hidden');
         if (isError) {
-            statusBox.className = 'p-4 bg-red-50 border border-red-200 rounded-lg text-sm';
-            statusText.className = 'text-red-700 font-semibold';
+            statusBox.className = 'p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs sm:text-sm';
+            statusText.className = 'text-rose-300 font-semibold';
         } else {
-            statusBox.className = 'p-4 bg-green-50 border border-green-200 rounded-lg text-sm';
-            statusText.className = 'text-green-700 font-semibold';
+            statusBox.className = 'p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs sm:text-sm';
+            statusText.className = 'text-emerald-300 font-semibold';
         }
     }
 
@@ -1030,8 +1030,14 @@ async function initGoogleAuthFlow({
                     throw new Error(data.error || 'Server failed to verify Google sign-in.');
                 }
                 currentSessionUser = data.user;
+                const role = data.user?.role;
+                const roleFallback = ['super_admin', 'admin', 'moderator', 'support'].includes(role)
+                    ? 'admin.html'
+                    : (role === 'employer' || role === 'recruiter')
+                        ? 'employer.html'
+                        : 'home.html';
                 showStatus('Signed in with Google! Redirecting...', false);
-                setTimeout(() => handlePostLoginRedirect('home.html'), 600);
+                setTimeout(() => handlePostLoginRedirect(roleFallback), 600);
             } catch (err) {
                 showStatus(err.message || 'Google sign-in failed. Please try again.');
             }
@@ -1039,32 +1045,43 @@ async function initGoogleAuthFlow({
     });
 
     if (btnHost) {
+        btnHost.style.colorScheme = 'light';
+        btnHost.classList.add('flex', 'justify-center', 'items-center', 'w-full');
+
+        let renderedWidth = 0;
         const renderGisBtn = () => {
+            const available = Math.floor(btnHost.getBoundingClientRect().width || btnHost.clientWidth || 360);
+            const targetWidth = Math.min(400, Math.max(200, available - 24));
+            if (renderedWidth && Math.abs(targetWidth - renderedWidth) < 4) return;
+            renderedWidth = targetWidth;
             btnHost.replaceChildren();
-            btnHost.classList.add('flex', 'justify-center', 'w-full');
-            const hostWidth = Math.min(400, Math.max(200, (btnHost.clientWidth || 360) - 24));
             window.google.accounts.id.renderButton(btnHost, {
                 type: 'standard',
                 theme: 'outline',
                 size: 'large',
                 shape: 'pill',
-                width: hostWidth,
+                logo_alignment: 'left',
+                width: targetWidth,
                 text: buttonText || 'continue_with'
             });
         };
+
         renderGisBtn();
-        let lastWidth = btnHost.clientWidth || 0;
-        let resizeTimer = null;
-        window.addEventListener('resize', () => {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(() => {
-                const nextWidth = btnHost.clientWidth || 0;
-                if (nextWidth && Math.abs(nextWidth - lastWidth) > 12) {
-                    lastWidth = nextWidth;
-                    renderGisBtn();
-                }
-            }, 150);
-        });
+
+        if (!btnHost.dataset.chGisBound) {
+            btnHost.dataset.chGisBound = '1';
+            let resizeTimer = null;
+            const scheduleRerender = () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(renderGisBtn, 120);
+            };
+            if (typeof ResizeObserver === 'function') {
+                const observer = new ResizeObserver(scheduleRerender);
+                observer.observe(btnHost);
+            } else {
+                window.addEventListener('resize', scheduleRerender);
+            }
+        }
     }
 }
 
