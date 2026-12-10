@@ -7,6 +7,7 @@ const aiEngine = require('../services/aiEngine');
 const companyStore = require('../services/companyStore');
 const razorpayService = require('../services/razorpayService');
 const emailScheduler = require('../services/emailScheduler');
+const atsRouter = require('../services/atsRouter');
 
 function slugify(text) {
   return String(text || '')
@@ -15,7 +16,7 @@ function slugify(text) {
     .replace(/^-+|-+$/g, '') || `company-${Date.now()}`;
 }
 
-function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }) {
+function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser, getLiveJobsSnapshot }) {
   const router = express.Router();
 
   // ====== MULTI-ROLE REGISTRATION & PASSWORD RECOVERY ======
@@ -291,9 +292,68 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     }
   }
 
+  function getActiveCanonicalJobs(db) {
+    const nowMs = Date.now();
+    const isLiveAndNotExpired = (j) => {
+      if (!j) return false;
+      if (j.status && !['active', 'Published', 'published'].includes(j.status)) return false;
+      if (j.expiresAt && !Number.isNaN(Date.parse(j.expiresAt)) && Date.parse(j.expiresAt) <= nowMs) return false;
+      return true;
+    };
+
+    const internal = (db.internalJobs || [])
+      .filter(isLiveAndNotExpired)
+      .map((j) => ({ ...j, application_type: 'internal', source: j.source || 'CareerHub Direct' }));
+    const externalRaw = typeof getLiveJobsSnapshot === 'function' ? (getLiveJobsSnapshot() || []) : [];
+    const external = externalRaw
+      .filter(isLiveAndNotExpired)
+      .map((j) => ({ ...j, application_type: j.application_type || 'external' }));
+
+    const seen = new Set();
+    const combined = [];
+    for (const j of [...internal, ...external]) {
+      const key = `${String(j.title || '').trim().toLowerCase()}|${String(j.company || '').trim().toLowerCase()}`;
+      if (!j.title || seen.has(key)) continue;
+      seen.add(key);
+      combined.push(j);
+    }
+    return combined;
+  }
+
+  function matchJobsToCompany(company, jobsList) {
+    const cId = String(company.id || '').toLowerCase();
+    const cDom = extractRootDomain(company.website);
+    const names = new Set(
+      [company.officialName, company.legalName, ...(Array.isArray(company.aliases) ? company.aliases : [])]
+        .map((n) => String(n || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    return jobsList.filter((j) => {
+      if (cId && j.company_id && String(j.company_id).toLowerCase() === cId) return true;
+      const jComp = String(j.company || '').trim().toLowerCase();
+      if (jComp && names.has(jComp)) return true;
+      const jDom = extractRootDomain(j.companyWebsite);
+      if (cDom && jDom && !cDom.includes('vercel.app') && cDom === jDom) return true;
+      return false;
+    });
+  }
+
+  function matchesExplorerCategory(company, cat) {
+    if (!cat || cat === 'all') return true;
+    const hay = `${company.industry || ''} ${company.about || ''} ${company.description || ''} ${(company.technologies || []).join(' ')}`.toLowerCase();
+    if (cat === 'it') return /\b(it|software|saas|cloud|tech|technology|ai|data|engineering|developer)\b/.test(hay);
+    if (cat === 'fintech') return /\b(fintech|finance|payments|banking|upi|lending|wealth|insurtech|wealthtech|broking)\b/.test(hay);
+    if (cat === 'product') return /\b(product|saas|platform|app|consumer|enterprise)\b/.test(hay);
+    if (cat === 'startups') return /\b(startup|1-10|11-50|51-200|seed|series)\b/.test(`${hay} ${String(company.size || '').toLowerCase()}`);
+    if (cat === 'consulting') return /\b(consulting|consultancy|advisory|services|outsourcing)\b/.test(hay);
+    if (cat === 'ecommerce') return /\b(e-commerce|ecommerce|retail|marketplace|commerce|delivery|d2c|foodtech)\b/.test(hay);
+    return true;
+  }
+
   function buildUnifiedCompaniesList(db) {
     const seenKeys = new Set();
     const result = [];
+    const activeJobs = getActiveCanonicalJobs(db);
 
     const addIfUnique = (entry) => {
       const name = cleanCompanyTitle(entry.officialName);
@@ -303,14 +363,19 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       const dedupeKey = (dom && !dom.includes('vercel.app')) ? `dom:${dom}` : `name:${normName}`;
       if (seenKeys.has(dedupeKey)) return;
       seenKeys.add(dedupeKey);
-      result.push({ ...entry, officialName: name });
+      const normalized = { ...entry, officialName: name };
+      normalized.activeJobsCount = matchJobsToCompany(normalized, activeJobs).length;
+      result.push(normalized);
     };
 
     for (const c of db.employerCompanies || []) {
-      const activeJobsCount = (db.internalJobs || []).filter(
-        (j) => j.company_id === c.id && (j.status === 'active' || j.status === 'Published')
-      ).length;
-      addIfUnique({ ...c, activeJobsCount });
+      addIfUnique({
+        ...c,
+        legalName: c.legalName || c.officialName,
+        aliases: Array.isArray(c.aliases) ? c.aliases : [],
+        dataSource: c.dataSource || 'Verified Employer',
+        careerPage: c.careerPage || c.careersUrl || c.website || ''
+      });
     }
 
     for (const dc of companyStore.getAllCompanies() || []) {
@@ -318,16 +383,15 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       // Only include verified or domain-backed companies in Company Explorer
       if (dc.verification_status !== 'verified' && !dc.website) continue;
       const slug = slugify(displayName);
-      const activeJobsCount = (db.internalJobs || []).filter(
-        (j) => (j.company_id === dc.company_id || String(j.company || '').toLowerCase() === String(displayName).toLowerCase()) &&
-               (j.status === 'active' || j.status === 'Published')
-      ).length;
       addIfUnique({
         id: dc.company_id,
         slug,
         officialName: displayName,
+        legalName: dc.official_name || displayName,
+        aliases: Array.isArray(dc.aliases) ? dc.aliases : [],
         logoUrl: dc.logo_url || '',
         website: dc.website || '',
+        careerPage: dc.career_page || dc.website || '',
         industry: dc.industry || 'Technology',
         size: dc.company_size || '',
         headquarters: dc.headquarters || 'India',
@@ -336,9 +400,11 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
         technologies: Array.isArray(dc.technologies) ? dc.technologies : [],
         benefits: [],
         socialLinks: dc.socialLinks || {},
-        officeLocations: dc.headquarters ? [dc.headquarters] : [],
+        officeLocations: Array.isArray(dc.operating_countries) && dc.operating_countries.length
+          ? [dc.headquarters, ...dc.operating_countries].filter(Boolean)
+          : (dc.headquarters ? [dc.headquarters] : []),
         verificationStatus: dc.verification_status || 'verified',
-        activeJobsCount
+        dataSource: dc.data_source || 'Verified Directory'
       });
     }
 
@@ -347,8 +413,57 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
 
   router.get('/api/marketplace/companies', (req, res) => {
     const db = platformDb.getDb();
-    const list = buildUnifiedCompaniesList(db);
-    return res.json({ companies: list });
+    const all = buildUnifiedCompaniesList(db);
+
+    const industries = [...new Set(all.map((c) => String(c.industry || '').trim()).filter(Boolean))].sort();
+    const locations = [...new Set(all.map((c) => String(c.headquarters || '').trim()).filter(Boolean))].sort();
+
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const category = String(req.query.category || 'all').trim().toLowerCase();
+    const industry = String(req.query.industry || '').trim().toLowerCase();
+    const location = String(req.query.location || '').trim().toLowerCase();
+
+    const filtered = all.filter((c) => {
+      if (!matchesExplorerCategory(c, category)) return false;
+      if (industry && String(c.industry || '').toLowerCase() !== industry) return false;
+      if (location) {
+        const locHay = `${c.headquarters || ''} ${(c.officeLocations || []).join(' ')}`.toLowerCase();
+        if (!locHay.includes(location)) return false;
+      }
+      if (!q) return true;
+      const domain = extractRootDomain(c.website);
+      const hay = [
+        c.officialName,
+        c.legalName,
+        c.website,
+        domain,
+        c.industry,
+        c.headquarters,
+        c.about,
+        c.description,
+        ...(Array.isArray(c.aliases) ? c.aliases : []),
+        ...(Array.isArray(c.technologies) ? c.technologies : [])
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = hasPagination ? Math.min(100, Math.max(1, Number(req.query.limit) || 12)) : filtered.length || 100;
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const offset = hasPagination ? (page - 1) * limit : 0;
+    const paged = hasPagination ? filtered.slice(offset, offset + limit) : filtered;
+
+    return res.json({
+      companies: paged,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore: offset + paged.length < total,
+      facets: { industries, locations }
+    });
   });
 
   router.get('/api/marketplace/companies/:slug', (req, res) => {
@@ -360,10 +475,8 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
              String(c.id || '').toLowerCase() === slug
     );
     if (!company) return res.status(404).json({ error: 'Company profile not found.' });
-    const jobs = (db.internalJobs || []).filter(
-      (j) => (j.company_id === company.id || String(j.company || '').toLowerCase() === company.officialName.toLowerCase()) &&
-             (j.status === 'active' || j.status === 'Published')
-    );
+    const activeJobs = getActiveCanonicalJobs(db);
+    const jobs = matchJobsToCompany(company, activeJobs).map((j) => atsRouter.annotateJobRouting(j));
     return res.json({ company, jobs });
   });
 

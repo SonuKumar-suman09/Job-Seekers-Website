@@ -1620,7 +1620,12 @@ function authRateLimit(req, res, next) {
 app.use(['/api/auth/login', '/api/auth/register', '/api/auth/register-candidate', '/api/auth/register-employer', '/api/auth/register-recruiter', '/api/auth/forgot-password', '/api/auth/reset-password'], authRateLimit);
 
 // Mount multi-role marketplace routes
-app.use(createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser }));
+app.use(createMarketplaceRouter({
+  requireAuth,
+  requireRole,
+  issueSessionForUser,
+  getLiveJobsSnapshot: () => cachedLiveJobs.jobs || []
+}));
 
 // Block non-public directories, server source, DB files, and dotfiles before static serving
 const BLOCKED_STATIC_PREFIXES = ['/data/', '/private_uploads/', '/services/', '/routes/', '/migrations/', '/scripts/', '/tests/'];
