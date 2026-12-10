@@ -405,7 +405,7 @@ function ensureThemeToggleInNav() {
 }
 
 function ensureMobileMenuInNav(nav, container) {
-    if (!nav || !container || nav.querySelector('[data-mobile-menu-btn]')) return;
+    if (!nav || !container || nav.querySelector('[data-mobile-menu-btn]') || document.getElementById('chMobileNavBtn') || nav.querySelector('.hidden.md\\:flex')) return;
 
     const menuBtn = document.createElement('button');
     menuBtn.type = 'button';
@@ -1039,16 +1039,31 @@ async function initGoogleAuthFlow({
     });
 
     if (btnHost) {
-        btnHost.replaceChildren();
-        btnHost.classList.add('flex', 'justify-center', 'w-full');
-        const hostWidth = Math.min(400, Math.max(240, btnHost.clientWidth || 360));
-        window.google.accounts.id.renderButton(btnHost, {
-            type: 'standard',
-            theme: 'outline',
-            size: 'large',
-            shape: 'rectangular',
-            width: hostWidth,
-            text: buttonText || 'continue_with'
+        const renderGisBtn = () => {
+            btnHost.replaceChildren();
+            btnHost.classList.add('flex', 'justify-center', 'w-full');
+            const hostWidth = Math.min(400, Math.max(220, btnHost.clientWidth || 360));
+            window.google.accounts.id.renderButton(btnHost, {
+                type: 'standard',
+                theme: 'outline',
+                size: 'large',
+                shape: 'rectangular',
+                width: hostWidth,
+                text: buttonText || 'continue_with'
+            });
+        };
+        renderGisBtn();
+        let lastWidth = btnHost.clientWidth || 0;
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                const nextWidth = btnHost.clientWidth || 0;
+                if (nextWidth && Math.abs(nextWidth - lastWidth) > 12) {
+                    lastWidth = nextWidth;
+                    renderGisBtn();
+                }
+            }, 150);
         });
     }
 }

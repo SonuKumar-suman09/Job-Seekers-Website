@@ -158,3 +158,16 @@ aside,
   color: #94a3b8;
   padding: 0 0.25rem;
 }
+
+#googleSignInBtn,
+#googleSignUpBtn {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#googleSignInBtn > div,
+#googleSignUpBtn > div,
+#googleSignInBtn iframe,
+#googleSignUpBtn iframe {
+  max-width: 100% !important;
+}
