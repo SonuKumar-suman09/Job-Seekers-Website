@@ -134,18 +134,7 @@ aside,
   }
 }
 
-/* ====== PREMIUM GOOGLE SIGN-IN CARD & BUTTON ====== */
-@keyframes chFadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* ====== AUTH DIVIDER & OFFICIAL GIS BUTTON ====== */
 .ch-or-divider {
   display: flex;
   align-items: center;
@@ -158,108 +147,14 @@ aside,
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.45), transparent);
+  background: rgba(51, 65, 85, 0.75);
 }
 
 .ch-or-divider span {
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #64748b;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  background: rgba(241, 245, 249, 0.9);
-}
-
-.ch-google-card {
-  position: relative;
-  background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 60%), #111C35;
-  border: 1px solid rgba(59, 130, 246, 0.28);
-  border-radius: 16px;
-  padding: clamp(0.875rem, 2vw, 1rem);
-  box-shadow: 0 12px 32px rgba(15, 35, 80, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: chFadeSlideUp 0.3s ease-out both;
-}
-
-.ch-gis-overlay {
-  position: relative;
-  width: 100%;
-  border-radius: 14px;
-}
-
-.ch-google-btn {
-  width: 100%;
-  min-height: 48px;
-  padding: 0.75rem 1.25rem;
-  border-radius: 14px;
-  background: #FFFFFF !important;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.ch-gis-overlay:hover .ch-google-btn:not(:disabled),
-.ch-google-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: #F4F6F9 !important;
-  border-color: rgba(147, 197, 253, 0.9);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
-}
-
-.ch-google-btn:active:not(:disabled),
-.ch-gis-overlay:active .ch-google-btn:not(:disabled) {
-  transform: scale(0.99);
-}
-
-.ch-google-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5), 0 6px 18px rgba(37, 99, 235, 0.2);
-}
-
-.ch-google-btn:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  background: #e2e8f0 !important;
-}
-
-.ch-google-btn-title {
-  display: inline-block;
-  color: #17233B !important;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
-}
-
-.ch-gis-iframe-layer {
-  position: absolute;
-  inset: 0;
-  opacity: 0.01;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.875rem;
-  z-index: 2;
-}
-
-.ch-gis-iframe-layer > div,
-.ch-gis-iframe-layer iframe {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 52px !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ch-google-card,
-  .ch-google-btn {
-    animation: none !important;
-    transition: none !important;
-  }
+  color: #94a3b8;
+  padding: 0 0.25rem;
 }

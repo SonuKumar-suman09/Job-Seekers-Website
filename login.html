@@ -16,11 +16,11 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
+<body class="bg-[#080F20] text-slate-100 min-h-screen flex flex-col">
   <!-- Existing Navigation Structure -->
-  <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-sm" aria-label="Main navigation">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <a href="index.html" class="flex items-center gap-2.5 text-slate-900 font-bold text-xl hover:opacity-90 transition rounded-xl">
+  <nav class="sticky top-0 z-50 bg-[#0B1426]/95 backdrop-blur-xl border-b border-[#1E2D4A]" aria-label="Main navigation">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="index.html" class="flex items-center gap-2.5 text-white font-bold text-lg sm:text-xl hover:opacity-90 transition rounded-xl shrink-0">
         <span class="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm">
           <svg viewBox="0 0 40 40" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs><linearGradient id="chLogoLogin" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="55%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>
@@ -33,169 +33,105 @@
         <span class="tracking-tight">CareerHub</span>
       </a>
 
-      <div class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
-        <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-1 bg-[#111D35] p-1 rounded-xl border border-[#223354]">
+        <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-home text-xs" aria-hidden="true"></i> Home
         </a>
-        <a href="home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+        <a href="home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-briefcase text-xs" aria-hidden="true"></i> Live Jobs
         </a>
-        <a href="company.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+        <a href="company.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-building text-xs" aria-hidden="true"></i> Companies
         </a>
       </div>
 
-      <div id="authContainer" class="flex items-center gap-2.5">
-        <a href="create-account.html" class="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm transition">
+      <div id="authContainer" class="flex items-center gap-2 shrink-0">
+        <a href="create-account.html" class="px-3.5 py-2 text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm transition whitespace-nowrap">
           Create Account
         </a>
       </div>
     </div>
   </nav>
 
-  <!-- Split-Screen Authentication Workspace -->
-  <main class="relative min-h-[calc(100vh-4rem)] flex items-center justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8 overflow-hidden bg-slate-100">
-    <div class="relative z-10 max-w-5xl w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 bg-white grid grid-cols-1 lg:grid-cols-2">
-      <!-- Left Panel: Branding Experience (second on mobile so form is first) -->
-      <section class="order-2 lg:order-1 bg-gradient-to-br from-[#080F20] via-[#0F1E3E] to-[#162C5B] text-white p-7 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-        <div class="absolute inset-0 opacity-25 pointer-events-none" style="background-image: linear-gradient(to right, rgba(56,189,248,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.16) 1px, transparent 1px); background-size: 28px 28px;"></div>
-        <div class="auth-accent absolute -top-20 -right-20 w-64 h-64 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none"></div>
+  <!-- Compact Centered Sign-In Card -->
+  <main class="flex-1 flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6 bg-[#080F20]">
+    <section class="w-full max-w-md rounded-2xl border border-[#263653] bg-[#0F1B33] shadow-2xl p-6 sm:p-8 space-y-5">
+      <!-- Mode Switcher -->
+      <div class="flex rounded-xl bg-[#080F20] p-1 border border-[#223354]" role="tablist" aria-label="Authentication mode">
+        <a href="login.html" aria-current="page" class="flex-1 text-center py-2 rounded-lg text-sm font-semibold bg-[#1C2E52] text-white shadow-sm transition">
+          Sign In
+        </a>
+        <a href="create-account.html" class="flex-1 text-center py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition">
+          Create Account
+        </a>
+      </div>
 
-        <div class="relative z-10 space-y-6">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-cyan-200">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            CareerHub Platform
-          </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">Sign in to CareerHub</h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">Access your jobs, saved roles, and application tracker.</p>
+      </div>
 
-          <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug text-white">
-              Your Next Career Move Starts Here.
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-300 mt-3 leading-relaxed">
-              Discover opportunities, connect with leading companies and manage your career journey with CareerHub.
-            </p>
-          </div>
-
-          <div class="space-y-3 pt-1">
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-cyan-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-bolt text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Real-Time Job Discovery</p>
-                <p class="text-xs text-slate-300 mt-0.5">Discover verified job opportunities from supported company career sources.</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-bullseye text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Smart Skill Matching</p>
-                <p class="text-xs text-slate-300 mt-0.5">Explore jobs that match your skills and experience.</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-tasks text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Application Tracking</p>
-                <p class="text-xs text-slate-300 mt-0.5">Manage your saved jobs and application progress in one workspace.</p>
-              </div>
-            </div>
-          </div>
+      <!-- Status / Error Message -->
+      <div id="error-msg" role="alert" aria-live="polite" class="hidden p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl">
+        <div class="flex items-start gap-2.5">
+          <i id="errorIcon" class="fas fa-exclamation-circle text-rose-400 text-base shrink-0 mt-0.5" aria-hidden="true"></i>
+          <span class="text-rose-300 font-semibold text-xs sm:text-sm" id="errorText"></span>
         </div>
+      </div>
 
-        <div class="relative z-10 pt-6 mt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-          <span>Protected by HttpOnly Sessions</span>
-          <a href="home.html" class="text-cyan-300 hover:underline font-semibold">Explore Jobs as Guest →</a>
-        </div>
-      </section>
-
-      <!-- Right Panel: Sign In Form (first on mobile) -->
-      <section class="order-1 lg:order-2 p-7 sm:p-10 flex flex-col justify-center space-y-5">
-        <!-- Mode Switcher -->
-        <div class="flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Authentication mode">
-          <a href="login.html" aria-current="page" class="flex-1 text-center py-2 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm transition">
-            Sign In
-          </a>
-          <a href="create-account.html" class="flex-1 text-center py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
-            Create Account
-          </a>
+      <!-- Email & Password Form -->
+      <form id="loginForm" class="space-y-4" novalidate>
+        <div>
+          <label for="username" class="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
+          <input type="email" id="username" name="email" required autocomplete="email" placeholder="you@example.com"
+            class="w-full h-11 px-3.5 text-sm border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition" />
         </div>
 
         <div>
-          <h2 class="text-2xl font-extrabold text-slate-900">Sign in to CareerHub</h2>
-          <p class="text-xs sm:text-sm text-slate-600 mt-1">Access your personalized jobs, resumes, and application tracker.</p>
-        </div>
-
-        <!-- Status / Error Message -->
-        <div id="error-msg" role="alert" aria-live="polite" class="hidden p-3.5 bg-rose-50 border border-rose-200 rounded-xl">
-          <div class="flex items-start gap-2.5">
-            <i id="errorIcon" class="fas fa-exclamation-circle text-rose-600 text-base shrink-0 mt-0.5" aria-hidden="true"></i>
-            <span class="text-rose-700 font-semibold text-xs sm:text-sm" id="errorText"></span>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="password" class="block text-xs font-semibold text-slate-300">Password</label>
+            <a href="forgot-password.html" class="text-xs font-semibold text-blue-400 hover:text-blue-300 hover:underline">Forgot Password?</a>
+          </div>
+          <div class="relative">
+            <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter your password"
+              class="w-full h-11 pl-3.5 pr-11 text-sm border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition" />
+            <button type="button" id="toggleLoginPass" aria-label="Show password" aria-pressed="false"
+              class="absolute right-3 top-3 text-slate-400 hover:text-white text-sm focus:outline-none">
+              <i class="fas fa-eye" aria-hidden="true"></i>
+            </button>
           </div>
         </div>
 
-        <!-- Email & Password Form -->
-        <form id="loginForm" class="space-y-4" novalidate>
-          <div>
-            <label for="username" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
-            <input type="email" id="username" name="email" required autocomplete="email" placeholder="you@example.com"
-              class="w-full h-11 px-3.5 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" />
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="password" class="block text-xs font-semibold text-slate-700">Password</label>
-              <a href="forgot-password.html" class="text-xs font-semibold text-blue-600 hover:underline">Forgot Password?</a>
-            </div>
-            <div class="relative">
-              <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter your password"
-                class="w-full h-11 pl-3.5 pr-11 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition" />
-              <button type="button" id="toggleLoginPass" aria-label="Show password" aria-pressed="false"
-                class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 text-sm focus:outline-none">
-                <i class="fas fa-eye" aria-hidden="true"></i>
-              </button>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between">
-            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
-              <input type="checkbox" id="rememberMe" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" checked />
-              <span>Remember me for 30 days</span>
-            </label>
-          </div>
-
-          <button type="submit" id="loginSubmitBtn"
-            class="w-full h-11 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-            <span>Sign In with Email</span>
-          </button>
-        </form>
-
-        <div class="ch-or-divider" role="separator" aria-label="or">
-          <span>or</span>
+        <div class="flex items-center justify-between">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="rememberMe" class="rounded border-[#263653] bg-[#080F20] text-blue-600 focus:ring-blue-500" checked />
+            <span>Remember me for 30 days</span>
+          </label>
         </div>
 
-        <!-- Google Sign-In Card -->
-        <div class="ch-google-card">
-          <div id="googleSignInBtn" class="w-full"></div>
-        </div>
+        <button type="submit" id="loginSubmitBtn"
+          class="w-full h-11 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <span>Sign In with Email</span>
+        </button>
+      </form>
 
-        <!-- Guest & Admin Separation -->
-        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          <a href="home.html" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition">
-            Explore Jobs as Guest →
-          </a>
-          <a href="admin-login.html" class="px-3 py-2 rounded-xl text-slate-500 hover:text-slate-900 font-semibold transition">
-            Admin Portal →
-          </a>
-        </div>
-      </section>
-    </div>
+      <div class="ch-or-divider" role="separator" aria-label="or">
+        <span>or</span>
+      </div>
+
+      <!-- Official Google Identity Services Button -->
+      <div id="googleSignInBtn" class="w-full flex justify-center"></div>
+
+      <!-- Guest & Admin Links -->
+      <div class="pt-3 border-t border-[#1E2D4A] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <a href="home.html" class="px-3.5 py-2 rounded-xl border border-[#263653] text-slate-200 font-semibold hover:bg-[#162646] transition">
+          Explore Jobs as Guest →
+        </a>
+        <a href="admin-login.html" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white font-semibold transition">
+          Admin Portal →
+        </a>
+      </div>
+    </section>
   </main>
 
   <script src="auth.js"></script>

@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     buttonContainerId: 'googleSignInBtn',
     statusContainerId: 'error-msg',
     statusTextId: 'errorText',
-    buttonText: 'signin_with'
+    buttonText: 'continue_with'
   });
 
   // Show/Hide Password toggle
@@ -37,20 +37,26 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!errorMsg || !errorText) return;
     errorText.textContent = msg;
     errorMsg.className = isSuccess
-      ? 'p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl'
-      : 'p-3.5 bg-rose-50 border border-rose-200 rounded-xl';
+      ? 'p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl'
+      : 'p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl';
     errorText.className = isSuccess
-      ? 'text-emerald-700 font-semibold text-xs sm:text-sm'
-      : 'text-rose-700 font-semibold text-xs sm:text-sm';
+      ? 'text-emerald-300 font-semibold text-xs sm:text-sm'
+      : 'text-rose-300 font-semibold text-xs sm:text-sm';
     if (errorIcon) {
       errorIcon.className = isSuccess
-        ? 'fas fa-check-circle text-emerald-600 text-base shrink-0 mt-0.5'
-        : 'fas fa-exclamation-circle text-rose-600 text-base shrink-0 mt-0.5';
+        ? 'fas fa-check-circle text-emerald-400 text-base shrink-0 mt-0.5'
+        : 'fas fa-exclamation-circle text-rose-400 text-base shrink-0 mt-0.5';
     }
     errorMsg.classList.remove('hidden');
   };
 
   if (loginForm) {
+    ['username', 'password'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => {
+        errorMsg?.classList.add('hidden');
+      });
+    });
+
     loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const email = String(document.getElementById('username')?.value || '').trim();

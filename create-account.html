@@ -16,11 +16,11 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
+<body class="bg-[#080F20] text-slate-100 min-h-screen flex flex-col">
   <!-- Existing Navigation Structure -->
-  <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-sm" aria-label="Main navigation">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <a href="index.html" class="flex items-center gap-2.5 text-slate-900 font-bold text-xl hover:opacity-90 transition rounded-xl">
+  <nav class="sticky top-0 z-50 bg-[#0B1426]/95 backdrop-blur-xl border-b border-[#1E2D4A]" aria-label="Main navigation">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="index.html" class="flex items-center gap-2.5 text-white font-bold text-lg sm:text-xl hover:opacity-90 transition rounded-xl shrink-0">
         <span class="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm">
           <svg viewBox="0 0 40 40" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs><linearGradient id="chLogoSignup" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="55%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs>
@@ -33,221 +33,157 @@
         <span class="tracking-tight">CareerHub</span>
       </a>
 
-      <div class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70">
-        <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-1 bg-[#111D35] p-1 rounded-xl border border-[#223354]">
+        <a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-home text-xs" aria-hidden="true"></i> Home
         </a>
-        <a href="home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+        <a href="home.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-briefcase text-xs" aria-hidden="true"></i> Live Jobs
         </a>
-        <a href="company.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition flex items-center gap-2">
+        <a href="company.html" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#192848] transition flex items-center gap-2">
           <i class="fas fa-building text-xs" aria-hidden="true"></i> Companies
         </a>
       </div>
 
-      <div id="authContainer" class="flex items-center gap-2.5">
-        <a href="login.html" class="px-4 py-2 text-sm border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition">
+      <div id="authContainer" class="flex items-center gap-2 shrink-0">
+        <a href="login.html" class="px-3.5 py-2 text-xs sm:text-sm border border-[#263653] text-slate-200 font-semibold rounded-xl hover:bg-[#162646] transition whitespace-nowrap">
           Sign In
         </a>
       </div>
     </div>
   </nav>
 
-  <!-- Split-Screen Registration Workspace -->
-  <main class="relative min-h-[calc(100vh-4rem)] flex items-center justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8 overflow-hidden bg-slate-100">
-    <div class="relative z-10 max-w-5xl w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 bg-white grid grid-cols-1 lg:grid-cols-2">
-      <!-- Left Panel: Branding Experience (second on mobile) -->
-      <section class="order-2 lg:order-1 bg-gradient-to-br from-[#080F20] via-[#0F1E3E] to-[#162C5B] text-white p-7 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-        <div class="absolute inset-0 opacity-25 pointer-events-none" style="background-image: linear-gradient(to right, rgba(56,189,248,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.16) 1px, transparent 1px); background-size: 28px 28px;"></div>
-        <div class="auth-accent absolute -top-20 -right-20 w-64 h-64 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none"></div>
+  <!-- Compact Centered Registration Card -->
+  <main class="flex-1 flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6 bg-[#080F20]">
+    <section class="w-full max-w-lg rounded-2xl border border-[#263653] bg-[#0F1B33] shadow-2xl p-6 sm:p-8 space-y-5">
+      <!-- Mode Switcher -->
+      <div class="flex rounded-xl bg-[#080F20] p-1 border border-[#223354]" role="tablist" aria-label="Authentication mode">
+        <a href="login.html" class="flex-1 text-center py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition">
+          Sign In
+        </a>
+        <a href="create-account.html" aria-current="page" class="flex-1 text-center py-2 rounded-lg text-sm font-semibold bg-[#1C2E52] text-white shadow-sm transition">
+          Create Account
+        </a>
+      </div>
 
-        <div class="relative z-10 space-y-6">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-cyan-200">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            Free for Job Seekers
-          </div>
+      <!-- Registration Success Screen -->
+      <div id="regSuccessScreen" class="hidden py-6 text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto text-2xl">
+          <i class="fas fa-check-circle" aria-hidden="true"></i>
+        </div>
+        <h2 class="text-xl font-bold text-white">Account Created Successfully!</h2>
+        <p class="text-xs sm:text-sm text-slate-400">Welcome to CareerHub. Redirecting you to your workspace...</p>
+        <a id="regContinueLink" href="home.html" class="inline-block px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition">Continue to CareerHub →</a>
+      </div>
 
-          <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug text-white">
-              Your Next Career Move Starts Here.
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-300 mt-3 leading-relaxed">
-              Discover opportunities, connect with leading companies and manage your career journey with CareerHub.
-            </p>
-          </div>
+      <div id="regFormContainer" class="space-y-4">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">Create your account</h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Join as a Candidate, Employer, or Recruiter.</p>
+        </div>
 
-          <div class="space-y-3 pt-1">
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-cyan-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-bolt text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Real-Time Job Discovery</p>
-                <p class="text-xs text-slate-300 mt-0.5">Discover verified job opportunities from supported company career sources.</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-bullseye text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Smart Skill Matching</p>
-                <p class="text-xs text-slate-300 mt-0.5">Explore jobs that match your skills and experience.</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                <i class="fas fa-tasks text-sm" aria-hidden="true"></i>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-white">Application Tracking</p>
-                <p class="text-xs text-slate-300 mt-0.5">Manage your saved jobs and application progress in one workspace.</p>
-              </div>
-            </div>
+        <!-- Status / Error Message -->
+        <div id="errorMessage" role="alert" aria-live="polite" class="hidden p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl">
+          <div class="flex items-start gap-2.5">
+            <i class="fas fa-exclamation-circle text-rose-400 text-base shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span class="text-rose-300 font-semibold text-xs sm:text-sm" id="errorText"></span>
           </div>
         </div>
 
-        <div class="relative z-10 pt-6 mt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-          <span>Trusted Multi-Role Marketplace</span>
-          <a href="home.html" class="text-cyan-300 hover:underline font-semibold">Explore Jobs as Guest →</a>
+        <!-- Role Switcher (Admin cannot be selected publicly) -->
+        <div class="grid grid-cols-3 gap-1 bg-[#080F20] p-1 rounded-xl border border-[#223354] text-xs font-semibold" id="roleTabs" role="tablist" aria-label="Account role">
+          <button type="button" data-role-tab="candidate" class="py-2 rounded-lg bg-[#1C2E52] text-white shadow-sm transition">Candidate</button>
+          <button type="button" data-role-tab="employer" class="py-2 rounded-lg text-slate-400 hover:text-white transition">Employer</button>
+          <button type="button" data-role-tab="recruiter" class="py-2 rounded-lg text-slate-400 hover:text-white transition">Recruiter</button>
         </div>
-      </section>
 
-      <!-- Right Panel: Create Account Card (first on mobile) -->
-      <section class="order-1 lg:order-2 p-7 sm:p-10 flex flex-col justify-center space-y-5">
-        <!-- Mode Switcher -->
-        <div class="flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Authentication mode">
-          <a href="login.html" class="flex-1 text-center py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
-            Sign In
+        <form id="multiRoleSignupForm" class="space-y-3 text-xs" novalidate>
+          <!-- Candidate Fields -->
+          <div id="roleFieldsCandidate" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="regCandName" required placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regCandEmail" type="email" required placeholder="Email Address *" aria-label="Email Address" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regCandPhone" placeholder="Phone (+91...)" aria-label="Phone" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regCandCollege" placeholder="College / University" aria-label="College" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regCandGradYear" placeholder="Graduation Year (2025)" aria-label="Graduation Year" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regCandSkills" placeholder="Skills (React, Python)" aria-label="Skills" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <!-- Employer Fields -->
+          <div id="roleFieldsEmployer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="regEmpContact" placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpDesignation" placeholder="Job Title / Designation *" aria-label="Designation" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpEmail" type="email" placeholder="Official Work Email *" aria-label="Official Work Email" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpPhone" placeholder="Phone Number *" aria-label="Phone Number" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpCompany" placeholder="Company Name *" aria-label="Company Name" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpWebsite" placeholder="Company Website (https://...)" aria-label="Website" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpIndustry" placeholder="Industry (IT / FinTech)" aria-label="Industry" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regEmpHq" placeholder="Company Location (Bengaluru)" aria-label="Headquarters" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <!-- Recruiter Fields -->
+          <div id="roleFieldsRecruiter" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="regRecName" placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regRecEmail" type="email" placeholder="Official Company Email *" aria-label="Official Company Email" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regRecCompany" placeholder="Company Name *" aria-label="Company Name" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regRecDesignation" placeholder="Designation (Talent Lead)" aria-label="Designation" class="h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <input id="regRecPhone" placeholder="Phone Number" aria-label="Phone Number" class="sm:col-span-2 h-10 px-3 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <!-- Shared Password + Confirm + Strength Meter -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="relative">
+              <input id="regPassword" type="password" required autocomplete="new-password" placeholder="Password (min 6 chars) *" aria-label="Password"
+                class="w-full h-10 pl-3 pr-9 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+              <button type="button" data-toggle-pass="regPassword" aria-label="Show password" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-white">
+                <i class="fas fa-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="relative">
+              <input id="regConfirmPassword" type="password" required autocomplete="new-password" placeholder="Confirm Password *" aria-label="Confirm Password"
+                class="w-full h-10 pl-3 pr-9 border border-[#263653] rounded-xl bg-[#080F20] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+              <button type="button" data-toggle-pass="regConfirmPassword" aria-label="Show confirm password" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-white">
+                <i class="fas fa-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Password Strength Bar -->
+          <div class="space-y-1">
+            <div class="h-1.5 w-full rounded-full bg-[#080F20] overflow-hidden">
+              <div id="regStrengthBar" class="h-full w-0 bg-slate-500 transition-all duration-200"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span id="regStrengthLabel">Password strength: —</span>
+              <span id="regMatchLabel"></span>
+            </div>
+          </div>
+
+          <!-- Terms & Privacy Policy Consent -->
+          <label class="flex items-start gap-2 text-[11px] text-slate-300 cursor-pointer select-none pt-1">
+            <input type="checkbox" id="regConsent" required class="mt-0.5 rounded border-[#263653] bg-[#080F20] text-blue-600 focus:ring-blue-500" />
+            <span>I agree to CareerHub's <strong>Terms of Service</strong> and <strong>Privacy Policy</strong>.</span>
+          </label>
+
+          <button type="submit" id="regSubmitBtn" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <span>Create Account</span>
+          </button>
+        </form>
+
+        <div class="ch-or-divider" role="separator" aria-label="or">
+          <span>or</span>
+        </div>
+
+        <!-- Official Google Identity Services Button -->
+        <div id="googleSignUpBtn" class="w-full flex justify-center"></div>
+
+        <div class="pt-2 border-t border-[#1E2D4A] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>Already have an account? <a href="login.html" class="text-blue-400 font-semibold hover:underline">Sign In</a></span>
+          <a href="home.html" class="px-3.5 py-2 rounded-xl border border-[#263653] text-slate-200 font-semibold hover:bg-[#162646] transition">
+            Explore Jobs as Guest →
           </a>
-          <a href="create-account.html" aria-current="page" class="flex-1 text-center py-2 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm transition">
-            Create Account
-          </a>
         </div>
-
-        <!-- Registration Success Screen -->
-        <div id="regSuccessScreen" class="hidden py-6 text-center space-y-4">
-          <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-2xl">
-            <i class="fas fa-check-circle" aria-hidden="true"></i>
-          </div>
-          <h2 class="text-xl font-extrabold text-slate-900">Account Created Successfully!</h2>
-          <p class="text-xs sm:text-sm text-slate-600">Welcome to CareerHub. Redirecting you to your workspace...</p>
-          <a id="regContinueLink" href="home.html" class="inline-block px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">Continue to CareerHub →</a>
-        </div>
-
-        <div id="regFormContainer" class="space-y-4">
-          <div>
-            <h2 class="text-2xl font-extrabold text-slate-900">Create your account</h2>
-            <p class="text-xs sm:text-sm text-slate-600 mt-1">Join as a Candidate, Employer, or Recruiter in seconds.</p>
-          </div>
-
-          <!-- Status / Error Message -->
-          <div id="errorMessage" role="alert" aria-live="polite" class="hidden p-3.5 bg-rose-50 border border-rose-200 rounded-xl">
-            <div class="flex items-start gap-2.5">
-              <i class="fas fa-exclamation-circle text-rose-600 text-base shrink-0 mt-0.5" aria-hidden="true"></i>
-              <span class="text-rose-700 font-semibold text-xs sm:text-sm" id="errorText"></span>
-            </div>
-          </div>
-
-          <!-- Role Switcher (Admin cannot be selected publicly) -->
-          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold" id="roleTabs" role="tablist" aria-label="Account role">
-            <button type="button" data-role-tab="candidate" class="py-2 rounded-lg bg-white text-blue-600 shadow-sm transition">Candidate</button>
-            <button type="button" data-role-tab="employer" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">Employer</button>
-            <button type="button" data-role-tab="recruiter" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">Recruiter</button>
-          </div>
-
-          <form id="multiRoleSignupForm" class="space-y-3 text-xs" novalidate>
-            <!-- Candidate Fields -->
-            <div id="roleFieldsCandidate" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="regCandName" required placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regCandEmail" type="email" required placeholder="Email Address *" aria-label="Email Address" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regCandPhone" placeholder="Phone (+91...)" aria-label="Phone" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regCandCollege" placeholder="College / University" aria-label="College" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regCandGradYear" placeholder="Graduation Year (2025)" aria-label="Graduation Year" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regCandSkills" placeholder="Skills (React, Python)" aria-label="Skills" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-            </div>
-
-            <!-- Employer Fields -->
-            <div id="roleFieldsEmployer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="regEmpContact" placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpDesignation" placeholder="Job Title / Designation *" aria-label="Designation" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpEmail" type="email" placeholder="Official Work Email *" aria-label="Official Work Email" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpPhone" placeholder="Phone Number *" aria-label="Phone Number" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpCompany" placeholder="Company Name *" aria-label="Company Name" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpWebsite" placeholder="Company Website (https://...)" aria-label="Website" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpIndustry" placeholder="Industry (IT / FinTech)" aria-label="Industry" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regEmpHq" placeholder="Company Location (Bengaluru)" aria-label="Headquarters" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-            </div>
-
-            <!-- Recruiter Fields -->
-            <div id="roleFieldsRecruiter" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="regRecName" placeholder="Full Name *" aria-label="Full Name" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regRecEmail" type="email" placeholder="Official Company Email *" aria-label="Official Company Email" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regRecCompany" placeholder="Company Name *" aria-label="Company Name" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regRecDesignation" placeholder="Designation (Talent Lead)" aria-label="Designation" class="h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-              <input id="regRecPhone" placeholder="Phone Number" aria-label="Phone Number" class="sm:col-span-2 h-10 px-3 border border-slate-300 rounded-xl bg-white text-slate-900" />
-            </div>
-
-            <!-- Shared Password + Confirm + Strength Meter -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div class="relative">
-                <input id="regPassword" type="password" required autocomplete="new-password" placeholder="Password (min 6 chars) *" aria-label="Password"
-                  class="w-full h-10 pl-3 pr-9 border border-slate-300 rounded-xl bg-white text-slate-900" />
-                <button type="button" data-toggle-pass="regPassword" aria-label="Show password" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700">
-                  <i class="fas fa-eye" aria-hidden="true"></i>
-                </button>
-              </div>
-              <div class="relative">
-                <input id="regConfirmPassword" type="password" required autocomplete="new-password" placeholder="Confirm Password *" aria-label="Confirm Password"
-                  class="w-full h-10 pl-3 pr-9 border border-slate-300 rounded-xl bg-white text-slate-900" />
-                <button type="button" data-toggle-pass="regConfirmPassword" aria-label="Show confirm password" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700">
-                  <i class="fas fa-eye" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Password Strength Bar -->
-            <div class="space-y-1">
-              <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
-                <div id="regStrengthBar" class="h-full w-0 bg-slate-400 transition-all duration-200"></div>
-              </div>
-              <div class="flex items-center justify-between text-[11px] text-slate-500">
-                <span id="regStrengthLabel">Password strength: —</span>
-                <span id="regMatchLabel"></span>
-              </div>
-            </div>
-
-            <!-- Terms & Privacy Policy Consent -->
-            <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer select-none pt-1">
-              <input type="checkbox" id="regConsent" required class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-              <span>I agree to CareerHub's <strong>Terms of Service</strong> and <strong>Privacy Policy</strong>.</span>
-            </label>
-
-            <button type="submit" id="regSubmitBtn" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-              <span>Create Account</span>
-            </button>
-          </form>
-
-          <div class="ch-or-divider" role="separator" aria-label="or">
-            <span>or</span>
-          </div>
-
-          <!-- Google Sign-Up Card -->
-          <div class="ch-google-card">
-            <div id="googleSignUpBtn" class="w-full"></div>
-          </div>
-
-          <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span>Already have an account? <a href="login.html" class="text-blue-600 font-semibold hover:underline">Sign In</a></span>
-            <a href="home.html" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition">
-              Explore Jobs as Guest →
-            </a>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
   <script src="auth.js"></script>

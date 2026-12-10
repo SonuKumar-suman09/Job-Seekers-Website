@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     buttonContainerId: 'googleSignUpBtn',
     statusContainerId: 'errorMessage',
     statusTextId: 'errorText',
-    buttonText: 'signup_with'
+    buttonText: 'continue_with'
   });
 
   // Password visibility toggles
@@ -43,13 +43,15 @@ document.addEventListener('DOMContentLoaded', () => {
     return score;
   };
 
+  let hasSubmitted = false;
+
   const updatePasswordFeedback = () => {
     const pw = passEl?.value || '';
     const cf = confirmEl?.value || '';
     if (barEl && lblEl) {
       if (!pw) {
         barEl.style.width = '0%';
-        barEl.className = 'h-full w-0 bg-slate-400 transition-all duration-200';
+        barEl.className = 'h-full w-0 bg-slate-500 transition-all duration-200';
         lblEl.textContent = 'Password strength: —';
       } else {
         const s = evaluateStrength(pw);
@@ -70,10 +72,12 @@ document.addEventListener('DOMContentLoaded', () => {
         matchEl.textContent = '';
       } else if (pw === cf) {
         matchEl.textContent = 'Passwords match ✓';
-        matchEl.className = 'text-emerald-600 font-semibold';
-      } else {
+        matchEl.className = 'text-emerald-400 font-semibold';
+      } else if (hasSubmitted) {
         matchEl.textContent = 'Passwords do not match';
-        matchEl.className = 'text-rose-600 font-semibold';
+        matchEl.className = 'text-rose-400 font-semibold';
+      } else {
+        matchEl.textContent = '';
       }
     }
   };
@@ -95,8 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
       tabs.forEach((t) => {
         const on = t === btn;
         t.className = on
-          ? 'py-2 rounded-lg bg-white text-blue-600 shadow-sm transition'
-          : 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition';
+          ? 'py-2 rounded-lg bg-[#1C2E52] text-white shadow-sm transition'
+          : 'py-2 rounded-lg text-slate-400 hover:text-white transition';
       });
       Object.entries(panels).forEach(([k, el]) => el?.classList.toggle('hidden', k !== activeRole));
     });
@@ -114,8 +118,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  form?.addEventListener('input', () => {
+    errBox?.classList.add('hidden');
+  });
+
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    hasSubmitted = true;
+    updatePasswordFeedback();
     errBox?.classList.add('hidden');
     const v = (id) => (document.getElementById(id)?.value || '').trim();
     const pw = passEl?.value || '';

@@ -1040,35 +1040,15 @@ async function initGoogleAuthFlow({
 
     if (btnHost) {
         btnHost.replaceChildren();
-        const wrap = document.createElement('div');
-        wrap.className = 'ch-gis-overlay';
-
-        const visualBtn = document.createElement('button');
-        visualBtn.type = 'button';
-        visualBtn.className = 'ch-google-btn';
-        visualBtn.setAttribute('aria-label', 'Continue with Google');
-        visualBtn.innerHTML = `
-            ${googleSvgLogo}
-            <span class="ch-google-btn-title">Continue with Google</span>
-        `;
-        visualBtn.addEventListener('click', () => {
-            try { window.google.accounts.id.prompt(); } catch {}
-        });
-
-        const gisLayer = document.createElement('div');
-        gisLayer.className = 'ch-gis-iframe-layer';
-        gisLayer.setAttribute('aria-hidden', 'true');
-
-        wrap.appendChild(visualBtn);
-        wrap.appendChild(gisLayer);
-        btnHost.appendChild(wrap);
-
-        const hostWidth = Math.min(400, Math.max(220, btnHost.clientWidth || 340));
-        window.google.accounts.id.renderButton(gisLayer, {
+        btnHost.classList.add('flex', 'justify-center', 'w-full');
+        const hostWidth = Math.min(400, Math.max(240, btnHost.clientWidth || 360));
+        window.google.accounts.id.renderButton(btnHost, {
+            type: 'standard',
             theme: 'outline',
             size: 'large',
+            shape: 'rectangular',
             width: hostWidth,
-            text: buttonText
+            text: buttonText || 'continue_with'
         });
     }
 }
