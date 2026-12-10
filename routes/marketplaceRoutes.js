@@ -246,21 +246,96 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
   });
 
   // ====== PUBLIC COMPANY PROFILES & JOB VIEW TRACKING ======
+  function cleanCompanyTitle(name) {
+    return String(name || '').replace(/\s+\d{10,}$/, '').trim();
+  }
+
+  function isSyntheticCompany(c) {
+    const clean = cleanCompanyTitle(c.officialName || c.display_name || c.official_name);
+    if (!clean || /^cmp[-_]|^usr[-_]/i.test(clean)) return true;
+    return /^(other|othercorp|test|qa\s*corp|e2e\s*tech)$/i.test(clean) && !c.website;
+  }
+
+  function extractRootDomain(rawUrl) {
+    try {
+      const parsed = new URL(String(rawUrl || '').startsWith('http') ? rawUrl : `https://${rawUrl}`);
+      return parsed.hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  }
+
+  function buildUnifiedCompaniesList(db) {
+    const seenKeys = new Set();
+    const result = [];
+
+    const addIfUnique = (entry) => {
+      const name = cleanCompanyTitle(entry.officialName);
+      if (!name || isSyntheticCompany({ ...entry, officialName: name })) return;
+      const dom = extractRootDomain(entry.website);
+      const normName = name.toLowerCase().replace(/\s+(pvt\.?\s*ltd\.?|inc\.?|llc|india|corporation)$/gi, '').trim();
+      const dedupeKey = (dom && !dom.includes('vercel.app')) ? `dom:${dom}` : `name:${normName}`;
+      if (seenKeys.has(dedupeKey)) return;
+      seenKeys.add(dedupeKey);
+      result.push({ ...entry, officialName: name });
+    };
+
+    for (const c of db.employerCompanies || []) {
+      const activeJobsCount = (db.internalJobs || []).filter(
+        (j) => j.company_id === c.id && (j.status === 'active' || j.status === 'Published')
+      ).length;
+      addIfUnique({ ...c, activeJobsCount });
+    }
+
+    for (const dc of companyStore.getAllCompanies() || []) {
+      const displayName = dc.display_name || dc.official_name;
+      const slug = slugify(displayName);
+      const activeJobsCount = (db.internalJobs || []).filter(
+        (j) => (j.company_id === dc.company_id || String(j.company || '').toLowerCase() === String(displayName).toLowerCase()) &&
+               (j.status === 'active' || j.status === 'Published')
+      ).length;
+      addIfUnique({
+        id: dc.company_id,
+        slug,
+        officialName: displayName,
+        logoUrl: dc.logo_url || '',
+        website: dc.website || '',
+        industry: dc.industry || 'Technology',
+        size: dc.company_size || '',
+        headquarters: dc.headquarters || 'India',
+        about: dc.about || '',
+        description: dc.description || '',
+        technologies: Array.isArray(dc.technologies) ? dc.technologies : [],
+        benefits: [],
+        socialLinks: dc.socialLinks || {},
+        officeLocations: dc.headquarters ? [dc.headquarters] : [],
+        verificationStatus: dc.verification_status || 'verified',
+        activeJobsCount
+      });
+    }
+
+    return result;
+  }
+
   router.get('/api/marketplace/companies', (req, res) => {
     const db = platformDb.getDb();
-    const list = db.employerCompanies.map((c) => ({
-      ...c,
-      activeJobsCount: db.internalJobs.filter((j) => j.company_id === c.id && (j.status === 'active' || j.status === 'Published')).length
-    }));
+    const list = buildUnifiedCompaniesList(db);
     return res.json({ companies: list });
   });
 
   router.get('/api/marketplace/companies/:slug', (req, res) => {
     const db = platformDb.getDb();
     const slug = String(req.params.slug || '').toLowerCase();
-    const company = db.employerCompanies.find((c) => c.slug.toLowerCase() === slug || c.id === req.params.slug);
+    const all = buildUnifiedCompaniesList(db);
+    const company = all.find(
+      (c) => String(c.slug || '').toLowerCase() === slug ||
+             String(c.id || '').toLowerCase() === slug
+    );
     if (!company) return res.status(404).json({ error: 'Company profile not found.' });
-    const jobs = db.internalJobs.filter((j) => j.company_id === company.id && (j.status === 'active' || j.status === 'Published'));
+    const jobs = (db.internalJobs || []).filter(
+      (j) => (j.company_id === company.id || String(j.company || '').toLowerCase() === company.officialName.toLowerCase()) &&
+             (j.status === 'active' || j.status === 'Published')
+    );
     return res.json({ company, jobs });
   });
 

@@ -8,6 +8,7 @@ const realtimeHub = require('./services/realtimeHub');
 const pgPool = require('./services/pgPool');
 const pgSyncBridge = require('./services/pgSyncBridge');
 const emailScheduler = require('./services/emailScheduler');
+const atsRouter = require('./services/atsRouter');
 const createMarketplaceRouter = require('./routes/marketplaceRoutes');
 
 // Load local .env file if present (Node 20.12+ / 24+)
@@ -727,7 +728,21 @@ app.get('/api/applications/:id', requireAuth, (req, res) => {
   return res.json({ application: { ...appRecord, resumeDownloadUrl } });
 });
 
-app.post('/api/applications', requireAuth, (req, res) => {
+app.post('/api/applications/resolve-route', async (req, res) => {
+  try {
+    const { jobId, job } = req.body || {};
+    const db = platformDb.getDb();
+    const internalJob = jobId ? (db.internalJobs || []).find((j) => j.id === jobId) : null;
+    const targetJob = internalJob || job;
+    if (!targetJob) return res.status(404).json({ error: 'Job details not found.' });
+    const route = await atsRouter.resolveApplicationRoute(targetJob);
+    return res.json({ route });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not resolve application route.' });
+  }
+});
+
+app.post('/api/applications', requireAuth, async (req, res) => {
   try {
     const { jobId, jobSnapshot, applicationType, resumeId, submittedData, isDraft } = req.body || {};
     const db = platformDb.getDb();
@@ -735,11 +750,67 @@ app.post('/api/applications', requireAuth, (req, res) => {
     if (internalJob && !isDraft && internalJob.status !== 'Published' && internalJob.status !== 'active') {
       return res.status(400).json({ error: `This job is not accepting applications (status: ${internalJob.status}).` });
     }
+
+    const targetJob = internalJob || { id: jobId, ...(jobSnapshot || {}), application_type: applicationType || 'external' };
+    const route = isDraft ? { method: 'careerhub_direct', code: 'A', provider: 'careerhub' } : await atsRouter.resolveApplicationRoute(targetJob);
+
+    if (!isDraft && route.method === 'closed') {
+      return res.status(400).json({ error: route.reason });
+    }
+    if (!isDraft && route.method === 'unverified') {
+      return res.status(400).json({ error: route.reason || 'Application destination could not be verified.' });
+    }
+
+    let atsResult = null;
+    if (!isDraft && route.method === 'ats_direct') {
+      // Pre-validate fields & duplicate BEFORE calling external ATS API
+      const personal = submittedData?.personal || {};
+      if (!personal.fullName || !personal.email || !personal.phone) {
+        return res.status(400).json({ error: 'Full Name, Email Address, and Phone Number are required.' });
+      }
+      if (!submittedData?.consentAccepted) {
+        return res.status(400).json({ error: 'You must accept the declaration checkbox before submitting.' });
+      }
+      const resume = resumeId ? platformDb.getResumeById(resumeId) : null;
+      if (!resume || resume.user_id !== req.user.id) {
+        return res.status(400).json({ error: 'Please select a valid resume before submitting.' });
+      }
+      const resumeBuffer = platformDb.getResumeFileBuffer(resume);
+      try {
+        atsResult = await atsRouter.submitToExternalAts({
+          provider: route.provider,
+          boardSlug: route.boardSlug,
+          externalJobId: route.externalJobId,
+          personal,
+          coverLetter: submittedData?.coverLetter || '',
+          resume: { ...resume, buffer: resumeBuffer },
+          customAnswers: submittedData?.customAnswers || {}
+        });
+      } catch (atsErr) {
+        const code = atsErr.code === 'ATS_TIMEOUT' ? 504 : atsErr.code === 'ATS_AUTH_FAILED' ? 502 : (atsErr.status || 400);
+        return res.status(code).json({
+          error: atsErr.message || 'External ATS submission failed.',
+          atsErrorCode: atsErr.code || 'ATS_FAILED',
+          retryable: atsErr.code === 'ATS_TIMEOUT'
+        });
+      }
+    }
+
     const result = platformDb.saveDraftOrSubmitApplication({
       userId: req.user.id,
       jobId,
+      companyId: internalJob?.company_id || jobSnapshot?.company_id || null,
       jobSnapshot,
-      applicationType,
+      applicationType: route.method === 'official_website' ? 'external' : (applicationType || 'internal'),
+      applicationMethod: route.method,
+      externalApplicationUrl: route.officialUrl || jobSnapshot?.applyLink || '',
+      atsProvider: atsResult?.provider || route.provider || '',
+      atsApplicationId: atsResult?.atsApplicationId || '',
+      submissionReference: atsResult?.submissionReference || '',
+      submissionConfirmationType: route.method === 'official_website'
+        ? 'Pending User Confirmation'
+        : (atsResult ? 'ATS Confirmed' : 'CareerHub Direct'),
+      coverLetter: submittedData?.coverLetter || '',
       resumeId,
       submittedData,
       isDraft: Boolean(isDraft)
@@ -765,7 +836,7 @@ app.post('/api/applications', requireAuth, (req, res) => {
         realtimeHub.emitToUser(empUserId, 'notification:new', { notification: empNotif });
       }
     }
-    return res.status(201).json({ ...result, counts });
+    return res.status(201).json({ ...result, route, counts });
   } catch (err) {
     const status = err.code === 'DUPLICATE_APPLICATION' ? 409 : 400;
     return res.status(status).json({ error: err.message, existingApplicationId: err.existingApplicationId || null });
@@ -774,7 +845,8 @@ app.post('/api/applications', requireAuth, (req, res) => {
 
 app.post('/api/applications/:id/confirm-external', requireAuth, (req, res) => {
   try {
-    const result = platformDb.confirmExternalApplication(req.user.id, req.params.id, req.body?.notes || '');
+    const confirmed = req.body?.confirmed !== false;
+    const result = platformDb.confirmExternalApplication(req.user.id, req.params.id, req.body?.notes || '', confirmed);
     const counts = platformDb.getDashboardCounts(req.user.id);
     realtimeHub.emitToUser(req.user.id, 'application:status_changed', { application: result.application, event: result.event, counts });
     if (result.notification) realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });

@@ -12,12 +12,18 @@ const DB_FILE = path.join(DATA_DIR, 'platform-db.json');
 const RESUME_DIR = storageAdapter.getBaseDir();
 
 const APPLICATION_STATUSES = [
+  'Saved',
+  'Not Applied',
+  'In Progress',
+  'External Pending',
+  'Applied',
   'Draft',
   'Submitted',
   'Pending',
   'Under Review',
   'Shortlisted',
   'Assessment',
+  'Interview',
   'Interview Scheduled',
   'Interview Completed',
   'Selected',
@@ -781,8 +787,16 @@ function recordAuditLog({ actorId, action, targetType, targetId, details = {} })
 function saveDraftOrSubmitApplication({
   userId,
   jobId,
+  companyId = null,
   jobSnapshot,
   applicationType = 'internal',
+  applicationMethod = '',
+  externalApplicationUrl = '',
+  atsProvider = '',
+  atsApplicationId = '',
+  submissionReference = '',
+  submissionConfirmationType = '',
+  coverLetter = '',
   resumeId = null,
   submittedData = {},
   isDraft = false
@@ -791,7 +805,7 @@ function saveDraftOrSubmitApplication({
 
   // Prevent duplicate active applications
   const existingActive = db.applications.find(
-    (a) => a.user_id === userId && String(a.job_id) === String(jobId) && !['Draft', 'Withdrawn'].includes(a.status)
+    (a) => a.user_id === userId && String(a.job_id) === String(jobId) && !['Draft', 'In Progress', 'Not Applied', 'Withdrawn'].includes(a.status)
   );
   if (existingActive) {
     const err = new Error('You have already applied to this job.');
@@ -800,8 +814,10 @@ function saveDraftOrSubmitApplication({
     throw err;
   }
 
-  // Validate required fields on final submission
-  if (!isDraft && applicationType === 'internal') {
+  const isDirectSubmission = applicationType === 'internal' || applicationMethod === 'careerhub_direct' || applicationMethod === 'ats_direct';
+
+  // Validate required fields on final direct submission
+  if (!isDraft && isDirectSubmission) {
     const personal = submittedData.personal || {};
     if (!personal.fullName || !personal.email || !personal.phone) {
       throw new Error('Full Name, Email Address, and Phone Number are required.');
@@ -825,11 +841,19 @@ function saveDraftOrSubmitApplication({
   }
 
   const now = new Date().toISOString();
-  const targetStatus = isDraft ? 'Draft' : (applicationType === 'external' ? 'Pending' : 'Submitted');
+  const resolvedMethod = applicationMethod || (applicationType === 'external' ? 'official_website' : 'careerhub_direct');
+  const targetStatus = isDraft
+    ? 'Draft'
+    : (applicationType === 'external' || resolvedMethod === 'official_website' ? 'External Pending' : 'Applied');
+  const resolvedConfirmType = submissionConfirmationType || (
+    targetStatus === 'External Pending'
+      ? 'Pending User Confirmation'
+      : (atsProvider && atsProvider !== 'careerhub' ? 'ATS Confirmed' : 'CareerHub Direct')
+  );
 
   // Update existing draft if present
   let app = db.applications.find(
-    (a) => a.user_id === userId && String(a.job_id) === String(jobId) && a.status === 'Draft'
+    (a) => a.user_id === userId && String(a.job_id) === String(jobId) && (a.status === 'Draft' || a.status === 'In Progress')
   );
 
   let event = null;
@@ -837,55 +861,83 @@ function saveDraftOrSubmitApplication({
 
   if (app) {
     const prev = app.status;
+    app.company_id = companyId || app.company_id || jobSnapshot?.company_id || null;
     app.application_type = applicationType;
+    app.application_method = resolvedMethod;
+    app.external_application_url = externalApplicationUrl || app.external_application_url || jobSnapshot?.applyLink || '';
+    app.ats_provider = atsProvider || app.ats_provider || (resolvedMethod === 'careerhub_direct' ? 'careerhub' : '');
+    app.ats_application_id = atsApplicationId || app.ats_application_id || '';
+    app.submission_reference = submissionReference || app.submission_reference || app.id;
+    app.submission_confirmation_type = resolvedConfirmType;
+    app.cover_letter = coverLetter || submittedData?.coverLetter || app.cover_letter || '';
     app.status = targetStatus;
     app.resume_id = resumeId || app.resume_id;
     app.submitted_data = submittedData;
     app.job_snapshot = { ...app.job_snapshot, ...jobSnapshot };
+    app.last_status_updated = now;
     app.updated_at = now;
-    if (!isDraft) app.applied_at = now;
+    if (!isDraft && targetStatus === 'Applied') {
+      app.applied_at = now;
+      app.submission_timestamp = now;
+    }
 
     if (!isDraft) {
-      const desc = applicationType === 'external'
-        ? 'External portal opened — awaiting user confirmation of submission.'
-        : 'Application submitted directly on CareerHub and stored in platform database.';
-      event = addApplicationEvent(app.id, prev, targetStatus, desc, 'candidate');
+      const desc = targetStatus === 'External Pending'
+        ? 'Official employer career website opened — awaiting candidate submission confirmation.'
+        : (atsProvider && atsProvider !== 'careerhub'
+            ? `Application submitted via authorized ${atsProvider} ATS API (Ref: ${app.submission_reference}).`
+            : 'Application submitted directly on CareerHub.');
+      event = addApplicationEvent(app.id, prev, targetStatus, desc, targetStatus === 'Applied' && atsProvider && atsProvider !== 'careerhub' ? 'ats' : 'candidate');
       notification = createNotification({
         userId,
         applicationId: app.id,
-        title: applicationType === 'external' ? 'External Application Started' : 'Application Submitted',
+        title: targetStatus === 'External Pending' ? 'External Application Pending Confirmation' : 'Application Submitted',
         message: `${app.job_snapshot.title || 'Job'} at ${app.job_snapshot.company || 'Company'} (${app.id})`,
-        type: 'success'
+        type: targetStatus === 'External Pending' ? 'info' : 'success'
       });
     }
   } else {
+    const newId = generateApplicationId();
     app = {
-      id: generateApplicationId(),
+      id: newId,
       user_id: userId,
+      company_id: companyId || jobSnapshot?.company_id || null,
       job_id: String(jobId),
       job_snapshot: jobSnapshot || {},
       application_type: applicationType,
+      application_method: resolvedMethod,
+      external_application_url: externalApplicationUrl || jobSnapshot?.applyLink || '',
+      ats_provider: atsProvider || (resolvedMethod === 'careerhub_direct' ? 'careerhub' : ''),
+      ats_application_id: atsApplicationId || '',
+      submission_reference: submissionReference || newId,
+      submission_confirmation_type: isDraft ? 'Draft' : resolvedConfirmType,
+      submission_timestamp: (!isDraft && targetStatus === 'Applied') ? now : null,
+      cover_letter: coverLetter || submittedData?.coverLetter || '',
       status: targetStatus,
       resume_id: resumeId || null,
       submitted_data: submittedData,
-      applied_at: isDraft ? null : now,
+      applied_at: (!isDraft && targetStatus === 'Applied') ? now : null,
+      last_status_updated: now,
+      created_at: now,
       updated_at: now
     };
     db.applications.unshift(app);
 
     const desc = isDraft
       ? 'Application saved as draft.'
-      : (applicationType === 'external'
-          ? 'External application portal opened. Confirm once submitted on the company website.'
-          : 'Application submitted directly on CareerHub.');
-    event = addApplicationEvent(app.id, null, targetStatus, desc, 'candidate');
+      : (targetStatus === 'External Pending'
+          ? 'Official company career website opened. Confirm once submitted.'
+          : (atsProvider && atsProvider !== 'careerhub'
+              ? `Application submitted via authorized ${atsProvider} ATS API (Ref: ${app.submission_reference}).`
+              : 'Application submitted directly on CareerHub.'));
+    event = addApplicationEvent(app.id, null, targetStatus, desc, targetStatus === 'Applied' && atsProvider && atsProvider !== 'careerhub' ? 'ats' : 'candidate');
     if (!isDraft) {
       notification = createNotification({
         userId,
         applicationId: app.id,
-        title: applicationType === 'external' ? 'External Application Recorded' : 'Application Submitted',
+        title: targetStatus === 'External Pending' ? 'External Application Pending Confirmation' : 'Application Submitted',
         message: `${app.job_snapshot.title || 'Job'} at ${app.job_snapshot.company || 'Company'} • ID: ${app.id}`,
-        type: 'success'
+        type: targetStatus === 'External Pending' ? 'info' : 'success'
       });
     }
   }
@@ -894,26 +946,48 @@ function saveDraftOrSubmitApplication({
   return { application: enrichApplication(app), event, notification };
 }
 
-function confirmExternalApplication(userId, applicationId, notes = '') {
+function confirmExternalApplication(userId, applicationId, notes = '', confirmed = true) {
   const app = db.applications.find((a) => a.id === applicationId && a.user_id === userId);
   if (!app) throw new Error('Application not found.');
   const prev = app.status;
-  app.status = 'Submitted';
-  app.applied_at = app.applied_at || new Date().toISOString();
-  app.updated_at = new Date().toISOString();
+  const now = new Date().toISOString();
+
+  if (!confirmed) {
+    app.status = 'External Pending';
+    app.submission_confirmation_type = 'Pending User Confirmation';
+    app.last_status_updated = now;
+    app.updated_at = now;
+    const event = addApplicationEvent(
+      app.id,
+      prev,
+      'External Pending',
+      'Candidate indicated application has not been submitted yet on external website.',
+      'candidate',
+      notes
+    );
+    saveDb();
+    return { application: enrichApplication(app), event, notification: null };
+  }
+
+  app.status = 'Applied';
+  app.submission_confirmation_type = 'User Confirmed';
+  app.submission_timestamp = app.submission_timestamp || now;
+  app.applied_at = app.applied_at || now;
+  app.last_status_updated = now;
+  app.updated_at = now;
   const event = addApplicationEvent(
     app.id,
     prev,
-    'Submitted',
-    'Candidate confirmed external application submission on employer portal (self-reported).',
+    'Applied',
+    'Candidate confirmed submission on the company’s official website (User Confirmed).',
     'candidate',
     notes
   );
   const notification = createNotification({
     userId,
     applicationId: app.id,
-    title: 'External Application Recorded',
-    message: `Recorded your submission for ${app.job_snapshot?.title || 'Job'} at ${app.job_snapshot?.company || 'Employer'}.`,
+    title: 'External Application Confirmed',
+    message: `Marked as Applied (User Confirmed) for ${app.job_snapshot?.title || 'Job'} at ${app.job_snapshot?.company || 'Employer'}.`,
     type: 'success'
   });
   saveDb();
@@ -1042,13 +1116,13 @@ function getDashboardCounts(userId) {
   const countStatus = (s) => apps.filter((a) => a.status === s).length;
   return {
     saved: db.savedJobs.filter((s) => s.user_id === userId).length,
-    draft: countStatus('Draft'),
-    pending: countStatus('Pending'),
-    applied: apps.filter((a) => !['Draft', 'Pending', 'Withdrawn'].includes(a.status)).length,
-    submitted: countStatus('Submitted'),
+    draft: apps.filter((a) => a.status === 'Draft' || a.status === 'In Progress').length,
+    pending: apps.filter((a) => a.status === 'Pending' || a.status === 'External Pending').length,
+    applied: apps.filter((a) => !['Draft', 'In Progress', 'Not Applied', 'Saved', 'Pending', 'External Pending', 'Withdrawn'].includes(a.status)).length,
+    submitted: apps.filter((a) => a.status === 'Submitted' || a.status === 'Applied').length,
     underReview: countStatus('Under Review'),
     shortlisted: countStatus('Shortlisted'),
-    interviewScheduled: countStatus('Interview Scheduled'),
+    interviewScheduled: apps.filter((a) => a.status === 'Interview Scheduled' || a.status === 'Interview').length,
     interviewCompleted: countStatus('Interview Completed'),
     assessment: countStatus('Assessment'),
     selected: countStatus('Selected'),

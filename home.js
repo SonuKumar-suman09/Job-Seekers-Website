@@ -405,6 +405,70 @@ async function toggleSaveJob(jobId) {
     applyClientSideViewFiltersOrDisplay();
 }
 
+function showExternalConfirmDialog({ job, appId, officialUrl }) {
+    document.getElementById('chExtConfirmModal')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'chExtConfirmModal';
+    modal.className = 'fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+    modal.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <i class="fas fa-external-link-alt"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Did you successfully submit your application on the company's official website?</h3>
+                    <p class="text-xs text-slate-600 mt-1">${safeEscapeHtml(job?.title || 'Role')} at <strong>${safeEscapeHtml(job?.company || 'Employer')}</strong></p>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2 pt-1 text-xs font-bold">
+                <button type="button" id="chExtYesBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                    Yes, I submitted my application.
+                </button>
+                <button type="button" id="chExtNoBtn" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+                    No, I haven't applied yet.
+                </button>
+                ${officialUrl ? `<a href="${safeEscapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="text-center text-[11px] font-semibold text-blue-600 hover:underline pt-1">Re-open official website →</a>` : ''}
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    const closeModal = () => modal.remove();
+    document.getElementById('chExtYesBtn').onclick = async () => {
+        if (isAuthenticatedUser && appId) {
+            const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/confirm-external`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ confirmed: true })
+            });
+            if (res.ok) {
+                await syncPlatformStateFromServer();
+                showNotification(`Application marked as Applied (User Confirmed) for "${job?.title || 'Job'}".`, 'success');
+                closeModal();
+                return;
+            }
+        }
+        if (job) trackJobApplication(job, 'applied');
+        showNotification(`Application recorded as Applied for "${job?.title || 'Job'}".`, 'success');
+        updateUI();
+        applyClientSideViewFiltersOrDisplay();
+        closeModal();
+    };
+    document.getElementById('chExtNoBtn').onclick = async () => {
+        if (isAuthenticatedUser && appId) {
+            await fetch(`/api/applications/${encodeURIComponent(appId)}/confirm-external`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ confirmed: false })
+            }).catch(() => {});
+            await syncPlatformStateFromServer();
+        }
+        showNotification('Retained as External Pending until you submit.', 'info');
+        closeModal();
+    };
+}
+
 async function applyToJob(jobId) {
     const job = findJobById(jobId);
     if (!job) {
@@ -412,8 +476,35 @@ async function applyToJob(jobId) {
         return;
     }
 
-    // Internal CareerHub Application
-    if (job.application_type === 'internal') {
+    // Smart Application Routing Engine (Method A / B / C)
+    let route = null;
+    try {
+        const routeRes = await fetch('/api/applications/resolve-route', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jobId: job.id, job })
+        });
+        const routeData = await routeRes.json().catch(() => ({}));
+        if (routeRes.ok && routeData.route) route = routeData.route;
+    } catch {}
+
+    if (!route) {
+        route = job.application_type === 'internal'
+            ? { method: 'careerhub_direct', code: 'A', provider: 'careerhub' }
+            : (job.applyLink && String(job.applyLink).startsWith('https://'))
+                ? { method: 'official_website', code: 'B', officialUrl: job.applyLink }
+                : { method: 'unverified', code: 'C', reason: 'Application destination could not be verified.' };
+    }
+
+    // Method C: No verified application link (block random/aggregator redirect)
+    if (route.method === 'unverified' || route.method === 'closed') {
+        showNotification(route.reason || 'Application destination could not be verified as an official employer website.', 'error', 5000);
+        return;
+    }
+
+    // Method A: Direct CareerHub / Authorized ATS Submission
+    if (route.method === 'careerhub_direct' || route.method === 'ats_direct') {
+        job._route = route;
         if (window.CareerHubPlatform?.openInternalApplicationModal) {
             window.CareerHubPlatform.openInternalApplicationModal(job);
         } else {
@@ -422,12 +513,9 @@ async function applyToJob(jobId) {
         return;
     }
 
-    // External Employer Application
-    if (!job.applyLink || !String(job.applyLink).startsWith('https://')) {
-        showNotification('This listing does not have a valid HTTPS apply URL.', 'error');
-        return;
-    }
-
+    // Method B: Official Company Website (External Pending + Return Confirmation)
+    const targetUrl = route.officialUrl || job.applyLink;
+    let createdAppId = null;
     if (isAuthenticatedUser) {
         try {
             const existing = findServerApplicationForJob(job.id);
@@ -445,16 +533,24 @@ async function applyToJob(jobId) {
                             salary: job.salary || 'Not Disclosed',
                             type: job.type || 'Full-Time',
                             source: job.source || 'External',
-                            applyLink: job.applyLink,
+                            applyLink: targetUrl,
+                            companyWebsite: job.companyWebsite || '',
                             description: job.description || ''
                         },
                         applicationType: 'external',
                         isDraft: false
                     })
                 });
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
+                    createdAppId = data.application?.id || null;
                     await syncPlatformStateFromServer();
+                } else {
+                    showNotification(data.error || 'Could not record external application.', 'error');
+                    return;
                 }
+            } else {
+                createdAppId = existing.id;
             }
         } catch {}
     } else {
@@ -464,34 +560,32 @@ async function applyToJob(jobId) {
         }
     }
 
-    window.open(job.applyLink, '_blank', 'noopener,noreferrer');
-    showNotification(`Opened ${job.company} official portal. Record your submission once completed.`, 'info', 4500);
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    showNotification(`Opened ${job.company} official website. Confirm once you submit.`, 'info', 4500);
     updateUI();
     applyClientSideViewFiltersOrDisplay();
+
+    // Prompt user when they return from the external official website
+    let prompted = false;
+    const onReturn = () => {
+        if (prompted || document.hidden) return;
+        prompted = true;
+        window.removeEventListener('focus', onReturn);
+        document.removeEventListener('visibilitychange', onReturn);
+        showExternalConfirmDialog({ job, appId: createdAppId, officialUrl: targetUrl });
+    };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
 }
 
 async function confirmJobApplied(jobId) {
     const job = findJobById(jobId);
-    if (isAuthenticatedUser) {
-        const app = findServerApplicationForJob(jobId);
-        if (app) {
-            const res = await fetch(`/api/applications/${encodeURIComponent(app.id)}/confirm-external`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({})
-            });
-            if (res.ok) {
-                await syncPlatformStateFromServer();
-                showNotification(`Application recorded for "${app.job_snapshot?.title || job?.title || 'Job'}".`, 'success');
-                return;
-            }
-        }
-    }
-    if (!job) return;
-    trackJobApplication(job, 'applied');
-    showNotification(`Application recorded for "${job.title}" at ${job.company}.`, 'success');
-    updateUI();
-    applyClientSideViewFiltersOrDisplay();
+    const app = isAuthenticatedUser ? findServerApplicationForJob(jobId) : null;
+    showExternalConfirmDialog({
+        job,
+        appId: app?.id || null,
+        officialUrl: app?.external_application_url || job?.applyLink || ''
+    });
 }
 
 async function withdrawJobApplication(applicationId) {
@@ -672,13 +766,22 @@ function getBaseJobsForActiveView() {
     if (isAuthenticatedUser) {
         if (activeJobView === 'applied') {
             return serverApplications
-                .filter((a) => !['Draft', 'Pending', 'Withdrawn'].includes(a.status))
+                .filter((a) => !['Draft', 'In Progress', 'Not Applied', 'Saved', 'Pending', 'External Pending', 'Withdrawn'].includes(a.status))
                 .map(mapServerAppToJobCard);
         }
         if (activeJobView !== 'all') {
-            const target = activeJobView === 'pending' ? 'Pending' : activeJobView;
+            if (activeJobView === 'pending' || activeJobView === 'Pending') {
+                return serverApplications
+                    .filter((a) => a.status === 'Pending' || a.status === 'External Pending')
+                    .map(mapServerAppToJobCard);
+            }
+            if (activeJobView === 'Interview Scheduled' || activeJobView === 'Interview') {
+                return serverApplications
+                    .filter((a) => a.status === 'Interview Scheduled' || a.status === 'Interview')
+                    .map(mapServerAppToJobCard);
+            }
             return serverApplications
-                .filter((a) => a.status === target)
+                .filter((a) => a.status === activeJobView)
                 .map(mapServerAppToJobCard);
         }
         return liveJobsCatalog;
@@ -1050,9 +1153,9 @@ function displayJobs(jobs, title = 'Live Job Feed') {
         const appEntry = getApplicationEntry(job.id);
         const appStatus = serverApp ? serverApp.status : getApplicationStatus(job.id);
         const isInternal = job.application_type === 'internal';
-        const isPending = appStatus === 'Pending' || appStatus === 'pending' || appStatus === 'clicked';
-        const isDraft = appStatus === 'Draft';
-        const isWithdrawn = appStatus === 'Withdrawn';
+        const isPending = appStatus === 'Pending' || appStatus === 'External Pending' || appStatus === 'pending' || appStatus === 'clicked';
+        const isDraft = appStatus === 'Draft' || appStatus === 'In Progress';
+        const isWithdrawn = appStatus === 'Withdrawn' || appStatus === 'Not Applied';
         const isActiveSubmitted = Boolean(appStatus) && !isPending && !isDraft && !isWithdrawn;
         const hasApply = isInternal || (typeof job.applyLink === 'string' && job.applyLink.startsWith('https://'));
         const matchInfo = getSkillMatch(job);
@@ -1062,17 +1165,18 @@ function displayJobs(jobs, title = 'Live Job Feed') {
 
         let statusBadgeHtml = '';
         if (serverApp) {
-            const label = (!isInternal && serverApp.status === 'Submitted') ? 'Application Recorded' : serverApp.status;
+            const confirmTag = serverApp.submission_confirmation_type === 'User Confirmed' ? ' (User Confirmed)' : '';
+            const label = `${serverApp.status}${confirmTag}`;
             const badgeColor = serverApp.status === 'Selected'
                 ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                 : serverApp.status === 'Rejected' || serverApp.status === 'Withdrawn'
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : serverApp.status === 'Pending' || serverApp.status === 'Draft'
+                    : isPending || isDraft
                         ? 'bg-amber-50 text-amber-700 border-amber-200'
                         : 'bg-blue-50 text-blue-700 border-blue-200';
             statusBadgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeColor}">${safeEscapeHtml(label)}</span>`;
         } else if (isPending) {
-            statusBadgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending Confirmation</span>';
+            statusBadgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">External Pending</span>';
         }
 
         let actionButtonsHtml = '';

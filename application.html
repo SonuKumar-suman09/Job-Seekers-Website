@@ -104,8 +104,13 @@
       document.getElementById('detTitle').textContent = snap.title || 'Job Application';
       document.getElementById('detCompanyLoc').textContent = `${snap.company || 'Company'} • ${snap.location || 'India'} • Applied ${app.applied_at ? new Date(app.applied_at).toLocaleString('en-IN') : 'Draft'}`;
       document.getElementById('detAppId').textContent = app.id;
-      document.getElementById('detStatusBadge').textContent = (!app.application_type || app.application_type === 'external') && app.status === 'Submitted' ? 'Application Recorded' : app.status;
-      document.getElementById('detTypeBadge').textContent = app.application_type === 'internal' ? 'Internal CareerHub Application' : 'External Portal Tracking';
+      document.getElementById('detStatusBadge').textContent = app.status;
+      const methodLabels = {
+        careerhub_direct: 'CareerHub Direct ATS',
+        ats_direct: `Authorized ATS (${app.ats_provider || 'API'})`,
+        official_website: 'Official Company Website'
+      };
+      document.getElementById('detTypeBadge').textContent = methodLabels[app.application_method] || (app.application_type === 'internal' ? 'CareerHub Direct' : 'External Official Portal');
 
       if (snap.logo) {
         const img = document.getElementById('detLogo');
@@ -143,7 +148,15 @@
 
       const p = app.submitted_data?.personal || {};
       const prof = app.submitted_data?.professional || {};
+      const extUrl = app.external_application_url || snap.applyLink || '';
       document.getElementById('detSubmittedInfo').innerHTML = `
+        <p><strong>Application Method:</strong> ${esc(methodLabels[app.application_method] || app.application_type || '—')}</p>
+        <p><strong>Confirmation Type:</strong> ${esc(app.submission_confirmation_type || '—')}</p>
+        <p><strong>ATS Provider:</strong> ${esc(app.ats_provider || '—')}</p>
+        <p><strong>Reference ID:</strong> ${esc(app.submission_reference || app.ats_application_id || app.id)}</p>
+        <p><strong>Last Updated:</strong> ${esc(app.last_status_updated || app.updated_at ? new Date(app.last_status_updated || app.updated_at).toLocaleString('en-IN') : '—')}</p>
+        ${extUrl ? `<p><strong>Official Link:</strong> <a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Open Company Page →</a></p>` : ''}
+        <hr class="border-slate-200 my-2" />
         <p><strong>Name:</strong> ${esc(p.fullName || '—')}</p>
         <p><strong>Email:</strong> ${esc(p.email || '—')}</p>
         <p><strong>Phone:</strong> ${esc(p.phone || '—')}</p>
