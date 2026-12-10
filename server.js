@@ -9,6 +9,7 @@ const pgPool = require('./services/pgPool');
 const pgSyncBridge = require('./services/pgSyncBridge');
 const emailScheduler = require('./services/emailScheduler');
 const atsRouter = require('./services/atsRouter');
+const applicationPrepService = require('./services/applicationPrepService');
 const createMarketplaceRouter = require('./routes/marketplaceRoutes');
 
 // Load local .env file if present (Node 20.12+ / 24+)
@@ -707,6 +708,180 @@ app.get('/api/applications', requireAuth, (req, res) => {
   const applications = platformDb.listApplicationsForUser(req.user.id, status);
   const counts = platformDb.getDashboardCounts(req.user.id);
   return res.json({ applications, counts });
+});
+
+app.get('/api/applications/my-applications', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const status = req.query.status ? String(req.query.status) : '';
+  const allApps = platformDb.listApplicationsForUser(req.user.id, '');
+  const applications = status ? allApps.filter((a) => a.status === status) : allApps;
+  const counts = platformDb.getDashboardCounts(req.user.id);
+  const summary = {
+    total: allApps.length,
+    submitted: allApps.filter((a) => ['Applied', 'Submitted', 'Pending'].includes(a.status)).length,
+    underReview: allApps.filter((a) => a.status === 'Under Review').length,
+    shortlisted: allApps.filter((a) => a.status === 'Shortlisted').length,
+    interviewScheduled: allApps.filter((a) => ['Interview Scheduled', 'Interview'].includes(a.status)).length,
+    rejected: allApps.filter((a) => a.status === 'Rejected').length
+  };
+  return res.json({ applications, counts, summary });
+});
+
+app.post('/api/applications/prepare', requireAuth, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const { jobId, jobSnapshot } = req.body || {};
+  if (!jobId) return res.status(400).json({ error: 'jobId is required.' });
+  const db = platformDb.getDb();
+  const internalJob = (db.internalJobs || []).find((j) => String(j.id) === String(jobId));
+  const targetJob = internalJob || (jobSnapshot ? { id: jobId, ...jobSnapshot } : null);
+  if (!targetJob) return res.status(404).json({ error: 'Job not found.' });
+
+  const existingApps = platformDb.listApplicationsForUser(req.user.id, '');
+  const prepared = applicationPrepService.prepareApplication({
+    user: req.user,
+    job: targetJob,
+    existingApplications: existingApps
+  });
+  return res.json({
+    job: atsRouter.annotateJobRouting(targetJob),
+    ...prepared
+  });
+});
+
+app.post('/api/applications/submit', requireAuth, async (req, res) => {
+  try {
+    const { jobId, jobSnapshot, useProfile, resumeId, submittedData } = req.body || {};
+    if (!jobId) return res.status(400).json({ error: 'jobId is required.' });
+
+    const db = platformDb.getDb();
+    const internalJob = (db.internalJobs || []).find((j) => String(j.id) === String(jobId));
+    const targetJob = internalJob || (jobSnapshot ? { id: jobId, ...jobSnapshot } : null);
+    if (!targetJob) return res.status(404).json({ error: 'Job not found.' });
+
+    const route = await atsRouter.resolveApplicationRoute(targetJob);
+    if (route.method === 'closed') return res.status(400).json({ error: route.reason });
+    if (route.method === 'unverified') return res.status(400).json({ error: route.reason || 'Application destination unavailable.' });
+
+    const existingApps = platformDb.listApplicationsForUser(req.user.id, '');
+    const prep = applicationPrepService.prepareApplication({
+      user: req.user,
+      job: targetJob,
+      existingApplications: existingApps
+    });
+
+    if (prep.readiness.status === 'already_applied') {
+      return res.status(409).json({
+        error: prep.readiness.message,
+        existingApplicationId: prep.existingApplication?.id || null
+      });
+    }
+
+    const basePersonal = prep.prefilled.personal;
+    const baseEdu = prep.prefilled.education;
+    const baseExp = prep.prefilled.experience;
+    const mergedSubmitted = useProfile
+      ? {
+          personal: { ...basePersonal, ...(submittedData?.personal || {}) },
+          education: { ...baseEdu, ...(submittedData?.education || {}) },
+          professional: {
+            experienceLevel: baseExp.level,
+            employmentStatus: baseExp.employmentStatus,
+            skills: prep.prefilled.skills,
+            projects: baseExp.projects,
+            ...(submittedData?.professional || {})
+          },
+          coverLetter: submittedData?.coverLetter ?? prep.prefilled.defaultCoverLetter ?? '',
+          certificates: Array.isArray(submittedData?.certificates) ? submittedData.certificates : [],
+          screeningAnswers: submittedData?.screeningAnswers || {},
+          consentAccepted: true,
+          oneClickApplied: true
+        }
+      : (submittedData || {});
+
+    const selectedResumeId = resumeId || prep.prefilled.defaultResumeId;
+    const finalPersonal = mergedSubmitted.personal || {};
+    if (!finalPersonal.fullName || !finalPersonal.email || !finalPersonal.phone) {
+      return res.status(400).json({ error: 'Full name, email, and phone number are required.' });
+    }
+    if (targetJob.resume_required !== false) {
+      const resume = selectedResumeId ? platformDb.getResumeById(selectedResumeId) : null;
+      if (!resume || resume.user_id !== req.user.id) {
+        return res.status(400).json({ error: 'Please upload or select a valid resume before submitting.' });
+      }
+    }
+
+    let atsResult = null;
+    if (route.method === 'ats_direct') {
+      const resume = selectedResumeId ? platformDb.getResumeById(selectedResumeId) : null;
+      const resumeBuffer = resume ? platformDb.getResumeFileBuffer(resume) : null;
+      atsResult = await atsRouter.submitToExternalAts({
+        provider: route.provider,
+        boardSlug: route.boardSlug,
+        externalJobId: route.externalJobId,
+        personal: finalPersonal,
+        coverLetter: mergedSubmitted.coverLetter || '',
+        resume: resume ? { ...resume, buffer: resumeBuffer } : null,
+        customAnswers: mergedSubmitted.screeningAnswers || {}
+      });
+    }
+
+    const result = platformDb.saveDraftOrSubmitApplication({
+      userId: req.user.id,
+      jobId,
+      companyId: internalJob?.company_id || targetJob?.company_id || null,
+      jobSnapshot: targetJob,
+      applicationType: route.method === 'official_website' || route.method === 'verified_ats' ? 'external' : 'internal',
+      applicationMethod: route.method,
+      externalApplicationUrl: route.officialUrl || '',
+      atsProvider: atsResult?.provider || route.provider || 'careerhub',
+      atsApplicationId: atsResult?.atsApplicationId || '',
+      submissionReference: atsResult?.submissionReference || '',
+      submissionConfirmationType: atsResult ? 'ATS Confirmed' : (useProfile ? 'One-Click Profile' : 'CareerHub Direct'),
+      coverLetter: mergedSubmitted.coverLetter || '',
+      resumeId: selectedResumeId || null,
+      submittedData: mergedSubmitted,
+      isDraft: false
+    });
+
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role || 'candidate',
+      action: 'APPLICATION_SUBMITTED',
+      targetType: 'application',
+      targetId: result.application.id,
+      details: { jobId, method: route.method, oneClick: Boolean(useProfile) }
+    });
+    platformDb.saveDb();
+
+    const counts = platformDb.getDashboardCounts(req.user.id);
+    realtimeHub.emitToUser(req.user.id, 'application:created', { application: result.application, counts });
+    if (result.notification) realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
+    realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
+
+    if (internalJob) {
+      const company = (db.employerCompanies || []).find((c) => c.id === internalJob.company_id);
+      const notifyIds = [...new Set([internalJob.created_by, company?.ownerUserId].filter(Boolean))];
+      for (const empUserId of notifyIds) {
+        const empNotif = platformDb.createNotification({
+          userId: empUserId,
+          applicationId: result.application.id,
+          title: 'New Application Received',
+          message: `${finalPersonal.fullName} applied for ${internalJob.title}.`,
+          type: 'info'
+        });
+        realtimeHub.emitToUser(empUserId, 'notification:new', { notification: empNotif });
+      }
+    }
+
+    return res.status(201).json({
+      ...result,
+      counts,
+      message: useProfile ? 'Applied cleanly using your CareerHub profile!' : 'Application submitted successfully!'
+    });
+  } catch (err) {
+    const status = err.code === 'DUPLICATE_APPLICATION' ? 409 : (err.status || 400);
+    return res.status(status).json({ error: err.message || 'Application submission failed.', existingApplicationId: err.existingApplicationId || null });
+  }
 });
 
 app.get('/api/applications/draft/:jobId', requireAuth, (req, res) => {

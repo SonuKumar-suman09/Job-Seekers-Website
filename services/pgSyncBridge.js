@@ -137,41 +137,73 @@ async function loadAllFromPostgres(platformDbRef, companyStoreRef) {
   }
 }
 
-let syncQueue = Promise.resolve();
+let syncInFlight = false;
+let pendingSyncDb = null;
+
+async function runSingleSync(db) {
+  await pgPool.withTransaction(async (client) => {
+    // 1. Insert companies with owner_user_id = NULL first to satisfy circular FK with users.company_id
+    for (const c of db.employerCompanies || []) {
+      await client.query(
+        `INSERT INTO companies (id, slug, official_name, logo_url, cover_url, website, industry, company_size, headquarters, founded_year, about, description, technologies, benefits, social_links, office_locations, contact_email, contact_phone, verification_status, owner_user_id, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NULL,$20,$21)
+         ON CONFLICT (id) DO UPDATE SET official_name=EXCLUDED.official_name, verification_status=EXCLUDED.verification_status, updated_at=EXCLUDED.updated_at`,
+        [c.id, c.slug, c.officialName, c.logoUrl || '', c.coverUrl || '', c.website || '', c.industry || 'Technology', c.size || '11-50', c.headquarters || 'India', c.foundedYear || '', c.about || '', c.description || '', JSON.stringify(c.technologies || []), JSON.stringify(c.benefits || []), JSON.stringify(c.socialLinks || {}), JSON.stringify(c.officeLocations || []), c.contactEmail || '', c.contactPhone || '', c.verificationStatus || 'pending', c.createdAt || new Date().toISOString(), c.updatedAt || new Date().toISOString()]
+      );
+    }
+    // 2. Insert/update users
+    for (const u of db.users || []) {
+      await client.query(
+        `INSERT INTO users (id, name, email, phone, role, status, email_verified, password_hash, company_id, provider, picture, profile_data, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+         ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, phone=EXCLUDED.phone, role=EXCLUDED.role, status=EXCLUDED.status, company_id=EXCLUDED.company_id, password_hash=EXCLUDED.password_hash, updated_at=EXCLUDED.updated_at`,
+        [u.id, u.name, u.email, u.phone || '', u.role || 'candidate', u.status || 'active', Boolean(u.emailVerified), u.passwordHash || null, u.companyId || null, u.provider || 'local', u.picture || '', JSON.stringify(u.profile_data || {}), u.createdAt || new Date().toISOString(), u.updatedAt || new Date().toISOString()]
+      );
+    }
+    // 3. Link companies.owner_user_id now that users exist
+    for (const c of db.employerCompanies || []) {
+      if (c.ownerUserId) {
+        await client.query('UPDATE companies SET owner_user_id = $2 WHERE id = $1 AND owner_user_id IS DISTINCT FROM $2', [c.id, c.ownerUserId]);
+      }
+    }
+    for (const r of db.resumes || []) {
+      await client.query(
+        `INSERT INTO resumes (id, user_id, file_name, file_type, file_size, storage_key, is_default, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO NOTHING`,
+        [r.id, r.user_id, r.file_name, r.file_type || 'application/pdf', r.file_size || 0, r.storage_key || '', Boolean(r.is_default), r.created_at || new Date().toISOString()]
+      );
+    }
+    for (const a of db.applications || []) {
+      await client.query(
+        `INSERT INTO applications (id, user_id, job_id, application_type, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, resume_id=EXCLUDED.resume_id, submitted_data=EXCLUDED.submitted_data, applied_at=EXCLUDED.applied_at, updated_at=EXCLUDED.updated_at`,
+        [a.id, a.user_id, a.job_id, a.application_type || 'internal', a.status, a.resume_id || null, JSON.stringify(a.job_snapshot || {}), JSON.stringify(a.submitted_data || {}), a.applied_at || new Date().toISOString(), a.updated_at || new Date().toISOString()]
+      );
+    }
+  });
+}
+
 function syncPlatformDbAsync(db) {
   if (!pgPool.isConfigured()) return;
-  syncQueue = syncQueue
-    .then(() =>
-      pgPool.withTransaction(async (client) => {
-        for (const u of db.users || []) {
-          await client.query(
-            `INSERT INTO users (id, name, email, phone, role, status, email_verified, password_hash, company_id, provider, picture, profile_data, created_at, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-             ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, phone=EXCLUDED.phone, role=EXCLUDED.role, status=EXCLUDED.status, password_hash=EXCLUDED.password_hash, updated_at=EXCLUDED.updated_at`,
-            [u.id, u.name, u.email, u.phone || '', u.role || 'candidate', u.status || 'active', Boolean(u.emailVerified), u.passwordHash || null, u.companyId || null, u.provider || 'local', u.picture || '', JSON.stringify(u.profile_data || {}), u.createdAt || new Date().toISOString(), u.updatedAt || new Date().toISOString()]
-          );
-        }
-        for (const r of db.resumes || []) {
-          await client.query(
-            `INSERT INTO resumes (id, user_id, file_name, file_type, file_size, storage_key, is_default, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-             ON CONFLICT (id) DO NOTHING`,
-            [r.id, r.user_id, r.file_name, r.file_type || 'application/pdf', r.file_size || 0, r.storage_key || '', Boolean(r.is_default), r.created_at || new Date().toISOString()]
-          );
-        }
-        for (const a of db.applications || []) {
-          await client.query(
-            `INSERT INTO applications (id, user_id, job_id, application_type, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-             ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, resume_id=EXCLUDED.resume_id, submitted_data=EXCLUDED.submitted_data, applied_at=EXCLUDED.applied_at, updated_at=EXCLUDED.updated_at`,
-            [a.id, a.user_id, a.job_id, a.application_type || 'internal', a.status, a.resume_id || null, JSON.stringify(a.job_snapshot || {}), JSON.stringify(a.submitted_data || {}), a.applied_at || new Date().toISOString(), a.updated_at || new Date().toISOString()]
-          );
-        }
-      })
-    )
-    .catch((err) => {
+  pendingSyncDb = db;
+  if (syncInFlight) return;
+  syncInFlight = true;
+  (async () => {
+    try {
+      while (pendingSyncDb) {
+        const snapshot = pendingSyncDb;
+        pendingSyncDb = null;
+        await runSingleSync(snapshot);
+      }
+    } catch (err) {
       console.error('[Postgres] Background sync error:', err.message);
-    });
+    } finally {
+      syncInFlight = false;
+      if (pendingSyncDb) syncPlatformDbAsync(pendingSyncDb);
+    }
+  })();
 }
 
 module.exports = {

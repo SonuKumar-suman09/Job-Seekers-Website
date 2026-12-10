@@ -1177,33 +1177,137 @@
         document.getElementById('chApplyJobTitle').textContent = `Apply for ${job.title}`;
         document.getElementById('chApplyJobMeta').textContent = `${job.company} • ${job.location} • ${job.salary || 'Competitive'}`;
 
-        // 1. Load saved profile
-        const profRes = await fetch('/api/profile', { headers: { Accept: 'application/json' } });
-        if (profRes.ok) {
-            const { profile } = await profRes.json();
-            wizardState.personal = {
-                fullName: profile.fullName || me.user?.name || '',
-                email: profile.email || me.user?.email || '',
-                phone: profile.phone || '',
-                location: profile.location || '',
-                linkedin: profile.linkedin || '',
-                github: profile.github || '',
-                portfolio: profile.portfolio || ''
-            };
+        // 1. Intelligent Profile Autofill & Missing Info Detection via POST /api/applications/prepare
+        let prepData = null;
+        try {
+            const prepRes = await fetch('/api/applications/prepare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ jobId: job.id, jobSnapshot: job })
+            });
+            if (prepRes.ok) prepData = await prepRes.json();
+        } catch {}
+
+        if (prepData && prepData.prefilled) {
+            const p = prepData.prefilled;
+            wizardState.personal = { ...wizardState.personal, ...p.personal };
             wizardState.education = {
-                highestQualification: profile.education?.highestQualification || 'B.Tech',
-                university: profile.education?.university || '',
-                degree: profile.education?.degree || '',
-                specialization: profile.education?.specialization || '',
-                graduationYear: profile.education?.graduationYear || '2025',
-                cgpa: profile.education?.cgpa || ''
+                highestQualification: p.education?.highestQualification || 'B.Tech',
+                university: p.education?.university || '',
+                degree: p.education?.degree || '',
+                specialization: p.education?.specialization || '',
+                graduationYear: p.education?.graduationYear || '',
+                cgpa: p.education?.cgpa || ''
             };
-            wizardState.professional.experienceLevel = profile.experience?.level || 'Fresher';
-            wizardState.professional.employmentStatus = profile.experience?.employmentStatus || 'Actively Looking';
-            wizardState.professional.skills = Array.isArray(profile.skills) ? [...profile.skills] : [];
-            wizardState.coverLetter = profile.defaultCoverLetter || '';
-            wizardState.questions.expectedSalary = profile.experience?.expectedSalary || '';
-            wizardState.questions.noticePeriod = profile.experience?.noticePeriod || 'Immediate';
+            wizardState.professional.experienceLevel = p.experience?.level || 'Fresher';
+            wizardState.professional.employmentStatus = p.experience?.employmentStatus || 'Actively Looking';
+            wizardState.professional.skills = Array.isArray(p.skills) ? [...p.skills] : [];
+            wizardState.coverLetter = p.defaultCoverLetter || '';
+            wizardState.questions.expectedSalary = p.experience?.expectedSalary || '';
+            wizardState.questions.noticePeriod = p.experience?.noticePeriod || 'Immediate';
+            if (p.defaultResumeId) wizardState.resumeId = p.defaultResumeId;
+        } else {
+            const profRes = await fetch('/api/profile', { headers: { Accept: 'application/json' } });
+            if (profRes.ok) {
+                const { profile } = await profRes.json();
+                wizardState.personal = {
+                    fullName: profile.fullName || me.user?.name || '',
+                    email: profile.email || me.user?.email || '',
+                    phone: profile.phone || '',
+                    location: profile.location || '',
+                    linkedin: profile.linkedin || '',
+                    github: profile.github || '',
+                    portfolio: profile.portfolio || ''
+                };
+                wizardState.education = {
+                    highestQualification: profile.education?.highestQualification || 'B.Tech',
+                    university: profile.education?.university || '',
+                    degree: profile.education?.degree || '',
+                    specialization: profile.education?.specialization || '',
+                    graduationYear: profile.education?.graduationYear || '2025',
+                    cgpa: profile.education?.cgpa || ''
+                };
+                wizardState.professional.experienceLevel = profile.experience?.level || 'Fresher';
+                wizardState.professional.employmentStatus = profile.experience?.employmentStatus || 'Actively Looking';
+                wizardState.professional.skills = Array.isArray(profile.skills) ? [...profile.skills] : [];
+                wizardState.coverLetter = profile.defaultCoverLetter || '';
+                wizardState.questions.expectedSalary = profile.experience?.expectedSalary || '';
+                wizardState.questions.noticePeriod = profile.experience?.noticePeriod || 'Immediate';
+            }
+        }
+
+        // Render One-Click Readiness & Missing-Info Banner inside modal header
+        const headerEl = document.getElementById('chWizardStepHeader');
+        let banner = document.getElementById('chOneClickBanner');
+        if (!banner && headerEl && headerEl.parentElement) {
+            banner = document.createElement('div');
+            banner.id = 'chOneClickBanner';
+            banner.className = 'mb-3';
+            headerEl.parentElement.insertBefore(banner, headerEl);
+        }
+        if (banner && prepData) {
+            const pct = prepData.profileCompletionPercent ?? 0;
+            const r = prepData.readiness || {};
+            const missing = Array.isArray(prepData.missingMandatory) ? prepData.missingMandatory : [];
+            if (r.readyForOneClick) {
+                banner.innerHTML = `
+                    <div class="p-3.5 rounded-xl bg-gradient-to-r from-blue-600/10 to-indigo-600/10 border border-blue-300 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                            <p class="font-extrabold text-slate-900"><i class="fas fa-bolt text-blue-600 mr-1" aria-hidden="true"></i> Ready for One-Click Apply (${pct}% Profile Complete)</p>
+                            <p class="text-slate-600 mt-0.5">${escapeSafe(r.message)}</p>
+                        </div>
+                        <button type="button" id="chOneClickSubmitBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm hover:opacity-95 transition">
+                            One-Click Apply with My Profile
+                        </button>
+                    </div>
+                `;
+                document.getElementById('chOneClickSubmitBtn')?.addEventListener('click', async () => {
+                    const btn = document.getElementById('chOneClickSubmitBtn');
+                    if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+                    try {
+                        const subRes = await fetch('/api/applications/submit', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                jobId: job.id,
+                                jobSnapshot: job,
+                                useProfile: true,
+                                resumeId: wizardState.resumeId || prepData.prefilled?.defaultResumeId
+                            })
+                        });
+                        const subData = await subRes.json().catch(() => ({}));
+                        if (!subRes.ok) throw new Error(subData.error || 'One-Click submission failed.');
+                        document.getElementById('chWizardStepHeader')?.classList.add('hidden');
+                        document.getElementById('chApplyFooter')?.classList.add('hidden');
+                        banner.classList.add('hidden');
+                        const succ = document.getElementById('chApplySuccess');
+                        if (succ) {
+                            succ.classList.remove('hidden');
+                            succ.innerHTML = `<div class="p-5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-2 text-xs">
+                                <p class="text-sm font-extrabold">Application Submitted (${escapeSafe(subData.application?.id || '')})</p>
+                                <p>${escapeSafe(subData.message || 'Submitted using your saved CareerHub profile.')}</p>
+                            </div>`;
+                        }
+                        notifyListeners('application:created', subData);
+                    } catch (err) {
+                        const errEl = document.getElementById('chApplyError');
+                        if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+                    } finally {
+                        if (btn) { btn.disabled = false; btn.textContent = 'One-Click Apply with My Profile'; }
+                    }
+                });
+            } else if (missing.length > 0) {
+                banner.innerHTML = `
+                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+                        <p class="font-extrabold text-amber-900">Profile ${pct}% Complete • ${missing.length} Missing Requirement${missing.length === 1 ? '' : 's'}</p>
+                        <p class="text-amber-800">Already prefilled your saved details. Complete only: <strong>${missing.map((m) => escapeSafe(m.label)).join(', ')}</strong></p>
+                    </div>
+                `;
+                if (missing[0]?.step) currentStep = missing[0].step;
+            } else {
+                banner.innerHTML = `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold">Profile ${pct}% Complete • ${escapeSafe(r.message || '')}</div>`;
+            }
+            banner.classList.remove('hidden');
         }
 
         // 2. Restore server draft for this job if present

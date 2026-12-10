@@ -334,6 +334,24 @@ async function removeSavedJob(jobId) {
 }
 
 function renderApplications() {
+    const strip = document.getElementById('candAppSummaryStrip');
+    if (strip) {
+        const all = candState.applications || [];
+        const stats = [
+            { label: 'Total', val: all.length, cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+            { label: 'Submitted', val: all.filter((a) => ['Applied', 'Submitted', 'Pending'].includes(a.status)).length, cls: 'bg-blue-50 border-blue-200 text-blue-700' },
+            { label: 'Under Review', val: all.filter((a) => a.status === 'Under Review').length, cls: 'bg-indigo-50 border-indigo-200 text-indigo-700' },
+            { label: 'Shortlisted', val: all.filter((a) => a.status === 'Shortlisted').length, cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+            { label: 'Interview', val: all.filter((a) => ['Interview Scheduled', 'Interview'].includes(a.status)).length, cls: 'bg-purple-50 border-purple-200 text-purple-700' },
+            { label: 'Rejected', val: all.filter((a) => a.status === 'Rejected').length, cls: 'bg-rose-50 border-rose-200 text-rose-700' }
+        ];
+        strip.innerHTML = stats.map((s) => `
+            <div class="p-3 rounded-xl border ${s.cls}">
+                <p class="text-[11px] font-semibold opacity-80">${s.label}</p>
+                <p class="text-lg font-extrabold mt-0.5">${s.val}</p>
+            </div>
+        `).join('');
+    }
     const filter = document.getElementById('candAppStatusFilter')?.value || '';
     const list = candState.applications.filter((a) => !filter || a.status === filter);
     const host = document.getElementById('candAppsList');
