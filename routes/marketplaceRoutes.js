@@ -641,6 +641,24 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ deleted: true });
   });
 
+  const billingRateMap = new Map();
+  const billingRateLimit = (req, res, next) => {
+    const key = `${req.ip || 'local'}:${req.user?.id || 'anon'}`;
+    const now = Date.now();
+    const entry = billingRateMap.get(key) || { count: 0, resetAt: now + 60000 };
+    if (now > entry.resetAt) {
+      entry.count = 0;
+      entry.resetAt = now + 60000;
+    }
+    entry.count += 1;
+    billingRateMap.set(key, entry);
+    if (entry.count > 25) {
+      return res.status(429).json({ error: 'Too many billing requests. Please wait a minute and try again.' });
+    }
+    return next();
+  };
+  router.use('/api/employer/billing', billingRateLimit);
+
   router.post('/api/employer/billing/create-order', ...empAuth, async (req, res) => {
     const db = platformDb.getDb();
     const companyId = getAuthorizedCompanyId(req.user);
@@ -779,13 +797,14 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ orderId: payment.orderId, status: payment.status, payment, subscription, qr: payment.qr });
   });
 
-  router.post('/api/employer/billing/verify-payment', ...empAuth, (req, res) => {
+  router.post('/api/employer/billing/verify-payment', ...empAuth, async (req, res) => {
     const db = platformDb.getDb();
     const companyId = getAuthorizedCompanyId(req.user);
     if (!companyId) return res.status(403).json({ error: 'Company context required.' });
 
     const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature, paymentMethodId, methodSummary } = req.body || {};
     const targetOrderId = String(razorpay_order_id || orderId || '').trim();
+    const targetPaymentId = String(razorpay_payment_id || '').trim();
     if (!targetOrderId) return res.status(400).json({ error: 'orderId is required.' });
 
     const payment = (db.payments || []).find((p) => p.orderId === targetOrderId && p.companyId === companyId);
@@ -794,20 +813,60 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
       const subscription = db.subscriptions.find((s) => s.companyId === companyId);
       return res.json({ verified: true, alreadyPaid: true, payment, subscription });
     }
+    if (payment.qr?.expiresAt && Date.now() > new Date(payment.qr.expiresAt).getTime()) {
+      payment.status = 'expired';
+      payment.qr.status = 'expired';
+      platformDb.saveDb();
+      return res.status(400).json({ error: 'Payment order/QR expired. Please generate a new order.' });
+    }
     if (payment.status === 'expired') {
       return res.status(400).json({ error: 'Payment order/QR expired. Please generate a new order.' });
     }
 
+    const rpConfig = razorpayService.getRazorpayConfig();
+    if (payment.mode === 'sandbox' && (rpConfig.configured || process.env.NODE_ENV === 'production')) {
+      return res.status(403).json({ error: 'Sandbox payment verification is disabled when Razorpay or production mode is active.' });
+    }
+
     if (payment.mode !== 'sandbox') {
+      if (!targetPaymentId || !razorpay_signature) {
+        return res.status(400).json({ error: 'razorpay_payment_id and razorpay_signature are required.' });
+      }
+      const replayed = (db.payments || []).some((p) => p.paymentId === targetPaymentId && p.orderId !== targetOrderId);
+      if (replayed) {
+        return res.status(409).json({ error: 'Duplicate or replayed payment ID rejected.' });
+      }
       const valid = razorpayService.verifyPaymentSignature({
         orderId: targetOrderId,
-        paymentId: razorpay_payment_id,
+        paymentId: targetPaymentId,
         signature: razorpay_signature
       });
       if (!valid) {
         payment.status = 'failed';
         platformDb.saveDb();
         return res.status(400).json({ error: 'Payment signature verification failed.' });
+      }
+
+      // Cross-verify order, amount, currency, and capture status directly with Razorpay API
+      const client = razorpayService.getClient();
+      if (client) {
+        try {
+          const rpPay = await client.payments.fetch(targetPaymentId);
+          if (
+            !rpPay ||
+            rpPay.order_id !== targetOrderId ||
+            Number(rpPay.amount) !== payment.amountPaise ||
+            String(rpPay.currency || '').toUpperCase() !== 'INR' ||
+            !['captured', 'authorized'].includes(rpPay.status)
+          ) {
+            payment.status = 'failed';
+            platformDb.saveDb();
+            return res.status(400).json({ error: 'Gateway payment details do not match order amount or currency.' });
+          }
+          payment.methodSummary = `Razorpay ${String(rpPay.method || 'upi').toUpperCase()}${rpPay.vpa ? ` (${rpPay.vpa})` : ''}`;
+        } catch (err) {
+          return res.status(502).json({ error: `Could not verify payment with Razorpay: ${err.message}` });
+        }
       }
     } else {
       const savedMethod = (db.paymentMethods || []).find((m) => m.id === paymentMethodId && m.companyId === companyId);
@@ -816,7 +875,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     }
 
     const result = finalizeVerifiedPayment(db, payment, {
-      paymentId: payment.mode === 'sandbox' ? `pay_sandbox_${crypto.randomBytes(6).toString('hex')}` : String(razorpay_payment_id),
+      paymentId: payment.mode === 'sandbox' ? `pay_sandbox_${crypto.randomBytes(6).toString('hex')}` : targetPaymentId,
       methodSummary: payment.methodSummary || String(methodSummary || 'Razorpay UPI'),
       actorId: req.user.id,
       actorRole: req.user.role
@@ -829,15 +888,19 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
   // Public Razorpay Webhook endpoint (authenticated via X-Razorpay-Signature over rawBody)
   router.post('/api/webhooks/razorpay', (req, res) => {
     const signature = req.headers['x-razorpay-signature'];
-    const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
-    const valid = razorpayService.verifyWebhookSignature({ rawBody, signature });
+    if (!Buffer.isBuffer(req.rawBody) || !signature) {
+      return res.status(400).json({ error: 'Missing raw webhook payload or signature.' });
+    }
+    const valid = razorpayService.verifyWebhookSignature({ rawBody: req.rawBody, signature });
     if (!valid) {
       return res.status(400).json({ error: 'Invalid webhook signature.' });
     }
 
     let eventPayload = req.body;
-    if (Buffer.isBuffer(req.rawBody)) {
-      try { eventPayload = JSON.parse(req.rawBody.toString('utf8')); } catch {}
+    try {
+      eventPayload = JSON.parse(req.rawBody.toString('utf8'));
+    } catch {
+      return res.status(400).json({ error: 'Malformed webhook JSON payload.' });
     }
     const eventName = String(eventPayload?.event || '');
     const eventId = req.headers['x-razorpay-event-id'] || `${eventName}_${eventPayload?.created_at || ''}_${eventPayload?.payload?.payment?.entity?.id || ''}`;
@@ -858,10 +921,13 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
 
     if (payment) {
       if (['payment.captured', 'order.paid', 'qr_code.credited'].includes(eventName)) {
-        const expectedAmount = Number(payEntity?.amount || orderEntity?.amount || payment.amountPaise);
-        if (expectedAmount === payment.amountPaise) {
+        const paidAmount = Number(payEntity?.amount ?? orderEntity?.amount ?? qrEntity?.payments_amount_received ?? 0);
+        const paidCurrency = String(payEntity?.currency || orderEntity?.currency || 'INR').toUpperCase();
+        const gatewayPayId = payEntity?.id ? String(payEntity.id) : '';
+        const replayed = gatewayPayId && (db.payments || []).some((p) => p.paymentId === gatewayPayId && p.orderId !== payment.orderId);
+        if (!replayed && paidAmount === payment.amountPaise && paidCurrency === 'INR') {
           finalizeVerifiedPayment(db, payment, {
-            paymentId: payEntity?.id || payment.paymentId,
+            paymentId: gatewayPayId || payment.paymentId,
             methodSummary: `Razorpay ${String(payEntity?.method || 'upi').toUpperCase()}${payEntity?.vpa ? ` (${payEntity.vpa})` : ''}`,
             actorId: payment.userId,
             actorRole: 'webhook'

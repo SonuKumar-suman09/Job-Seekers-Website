@@ -84,6 +84,47 @@ function injectThemeStyles() {
         html:not(.dark) {
             color-scheme: light;
         }
+        /* Light & Dark Account Trigger + Dropdown */
+        html:not(.dark) #chAccountTrigger {
+            background-color: #FFFFFF !important;
+            border-color: #CBD5E1 !important;
+            color: #0F172A !important;
+        }
+        html:not(.dark) #chAccountTrigger:hover {
+            border-color: #2563EB !important;
+            background-color: #F8FAFC !important;
+        }
+        html:not(.dark) #chAccountTrigger p:first-child { color: #0F172A !important; }
+        html:not(.dark) #chAccountTrigger p:last-child,
+        html:not(.dark) #chAccountTrigger i.fa-chevron-down { color: #475569 !important; }
+        html:not(.dark) #chAccountDropdown {
+            background-color: #FFFFFF !important;
+            border-color: #E2E8F0 !important;
+            color: #0F172A !important;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14) !important;
+        }
+        html:not(.dark) #chAccountDropdown .ch-dd-divider { border-color: #E2E8F0 !important; }
+        html:not(.dark) #chAccountDropdown .ch-dd-title { color: #0F172A !important; }
+        html:not(.dark) #chAccountDropdown .ch-dd-sub { color: #475569 !important; }
+        html:not(.dark) #chAccountDropdown .ch-dd-item:hover { background-color: #F1F5F9 !important; }
+        html:not(.dark) #chAccountDropdown .ch-dd-track {
+            background-color: #F1F5F9 !important;
+            border-color: #CBD5E1 !important;
+        }
+        html:not(.dark) #chAccountDropdown [data-ch-theme-choice]:not(.ch-theme-active) {
+            color: #475569 !important;
+        }
+        html:not(.dark) #chAccountDropdown [data-ch-theme-choice]:not(.ch-theme-active):hover {
+            color: #0F172A !important;
+        }
+        html.dark #chAccountTrigger {
+            background-color: #14213D !important;
+            border-color: #263653 !important;
+        }
+        html.dark #chAccountDropdown {
+            background-color: #14213D !important;
+            border-color: #263653 !important;
+        }
         html.dark body {
             background: #080F20 !important;
             background-image: none !important;
@@ -305,6 +346,7 @@ function applyTheme(modeOrTheme) {
     updateThemeToggleButtons(isDark, mode);
     document.querySelectorAll('[data-ch-theme-choice]').forEach((el) => {
         const active = el.getAttribute('data-ch-theme-choice') === mode;
+        el.classList.toggle('ch-theme-active', active);
         el.classList.toggle('bg-[#3978F6]', active);
         el.classList.toggle('text-white', active);
         el.classList.toggle('text-[#A7B4CC]', !active);
@@ -316,6 +358,12 @@ function setThemeMode(mode) {
     safeStorageSet(THEME_STORAGE_KEY, next);
     applyTheme(next);
 }
+
+window.addEventListener('storage', (e) => {
+    if (e.key === THEME_STORAGE_KEY) {
+        applyTheme(e.newValue || 'system');
+    }
+});
 
 function toggleTheme() {
     const order = ['system', 'light', 'dark'];
@@ -686,18 +734,17 @@ function updateNavBarAuth(user) {
         menu.setAttribute('role', 'menu');
         menu.setAttribute('aria-labelledby', 'chAccountTrigger');
         menu.className = 'absolute right-0 mt-2.5 w-[calc(100vw-2rem)] sm:w-80 max-w-[320px] rounded-2xl bg-[#14213D] border border-[#263653] shadow-2xl overflow-hidden z-[80] opacity-0 scale-95 pointer-events-none transition-all duration-150 origin-top-right';
-        menu.style.backgroundColor = '#14213D';
 
         // Dropdown Header
         const header = document.createElement('div');
-        header.className = 'px-4 py-3.5 border-b border-[#263653] space-y-1.5';
+        header.className = 'ch-dd-divider px-4 py-3.5 border-b border-[#263653] space-y-1.5';
 
         const hName = document.createElement('p');
-        hName.className = 'text-sm font-bold text-[#F8FAFC] leading-tight truncate';
+        hName.className = 'ch-dd-title text-sm font-bold text-[#F8FAFC] leading-tight truncate';
         hName.textContent = fullName;
 
         const hEmail = document.createElement('p');
-        hEmail.className = 'text-xs text-[#A7B4CC] leading-tight truncate';
+        hEmail.className = 'ch-dd-sub text-xs text-[#A7B4CC] leading-tight truncate';
         hEmail.textContent = user.email || '';
 
         const hBadge = document.createElement('span');
@@ -719,7 +766,7 @@ function updateNavBarAuth(user) {
             a.href = item.href;
             a.setAttribute('role', 'menuitem');
             const isActive = curHref === item.href;
-            a.className = `flex items-center justify-between gap-3 px-4 py-2.5 transition group ${isActive ? 'bg-[#3978F6]/15 border-l-2 border-l-[#3978F6]' : 'hover:bg-[#1B2C4E]'}`;
+            a.className = `ch-dd-item flex items-center justify-between gap-3 px-4 py-2.5 transition group ${isActive ? 'bg-[#3978F6]/15 border-l-2 border-l-[#3978F6]' : 'hover:bg-[#1B2C4E]'}`;
 
             const left = document.createElement('div');
             left.className = 'flex items-center gap-3 min-w-0';
@@ -732,11 +779,11 @@ function updateNavBarAuth(user) {
             txt.className = 'min-w-0';
 
             const lbl = document.createElement('p');
-            lbl.className = 'text-xs font-semibold text-[#F8FAFC] leading-tight';
+            lbl.className = 'ch-dd-title text-xs font-semibold text-[#F8FAFC] leading-tight';
             lbl.textContent = item.label;
 
             const sub = document.createElement('p');
-            sub.className = 'text-[11px] text-[#8291AA] leading-tight mt-0.5 truncate';
+            sub.className = 'ch-dd-sub text-[11px] text-[#8291AA] leading-tight mt-0.5 truncate';
             sub.textContent = item.sub;
 
             txt.appendChild(lbl);
@@ -756,12 +803,12 @@ function updateNavBarAuth(user) {
 
         // Theme Switcher Row (System / Light / Dark)
         const themeRow = document.createElement('div');
-        themeRow.className = 'px-4 py-2.5 border-t border-[#263653] flex items-center justify-between gap-2';
+        themeRow.className = 'ch-dd-divider px-4 py-2.5 border-t border-[#263653] flex items-center justify-between gap-2';
         const themeLbl = document.createElement('span');
-        themeLbl.className = 'text-[11px] font-semibold text-[#A7B4CC] flex items-center gap-2';
+        themeLbl.className = 'ch-dd-sub text-[11px] font-semibold text-[#A7B4CC] flex items-center gap-2';
         themeLbl.innerHTML = '<i class="fas fa-adjust text-[#3978F6]" aria-hidden="true"></i> Theme';
         const themeGroup = document.createElement('div');
-        themeGroup.className = 'inline-flex rounded-lg bg-[#0B152A] border border-[#263653] p-0.5 text-[10px] font-bold';
+        themeGroup.className = 'ch-dd-track inline-flex rounded-lg bg-[#0B152A] border border-[#263653] p-0.5 text-[10px] font-bold';
         const curMode = getThemeMode();
         [
             ['system', 'System'],
@@ -772,7 +819,7 @@ function updateNavBarAuth(user) {
             tb.type = 'button';
             tb.setAttribute('data-ch-theme-choice', mVal);
             const active = curMode === mVal;
-            tb.className = `px-2 py-1 rounded-md transition ${active ? 'bg-[#3978F6] text-white' : 'text-[#A7B4CC] hover:text-white'}`;
+            tb.className = `px-2 py-1 rounded-md transition ${active ? 'ch-theme-active bg-[#3978F6] text-white' : 'text-[#A7B4CC] hover:text-white'}`;
             tb.textContent = mLbl;
             tb.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -786,7 +833,7 @@ function updateNavBarAuth(user) {
 
         // Separated Logout Footer
         const footer = document.createElement('div');
-        footer.className = 'border-t border-[#263653] p-1.5';
+        footer.className = 'ch-dd-divider border-t border-[#263653] p-1.5';
 
         const logoutBtn = document.createElement('button');
         logoutBtn.type = 'button';

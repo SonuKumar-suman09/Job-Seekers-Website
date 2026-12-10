@@ -71,6 +71,47 @@ sequenceDiagram
     B-->>E: Activate Subscription Plan
 ```
 
+## Live Automation Pipelines (n8n-Style Workflows)
+
+### 1. Automated 48-72h Welcome Email & Feedback Pipeline
+
+```mermaid
+flowchart LR
+    T1(["Trigger: New User Signup"]) --> N1["Idempotency Check (1 per user_id)"]
+    N1 --> N2["Postgres Queue: pending (+48h)"]
+    T2(["Cron Trigger: Every 5m"]) --> N3["Claim Due Jobs (SKIP LOCKED)"]
+    N3 --> N4["Sign Feedback Token (HMAC-SHA256)"]
+    N4 --> N5{"SMTP Configured?"}
+    N5 -- Yes --> N6["Send HTML Email (Nodemailer)"]
+    N5 -- Dev Sandbox --> N7["Log Sandbox Delivery"]
+    N6 --> N8{"Delivery OK?"}
+    N7 --> N9["Update Status: sent + Log"]
+    N8 -- Yes --> N9
+    N8 -- No --> N10{"Retry < 3?"}
+    N10 -- Yes --> N11["Exponential Backoff (30m/60m)"]
+    N10 -- No --> N12["Mark Status: failed"]
+    N9 --> W1(["User Clicks Feedback Link"])
+    W1 --> N13["Verify Token & Save Rating (1-5)"]
+    N13 --> N14["Admin Dashboard: Email & Feedback"]
+```
+
+### 2. Live Razorpay UPI & Webhook Security Pipeline
+
+```mermaid
+flowchart LR
+    P1(["Trigger: Select Plan / Boost"]) --> P2["Rate Limiter (25 req/min)"]
+    P2 --> P3["Create Order (Server INR Amount)"]
+    P3 --> P4{"Checkout Method"}
+    P4 -- UPI Apps --> P5["GPay / PhonePe / Paytm Intent"]
+    P4 -- Scan & Pay --> P6["Dynamic UPI QR (15m Expiry)"]
+    P5 --> W2(["Webhook: /api/webhooks/razorpay"])
+    P6 --> W2
+    W2 --> P7["Verify HMAC (rawBody)"]
+    P7 --> P8{"Amount & Currency INR Match?"}
+    P8 -- No / Replay --> P9["Reject & Log Alert"]
+    P8 -- Yes --> P10["Activate Plan + Invoice + SSE Notify"]
+```
+
 ---
 
 ## Local Setup (Node.js)

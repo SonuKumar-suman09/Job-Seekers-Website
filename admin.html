@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,7 +20,34 @@
       border-color: #3978F6 !important;
       box-shadow: 0 0 0 2px rgba(57, 120, 246, 0.25);
     }
+    /* Global Light Mode support for Admin Control Panel */
+    html:not(.dark) body { background-color: #F8FAFC !important; color: #0F172A !important; }
+    html:not(.dark) .bg-\[\#080F20\] { background-color: #F8FAFC !important; }
+    html:not(.dark) .bg-\[\#101B33\] { background-color: #FFFFFF !important; }
+    html:not(.dark) .bg-\[\#14213D\],
+    html:not(.dark) .bg-\[\#0B152A\] { background-color: #F1F5F9 !important; }
+    html:not(.dark) .border-\[\#263653\] { border-color: #E2E8F0 !important; }
+    html:not(.dark) .text-\[\#F8FAFC\] { color: #0F172A !important; }
+    html:not(.dark) .text-\[\#CBD5E1\],
+    html:not(.dark) .text-\[\#A7B4CC\],
+    html:not(.dark) .text-\[\#8291AA\] { color: #475569 !important; }
+    html:not(.dark) input:not([type="checkbox"]):not([type="radio"]),
+    html:not(.dark) select,
+    html:not(.dark) textarea {
+      background-color: #FFFFFF !important;
+      color: #0F172A !important;
+      border-color: #CBD5E1 !important;
+    }
   </style>
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('careerhubTheme') || 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-[#080F20] text-[#F8FAFC] min-h-screen">
   <!-- Top Admin Bar -->
@@ -356,6 +383,15 @@
 
   <div id="admToastHost" class="fixed bottom-4 right-4 z-[70] space-y-2 max-w-xs"></div>
 
+  <script>
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'careerhubTheme') {
+        var mode = e.newValue || 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      }
+    });
+  </script>
   <script src="admin.js"></script>
 </body>
 </html>
