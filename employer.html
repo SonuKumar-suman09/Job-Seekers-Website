@@ -147,6 +147,24 @@
             <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Submit Verification Request</button>
           </form>
         </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Claim Imported Company &amp; Authorize Internal Applications</h3>
+          <p class="text-xs text-slate-600">If your organization has jobs imported from Remotive, Jobicy, or ATS feeds, claim your official domain here. After Admin approval, CareerHub will unlock Mode A internal applications directly to your ATS.</p>
+          <form id="empClaimForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <input id="claimOfficialName" placeholder="Official Company Name (e.g. GitLab)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+            <input id="claimOfficialDomain" required placeholder="Official Domain (e.g. gitlab.com) *" class="px-3 py-2 border border-slate-300 rounded-lg" />
+            <input id="claimRegNumber" placeholder="CIN / Registration ID (optional)" class="px-3 py-2 border border-slate-300 rounded-lg" />
+            <label class="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 font-semibold text-slate-700">
+              <input id="claimAuthorizeInternal" type="checkbox" checked /> Authorize Internal CareerHub Applications
+            </label>
+            <button type="submit" class="sm:col-span-2 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">Submit Company Claim for Admin Approval</button>
+          </form>
+          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="empInternalAuthStatus" class="font-semibold text-slate-700">Internal Applications Authorization: Checking...</span>
+            <button type="button" id="empToggleInternalAuthBtn" class="px-3.5 py-1.5 rounded-lg border border-blue-600 text-blue-600 font-bold hover:bg-blue-50 transition">Toggle Internal Applications</button>
+          </div>
+        </div>
       </section>
 
       <!-- Post / Edit a Job -->

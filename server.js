@@ -825,13 +825,17 @@ app.post('/api/applications/submit', requireAuth, async (req, res) => {
       });
     }
 
+    const targetCompanyId = internalJob?.company_id || route.companyId || targetJob?.company_id || null;
     const result = platformDb.saveDraftOrSubmitApplication({
       userId: req.user.id,
       jobId,
-      companyId: internalJob?.company_id || targetJob?.company_id || null,
+      companyId: targetCompanyId,
+      employerId: targetCompanyId,
       jobSnapshot: targetJob,
       applicationType: route.method === 'official_website' || route.method === 'verified_ats' ? 'external' : 'internal',
       applicationMethod: route.method,
+      applicationSource: targetJob.source || (internalJob ? 'CareerHub Direct' : 'External Feed'),
+      authorizationStatus: route.authorizationStatus || 'verified',
       externalApplicationUrl: route.officialUrl || '',
       atsProvider: atsResult?.provider || route.provider || 'careerhub',
       atsApplicationId: atsResult?.atsApplicationId || '',
@@ -849,7 +853,7 @@ app.post('/api/applications/submit', requireAuth, async (req, res) => {
       action: 'APPLICATION_SUBMITTED',
       targetType: 'application',
       targetId: result.application.id,
-      details: { jobId, method: route.method, oneClick: Boolean(useProfile) }
+      details: { jobId, companyId: targetCompanyId, method: route.method, oneClick: Boolean(useProfile) }
     });
     platformDb.saveDb();
 
@@ -858,15 +862,15 @@ app.post('/api/applications/submit', requireAuth, async (req, res) => {
     if (result.notification) realtimeHub.emitToUser(req.user.id, 'notification:new', { notification: result.notification });
     realtimeHub.emitToUser(req.user.id, 'counts:updated', { counts });
 
-    if (internalJob) {
-      const company = (db.employerCompanies || []).find((c) => c.id === internalJob.company_id);
-      const notifyIds = [...new Set([internalJob.created_by, company?.ownerUserId].filter(Boolean))];
+    const matchedCompany = targetCompanyId ? (db.employerCompanies || []).find((c) => c.id === targetCompanyId) : null;
+    if (internalJob || matchedCompany) {
+      const notifyIds = [...new Set([internalJob?.created_by, matchedCompany?.ownerUserId].filter(Boolean))];
       for (const empUserId of notifyIds) {
         const empNotif = platformDb.createNotification({
           userId: empUserId,
           applicationId: result.application.id,
           title: 'New Application Received',
-          message: `${finalPersonal.fullName} applied for ${internalJob.title}.`,
+          message: `${finalPersonal.fullName} applied for ${targetJob.title}.`,
           type: 'info'
         });
         realtimeHub.emitToUser(empUserId, 'notification:new', { notification: empNotif });
@@ -903,6 +907,34 @@ app.get('/api/applications/:id', requireAuth, (req, res) => {
     resumeDownloadUrl = `/api/resumes/${encodeURIComponent(appRecord.resume.id)}/download?token=${encodeURIComponent(token)}`;
   }
   return res.json({ application: { ...appRecord, resumeDownloadUrl } });
+});
+
+app.post('/api/jobs/:id/request-verification', requireAuth, (req, res) => {
+  const db = platformDb.getDb();
+  const jobId = String(req.params.id || '').trim();
+  const { companyName, source } = req.body || {};
+  platformDb.recordAuditLog({
+    actorId: req.user.id,
+    actorRole: req.user.role || 'candidate',
+    action: 'JOB_VERIFICATION_REQUESTED',
+    targetType: 'job',
+    targetId: jobId,
+    details: { companyName: String(companyName || ''), source: String(source || '') }
+  });
+  for (const adminUser of (db.users || []).filter((u) => ['admin', 'moderator'].includes(u.role))) {
+    platformDb.createNotification({
+      userId: adminUser.id,
+      title: 'Employer Verification Requested',
+      message: `${req.user.name || 'Candidate'} requested verification for ${companyName || 'an external company'} (${jobId}).`,
+      type: 'info'
+    });
+  }
+  platformDb.saveDb();
+  return res.json({
+    ok: true,
+    status: 'pending_review',
+    message: 'Verification request recorded for admin and employer review.'
+  });
 });
 
 app.post('/api/applications/resolve-route', async (req, res) => {

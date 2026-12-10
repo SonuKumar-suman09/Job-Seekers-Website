@@ -83,6 +83,9 @@ async function loadAllFromPostgres(platformDbRef, companyStoreRef) {
       foundedYear: c.founded_year, about: c.about, description: c.description, technologies: c.technologies || [],
       benefits: c.benefits || [], socialLinks: c.social_links || {}, officeLocations: c.office_locations || [],
       contactEmail: c.contact_email, contactPhone: c.contact_phone, verificationStatus: c.verification_status,
+      authorizeInternalApplications: Boolean(c.authorize_internal_applications),
+      verifiedDomain: c.verified_domain || '',
+      claimedDirectoryId: c.claimed_directory_id || '',
       ownerUserId: c.owner_user_id, createdAt: c.created_at, updatedAt: c.updated_at
     }));
   }
@@ -145,10 +148,10 @@ async function runSingleSync(db) {
     // 1. Insert companies with owner_user_id = NULL first to satisfy circular FK with users.company_id
     for (const c of db.employerCompanies || []) {
       await client.query(
-        `INSERT INTO companies (id, slug, official_name, logo_url, cover_url, website, industry, company_size, headquarters, founded_year, about, description, technologies, benefits, social_links, office_locations, contact_email, contact_phone, verification_status, owner_user_id, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NULL,$20,$21)
-         ON CONFLICT (id) DO UPDATE SET official_name=EXCLUDED.official_name, verification_status=EXCLUDED.verification_status, updated_at=EXCLUDED.updated_at`,
-        [c.id, c.slug, c.officialName, c.logoUrl || '', c.coverUrl || '', c.website || '', c.industry || 'Technology', c.size || '11-50', c.headquarters || 'India', c.foundedYear || '', c.about || '', c.description || '', JSON.stringify(c.technologies || []), JSON.stringify(c.benefits || []), JSON.stringify(c.socialLinks || {}), JSON.stringify(c.officeLocations || []), c.contactEmail || '', c.contactPhone || '', c.verificationStatus || 'pending', c.createdAt || new Date().toISOString(), c.updatedAt || new Date().toISOString()]
+        `INSERT INTO companies (id, slug, official_name, logo_url, cover_url, website, industry, company_size, headquarters, founded_year, about, description, technologies, benefits, social_links, office_locations, contact_email, contact_phone, verification_status, authorize_internal_applications, verified_domain, claimed_directory_id, owner_user_id, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NULL,$23,$24)
+         ON CONFLICT (id) DO UPDATE SET official_name=EXCLUDED.official_name, verification_status=EXCLUDED.verification_status, authorize_internal_applications=EXCLUDED.authorize_internal_applications, verified_domain=EXCLUDED.verified_domain, claimed_directory_id=EXCLUDED.claimed_directory_id, updated_at=EXCLUDED.updated_at`,
+        [c.id, c.slug, c.officialName, c.logoUrl || '', c.coverUrl || '', c.website || '', c.industry || 'Technology', c.size || '11-50', c.headquarters || 'India', c.foundedYear || '', c.about || '', c.description || '', JSON.stringify(c.technologies || []), JSON.stringify(c.benefits || []), JSON.stringify(c.socialLinks || {}), JSON.stringify(c.officeLocations || []), c.contactEmail || '', c.contactPhone || '', c.verificationStatus || 'pending', Boolean(c.authorizeInternalApplications), c.verifiedDomain || '', c.claimedDirectoryId || '', c.createdAt || new Date().toISOString(), c.updatedAt || new Date().toISOString()]
       );
     }
     // 2. Insert/update users
@@ -176,10 +179,10 @@ async function runSingleSync(db) {
     }
     for (const a of db.applications || []) {
       await client.query(
-        `INSERT INTO applications (id, user_id, job_id, application_type, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, resume_id=EXCLUDED.resume_id, submitted_data=EXCLUDED.submitted_data, applied_at=EXCLUDED.applied_at, updated_at=EXCLUDED.updated_at`,
-        [a.id, a.user_id, a.job_id, a.application_type || 'internal', a.status, a.resume_id || null, JSON.stringify(a.job_snapshot || {}), JSON.stringify(a.submitted_data || {}), a.applied_at || new Date().toISOString(), a.updated_at || new Date().toISOString()]
+        `INSERT INTO applications (id, user_id, job_id, company_id, employer_id, application_type, application_method, application_source, authorization_status, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, company_id=EXCLUDED.company_id, employer_id=EXCLUDED.employer_id, application_method=EXCLUDED.application_method, application_source=EXCLUDED.application_source, authorization_status=EXCLUDED.authorization_status, resume_id=EXCLUDED.resume_id, submitted_data=EXCLUDED.submitted_data, applied_at=EXCLUDED.applied_at, updated_at=EXCLUDED.updated_at`,
+        [a.id, a.user_id, a.job_id, a.company_id || null, a.employer_id || a.company_id || null, a.application_type || 'internal', a.application_method || 'careerhub_direct', a.application_source || 'careerhub', a.authorization_status || 'verified', a.status, a.resume_id || null, JSON.stringify(a.job_snapshot || {}), JSON.stringify(a.submitted_data || {}), a.applied_at || new Date().toISOString(), a.updated_at || new Date().toISOString()]
       );
     }
   });

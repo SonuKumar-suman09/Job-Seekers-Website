@@ -536,7 +536,10 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const activeJobs = jobs.filter((j) => j.status === 'active' || j.status === 'Published');
     const draftJobs = jobs.filter((j) => j.status === 'Draft');
     const pendingApprovalJobs = jobs.filter((j) => j.status === 'Pending Approval');
-    const apps = db.applications.filter((a) => a.application_type === 'internal' && a.job_snapshot?.company_id === companyId);
+    const apps = db.applications.filter(
+      (a) => a.application_type === 'internal' &&
+             (a.company_id === companyId || a.employer_id === companyId || a.job_snapshot?.company_id === companyId)
+    );
     const interviews = db.interviews.filter((i) => i.companyId === companyId);
     const totalViews = jobs.reduce((sum, j) => sum + (j.views || 0), 0);
     const subscription = db.subscriptions.find((s) => s.companyId === companyId) || { plan: 'Free Employer', maxActiveJobs: 5, billingActive: false };
@@ -1233,6 +1236,91 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     return res.json({ company });
   });
 
+  router.get('/api/employer/claimable-companies', ...empAuth, (req, res) => {
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const list = (companyStore.getAllCompanies() || [])
+      .filter((c) => c.verification_status === 'verified' || c.website)
+      .filter((c) => !q || `${c.display_name || ''} ${c.official_name || ''} ${c.website || ''}`.toLowerCase().includes(q))
+      .slice(0, 30)
+      .map((c) => ({
+        company_id: c.company_id,
+        official_name: c.official_name,
+        display_name: c.display_name || c.official_name,
+        website: c.website || '',
+        industry: c.industry || '',
+        headquarters: c.headquarters || ''
+      }));
+    return res.json({ companies: list });
+  });
+
+  router.post('/api/employer/company/claim', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId);
+    if (!company) return res.status(404).json({ error: 'Employer company record not found.' });
+
+    const { officialName, officialDomain, claimedDirectoryId, authorizeInternalApplications, registrationNumber, supportingNote } = req.body || {};
+    const domain = extractRootDomain(officialDomain || company.website);
+    if (!domain || domain.includes('vercel.app')) {
+      return res.status(400).json({ error: 'Please provide a valid official company domain (e.g. company.com).' });
+    }
+
+    if (officialName) company.officialName = String(officialName).trim();
+    company.website = `https://${domain}`;
+    company.verifiedDomain = domain;
+    company.claimedDirectoryId = String(claimedDirectoryId || '').trim();
+    company.pendingAuthorizeInternal = Boolean(authorizeInternalApplications);
+    company.authorizeInternalApplications = false; // Strictly requires Admin approval first
+    company.verificationStatus = 'pending_review';
+    company.verificationRequest = {
+      registrationNumber: String(registrationNumber || '').trim(),
+      supportingNote: String(supportingNote || '').trim(),
+      claimedDomain: domain,
+      requestedBy: req.user.id,
+      requestedAt: new Date().toISOString()
+    };
+    company.updatedAt = new Date().toISOString();
+
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'company.claim_requested',
+      targetType: 'company',
+      targetId: company.id,
+      details: { domain, claimedDirectoryId: company.claimedDirectoryId, pendingAuthorizeInternal: company.pendingAuthorizeInternal }
+    });
+    notifyAdmins(db, 'New Company Claim & Verification Request', `${company.officialName} (${domain}) requested admin verification.`);
+    platformDb.saveDb();
+    return res.json({
+      company,
+      message: 'Company claim submitted. Internal applications will activate once an admin approves your verification.'
+    });
+  });
+
+  router.post('/api/employer/company/authorize-internal', ...empAuth, (req, res) => {
+    const db = platformDb.getDb();
+    const companyId = getAuthorizedCompanyId(req.user);
+    const company = db.employerCompanies.find((c) => c.id === companyId);
+    if (!company) return res.status(404).json({ error: 'Company not found.' });
+    if (company.verificationStatus !== 'verified') {
+      return res.status(403).json({
+        error: 'Admin verification approval is required before authorizing CareerHub internal applications.'
+      });
+    }
+    company.authorizeInternalApplications = Boolean(req.body?.authorizeInternalApplications);
+    company.updatedAt = new Date().toISOString();
+    platformDb.recordAuditLog({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'company.internal_authorization_updated',
+      targetType: 'company',
+      targetId: company.id,
+      details: { authorizeInternalApplications: company.authorizeInternalApplications }
+    });
+    platformDb.saveDb();
+    return res.json({ company });
+  });
+
   router.get('/api/employer/team', ...empAuth, (req, res) => {
     const db = platformDb.getDb();
     const companyId = getAuthorizedCompanyId(req.user);
@@ -1542,7 +1630,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const resumeOnly = req.query.resumeAvailable === 'true';
 
     const companyApps = db.applications.filter(
-      (a) => a.application_type === 'internal' && (req.user.role === 'admin' || a.job_snapshot?.company_id === companyId)
+      (a) => a.application_type === 'internal' && (req.user.role === 'admin' || a.company_id === companyId || a.employer_id === companyId || a.job_snapshot?.company_id === companyId)
     );
     const seenUsers = new Set();
     const candidates = [];
@@ -1579,7 +1667,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const db = platformDb.getDb();
     const app = db.applications.find((a) => a.id === req.params.id);
     if (!app) return res.status(404).json({ error: 'Application not found.' });
-    if (!assertCompanyAccess(req.user, app.job_snapshot?.company_id)) {
+    if (!assertCompanyAccess(req.user, app.company_id || app.employer_id || app.job_snapshot?.company_id)) {
       return res.status(403).json({ error: 'Forbidden: cross-company access denied.' });
     }
     const notes = db.applicationNotes.filter((n) => n.applicationId === app.id);
@@ -1590,7 +1678,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const db = platformDb.getDb();
     const app = db.applications.find((a) => a.id === req.params.id);
     if (!app) return res.status(404).json({ error: 'Application not found.' });
-    if (!assertCompanyAccess(req.user, app.job_snapshot?.company_id)) {
+    if (!assertCompanyAccess(req.user, app.company_id || app.employer_id || app.job_snapshot?.company_id)) {
       return res.status(403).json({ error: 'Forbidden: cross-company access denied.' });
     }
     const text = String(req.body?.note || '').trim();
@@ -1598,7 +1686,7 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const note = {
       id: platformDb.uid('note'),
       applicationId: app.id,
-      companyId: app.job_snapshot?.company_id || getAuthorizedCompanyId(req.user),
+      companyId: app.company_id || app.employer_id || app.job_snapshot?.company_id || getAuthorizedCompanyId(req.user),
       authorId: req.user.id,
       authorName: req.user.name,
       note: text,
@@ -2167,6 +2255,16 @@ function createMarketplaceRouter({ requireAuth, requireRole, issueSessionForUser
     const status = allowed.includes(req.body?.verificationStatus) ? req.body.verificationStatus : 'verified';
     company.verificationStatus = status;
     if (req.body?.reason !== undefined) company.verificationReason = String(req.body.reason || '').trim();
+    if (status === 'verified') {
+      const dom = extractRootDomain(company.verifiedDomain || company.website);
+      if (dom && !dom.includes('vercel.app')) company.verifiedDomain = dom;
+      if (req.body?.authorizeInternalApplications === true || company.pendingAuthorizeInternal) {
+        company.authorizeInternalApplications = true;
+        delete company.pendingAuthorizeInternal;
+      }
+    } else if (status === 'rejected' || status === 'suspended') {
+      company.authorizeInternalApplications = false;
+    }
     company.updatedAt = new Date().toISOString();
     platformDb.recordAuditLog({
       actorId: req.user.id,

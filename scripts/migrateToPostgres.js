@@ -19,7 +19,8 @@ const MIGRATIONS = [
   '005_welcome_email_feedback.sql',
   '006_application_routing_ats.sql',
   '007_fix_applications_status_check.sql',
-  '008_jobs_application_verification.sql'
+  '008_jobs_application_verification.sql',
+  '009_universal_internal_applications.sql'
 ];
 
 async function applySqlMigrations(client) {
@@ -124,7 +125,7 @@ async function backfillJsonToPostgres(client) {
       await client.query(
         `INSERT INTO applications (id, user_id, job_id, application_type, status, resume_id, job_snapshot, submitted_data, applied_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT DO NOTHING`,
         [a.id, a.user_id, a.job_id, a.application_type || 'internal', a.status, a.resume_id || null, JSON.stringify(a.job_snapshot || {}), JSON.stringify(a.submitted_data || {}), a.applied_at || new Date().toISOString(), a.updated_at || new Date().toISOString()]
       );
     }
@@ -133,7 +134,8 @@ async function backfillJsonToPostgres(client) {
     for (const ev of d.applicationEvents || []) {
       await client.query(
         `INSERT INTO application_events (id, application_id, previous_status, new_status, description, update_source, notes, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8
+         WHERE EXISTS (SELECT 1 FROM applications WHERE id = $2)
          ON CONFLICT (id) DO NOTHING`,
         [ev.id, ev.application_id, ev.previous_status || null, ev.new_status, ev.description, ev.update_source, ev.notes || '', ev.created_at || new Date().toISOString()]
       );
@@ -163,7 +165,7 @@ async function backfillJsonToPostgres(client) {
     for (const nt of d.notifications || []) {
       await client.query(
         `INSERT INTO notifications (id, user_id, application_id, title, message, is_read, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         VALUES ($1,$2,(SELECT id FROM applications WHERE id = $3),$4,$5,$6,$7)
          ON CONFLICT (id) DO NOTHING`,
         [nt.id, nt.user_id, nt.application_id || null, nt.title, nt.message, Boolean(nt.is_read), nt.created_at || new Date().toISOString()]
       );

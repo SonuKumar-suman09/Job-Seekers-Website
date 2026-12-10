@@ -1309,6 +1309,40 @@ document.getElementById('coSandboxPayBtn')?.addEventListener('click', async () =
   await pollOrderStatus(pendingCheckoutOrder.id);
 });
 
+document.getElementById('empClaimForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    officialName: document.getElementById('claimOfficialName')?.value?.trim(),
+    officialDomain: document.getElementById('claimOfficialDomain')?.value?.trim(),
+    registrationNumber: document.getElementById('claimRegNumber')?.value?.trim(),
+    authorizeInternalApplications: Boolean(document.getElementById('claimAuthorizeInternal')?.checked)
+  };
+  const res = await fetch('/api/employer/company/claim', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showEmpToast(data.error || 'Could not submit company claim.', 'error');
+  showEmpToast(data.message || 'Company claim submitted for Admin approval.');
+  loadEmployerDashboard();
+});
+
+document.getElementById('empToggleInternalAuthBtn')?.addEventListener('click', async () => {
+  const curText = document.getElementById('empInternalAuthStatus')?.textContent || '';
+  const currentlyEnabled = curText.includes('Enabled');
+  const res = await fetch('/api/employer/company/authorize-internal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ authorizeInternalApplications: !currentlyEnabled })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showEmpToast(data.error || 'Could not update internal application authorization.', 'error');
+  showEmpToast(`Internal applications ${data.company?.authorizeInternalApplications ? 'enabled' : 'disabled'}.`);
+  const st = document.getElementById('empInternalAuthStatus');
+  if (st) st.textContent = `Internal Applications Authorization: ${data.company?.authorizeInternalApplications ? 'Enabled (Mode A Active)' : 'Disabled'}`;
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   const sec = new URLSearchParams(window.location.search).get('sec');
   if (sec) switchEmpTab(sec);

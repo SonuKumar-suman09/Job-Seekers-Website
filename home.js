@@ -469,6 +469,26 @@ function showExternalConfirmDialog({ job, appId, officialUrl }) {
     };
 }
 
+async function requestJobVerification(jobId, companyName, source) {
+    if (!isAuthenticatedUser) {
+        window.location.href = `login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+    }
+    try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/request-verification`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ companyName, source })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not submit verification request.');
+        showNotification(data.message || 'Verification request submitted for admin review.', 'success', 4000);
+    } catch (err) {
+        showNotification(err.message || 'Verification request failed.', 'error');
+    }
+}
+window.requestJobVerification = requestJobVerification;
+
 async function applyToJob(jobId) {
     const job = findJobById(jobId);
     if (!job) {
@@ -1210,26 +1230,29 @@ function displayJobs(jobs, title = 'Live Job Feed') {
         } else if (isInternal || job.application_method === 'careerhub_direct' || job.application_method === 'ats_direct') {
             actionButtonsHtml = `
                 <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm">
-                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Apply Now
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Apply Now – Internal Application
                 </button>
             `;
-        } else if (job.application_method === 'verified_ats') {
+        } else if (job.application_method === 'verified_ats' || (job.application_method === 'official_website' && hasApply)) {
             actionButtonsHtml = `
                 <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Verified ATS
+                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Verified Company Website
                 </button>
             `;
-        } else if (job.application_method === 'official_website' && hasApply) {
+        } else if (job.application_method === 'pending_review') {
             actionButtonsHtml = `
-                <button type="button" onclick='applyToJob(${JSON.stringify(job.id)})' class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <i class="fas fa-external-link-alt" aria-hidden="true"></i> Apply on Company Website
+                <button type="button" disabled class="flex-1 py-2 px-4 bg-amber-100 text-amber-800 border border-amber-300 font-semibold rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed">
+                    <i class="fas fa-clock" aria-hidden="true"></i> Verification Pending
                 </button>
             `;
         } else {
-            const unavailReason = job.verification_reason || 'Application destination unavailable or unverified.';
+            const unavailReason = job.verification_reason || 'Application currently unavailable — employer verification needed.';
             actionButtonsHtml = `
-                <button type="button" disabled title="${safeEscapeHtml(unavailReason)}" class="flex-1 py-2 px-4 bg-slate-200 text-slate-500 font-semibold rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed">
-                    <i class="fas fa-shield-alt" aria-hidden="true"></i> Application Link Unavailable
+                <button type="button" disabled title="${safeEscapeHtml(unavailReason)}" class="flex-1 py-2 px-4 bg-slate-200 text-slate-600 font-semibold rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed">
+                    <i class="fas fa-shield-alt" aria-hidden="true"></i> Application Unavailable
+                </button>
+                <button type="button" onclick='requestJobVerification(${JSON.stringify(job.id)}, ${JSON.stringify(job.company || '')}, ${JSON.stringify(job.source || '')})' class="px-3 py-2 border border-amber-400 text-amber-700 hover:bg-amber-50 font-semibold rounded-lg text-xs transition shrink-0">
+                    Request Verification
                 </button>
             `;
         }

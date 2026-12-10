@@ -1,5 +1,6 @@
 const net = require('net');
 const companyStore = require('./companyStore');
+const platformDb = require('./platformDb');
 
 /**
  * Modular ATS Integration & Smart Application Routing Engine.
@@ -138,6 +139,34 @@ function resolveCanonicalCompany(job) {
       .map((x) => String(x || '').trim().toLowerCase())
       .filter(Boolean);
     return compName && names.includes(compName);
+  }) || null;
+}
+
+function findRegisteredEmployerCompany(job) {
+  let db;
+  try {
+    db = platformDb.getDb();
+  } catch {
+    return null;
+  }
+  const employers = db?.employerCompanies || [];
+  if (!employers.length) return null;
+
+  const compName = String(job?.company || '').trim().toLowerCase();
+  const siteParsed = normalizeHostname(job?.companyWebsite);
+  const siteRoot = siteParsed && !isAggregatorDomain(siteParsed.hostname) ? siteParsed.hostname : '';
+
+  return employers.find((c) => {
+    if (job?.company_id && c.id === job.company_id) return true;
+    const cDomain = String(c.verifiedDomain || '').trim().toLowerCase().replace(/^www\./, '') ||
+      (normalizeHostname(c.website)?.hostname || '');
+    if (siteRoot && cDomain && !cDomain.includes('vercel.app') && (siteRoot === cDomain || siteRoot.endsWith(`.${cDomain}`))) {
+      return true;
+    }
+    const cNames = [c.officialName, c.legalName, ...(Array.isArray(c.aliases) ? c.aliases : [])]
+      .map((x) => String(x || '').trim().toLowerCase())
+      .filter(Boolean);
+    return compName && cNames.includes(compName);
   }) || null;
 }
 
@@ -367,15 +396,30 @@ async function resolveApplicationRoute(job, options = {}) {
     };
   }
 
-  // Category A: CareerHub Direct Internal Employer Job
+  // Category A: CareerHub Direct Internal Employer Job OR Verified Employer Authorizing Internal Applications
+  const matchedEmployer = findRegisteredEmployerCompany(job);
   if (job.application_type === 'internal') {
     return {
       method: 'careerhub_direct',
       code: 'A',
       provider: 'careerhub',
+      companyId: job.company_id || matchedEmployer?.id || null,
+      authorizationStatus: 'verified',
       directSubmissionSupported: true,
       questions: Array.isArray(job.questions) ? job.questions : [],
       reason: 'Direct submission via CareerHub ATS.'
+    };
+  }
+  if (matchedEmployer && matchedEmployer.verificationStatus === 'verified' && matchedEmployer.authorizeInternalApplications) {
+    return {
+      method: 'careerhub_direct',
+      code: 'A',
+      provider: 'careerhub',
+      companyId: matchedEmployer.id,
+      authorizationStatus: 'authorized_employer',
+      directSubmissionSupported: true,
+      questions: [],
+      reason: `Direct CareerHub application authorized by verified employer ${matchedEmployer.officialName}.`
     };
   }
 
@@ -442,7 +486,18 @@ async function resolveApplicationRoute(job, options = {}) {
     };
   }
 
-  // Category D: Unverified / Aggregator
+  // Category D: Unverified / Aggregator (check if employer claim/verification is pending review)
+  if (matchedEmployer && matchedEmployer.verificationStatus === 'pending_review') {
+    return {
+      method: 'pending_review',
+      code: 'C',
+      provider: '',
+      companyId: matchedEmployer.id,
+      directSubmissionSupported: false,
+      reason: `Employer verification for ${matchedEmployer.officialName} is pending admin review.`
+    };
+  }
+
   return {
     method: 'unverified',
     code: 'C',
@@ -582,6 +637,8 @@ function annotateJobRouting(job) {
     };
   }
 
+  const matchedEmployer = findRegisteredEmployerCompany(job);
+
   if (job.application_type === 'internal') {
     return {
       ...job,
@@ -590,13 +647,40 @@ function annotateJobRouting(job) {
       original_company_career_url: job.original_company_career_url || (companyParsed ? companyParsed.url : ''),
       ats_provider: 'careerhub',
       ats_job_id: String(job.id),
+      company_id: job.company_id || matchedEmployer?.id || null,
+      employer_id: job.company_id || matchedEmployer?.id || null,
       company_domain: companyDomain,
       verified_domain: companyDomain || 'careerhub',
       application_method: 'careerhub_direct',
+      authorization_status: 'verified',
+      application_source: job.source || 'CareerHub',
       application_url: '',
       url_verification_status: 'verified',
       verification_status: 'verified',
       verification_reason: 'Hosted directly on CareerHub.',
+      last_checked_at: now
+    };
+  }
+
+  if (matchedEmployer && matchedEmployer.verificationStatus === 'verified' && matchedEmployer.authorizeInternalApplications) {
+    return {
+      ...job,
+      source_job_url: sourceUrl,
+      original_url: sourceUrl,
+      original_company_career_url: job.original_company_career_url || matchedEmployer.website || '',
+      ats_provider: 'careerhub',
+      ats_job_id: String(job.id),
+      company_id: matchedEmployer.id,
+      employer_id: matchedEmployer.id,
+      company_domain: matchedEmployer.verifiedDomain || companyDomain,
+      verified_domain: matchedEmployer.verifiedDomain || companyDomain || 'careerhub',
+      application_method: 'careerhub_direct',
+      authorization_status: 'authorized_employer',
+      application_source: job.source || 'External Feed',
+      application_url: '',
+      url_verification_status: 'verified',
+      verification_status: 'verified',
+      verification_reason: `Internal CareerHub applications authorized by ${matchedEmployer.officialName}.`,
       last_checked_at: now
     };
   }
@@ -644,6 +728,7 @@ function annotateJobRouting(job) {
     };
   }
 
+  const isPendingReview = matchedEmployer && matchedEmployer.verificationStatus === 'pending_review';
   return {
     ...job,
     source_job_url: sourceUrl,
@@ -651,14 +736,22 @@ function annotateJobRouting(job) {
     original_company_career_url: '',
     ats_provider: atsMeta.provider || '',
     ats_job_id: atsMeta.externalJobId || '',
+    company_id: matchedEmployer?.id || job.company_id || null,
+    employer_id: matchedEmployer?.id || job.company_id || null,
     company_domain: companyDomain,
     verified_domain: '',
-    application_method: 'unverified',
+    application_method: isPendingReview ? 'pending_review' : 'unverified',
+    authorization_status: isPendingReview ? 'pending_review' : 'unverified',
+    application_source: job.source || 'External Feed',
     application_url: '',
-    url_verification_status: 'unverified',
-    verification_status: 'unverified',
-    verification_reason: official.reason,
-    url_verification_reason: official.reason,
+    url_verification_status: isPendingReview ? 'pending_review' : 'unverified',
+    verification_status: isPendingReview ? 'pending_review' : 'unverified',
+    verification_reason: isPendingReview
+      ? `Verification for ${matchedEmployer.officialName} is pending admin review.`
+      : official.reason,
+    url_verification_reason: isPendingReview
+      ? `Verification for ${matchedEmployer.officialName} is pending admin review.`
+      : official.reason,
     last_checked_at: now
   };
 }

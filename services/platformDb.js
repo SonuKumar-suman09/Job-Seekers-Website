@@ -788,9 +788,12 @@ function saveDraftOrSubmitApplication({
   userId,
   jobId,
   companyId = null,
+  employerId = null,
   jobSnapshot,
   applicationType = 'internal',
   applicationMethod = '',
+  applicationSource = 'careerhub',
+  authorizationStatus = 'verified',
   externalApplicationUrl = '',
   atsProvider = '',
   atsApplicationId = '',
@@ -862,8 +865,11 @@ function saveDraftOrSubmitApplication({
   if (app) {
     const prev = app.status;
     app.company_id = companyId || app.company_id || jobSnapshot?.company_id || null;
+    app.employer_id = employerId || app.employer_id || app.company_id || null;
     app.application_type = applicationType;
     app.application_method = resolvedMethod;
+    app.application_source = applicationSource || app.application_source || 'careerhub';
+    app.authorization_status = authorizationStatus || app.authorization_status || 'verified';
     app.external_application_url = externalApplicationUrl || app.external_application_url || jobSnapshot?.applyLink || '';
     app.ats_provider = atsProvider || app.ats_provider || (resolvedMethod === 'careerhub_direct' ? 'careerhub' : '');
     app.ats_application_id = atsApplicationId || app.ats_application_id || '';
@@ -902,10 +908,13 @@ function saveDraftOrSubmitApplication({
       id: newId,
       user_id: userId,
       company_id: companyId || jobSnapshot?.company_id || null,
+      employer_id: employerId || companyId || jobSnapshot?.company_id || null,
       job_id: String(jobId),
       job_snapshot: jobSnapshot || {},
       application_type: applicationType,
       application_method: resolvedMethod,
+      application_source: applicationSource || 'careerhub',
+      authorization_status: authorizationStatus || 'verified',
       external_application_url: externalApplicationUrl || jobSnapshot?.applyLink || '',
       ats_provider: atsProvider || (resolvedMethod === 'careerhub_direct' ? 'careerhub' : ''),
       ats_application_id: atsApplicationId || '',
@@ -1092,9 +1101,11 @@ function getApplicationByIdForActor(applicationId, actorUser) {
   if (!app) return null;
   if (actorUser.role === 'admin') return enrichApplication(app);
   if (app.user_id === actorUser.id) return enrichApplication(app);
-  if (actorUser.role === 'recruiter') {
+  if (actorUser.role === 'recruiter' || actorUser.role === 'employer') {
     const rec = db.recruiters.find((r) => r.user_id === actorUser.id);
-    if (!rec || !app.job_snapshot?.company_id || rec.company_id === app.job_snapshot.company_id) {
+    const actorCid = rec?.company_id || actorUser.companyId || '';
+    const appCid = app.company_id || app.employer_id || app.job_snapshot?.company_id || '';
+    if (actorCid && appCid && actorCid === appCid) {
       return enrichApplication(app);
     }
   }
@@ -1106,8 +1117,13 @@ function listApplicationsForRecruiter(actorUser) {
     return db.applications.map(enrichApplication);
   }
   const rec = db.recruiters.find((r) => r.user_id === actorUser.id);
+  const actorCid = rec?.company_id || actorUser.companyId || '';
   return db.applications
-    .filter((a) => a.application_type === 'internal' && (!rec || !a.job_snapshot?.company_id || a.job_snapshot.company_id === rec.company_id))
+    .filter((a) => {
+      if (a.application_type !== 'internal') return false;
+      const appCid = a.company_id || a.employer_id || a.job_snapshot?.company_id || '';
+      return Boolean(actorCid && appCid && appCid === actorCid);
+    })
     .map(enrichApplication);
 }
 
