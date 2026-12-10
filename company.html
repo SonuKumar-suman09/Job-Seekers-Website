@@ -24,6 +24,7 @@
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/responsive.css">
   <style>
     * { font-family: 'Poppins', sans-serif; }
     .company-card {
@@ -87,14 +88,14 @@
           <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-bold">
             <i class="fas fa-compass" aria-hidden="true"></i> Company Explorer
           </span>
-          <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">Explore Top Companies</h1>
+          <h1 class="ch-page-title font-extrabold text-slate-900 dark:text-white tracking-tight">Explore Top Companies</h1>
           <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Discover verified organizations, inspect official domains and technologies, and browse active openings on CareerHub.
           </p>
 
           <!-- Search Bar + Independent Filters -->
-          <div class="pt-2 grid grid-cols-1 md:grid-cols-12 gap-2.5">
-            <div class="relative md:col-span-6">
+          <div class="pt-2 ch-company-controls">
+            <div class="relative ch-search-wrap ch-min-0">
               <i class="fas fa-search absolute left-4 top-3.5 text-sm text-slate-400" aria-hidden="true"></i>
               <input
                 type="text"
@@ -107,12 +108,12 @@
                 <i class="fas fa-times"></i>
               </button>
             </div>
-            <div class="md:col-span-3">
+            <div class="ch-min-0">
               <select id="cmpIndustryFilter" aria-label="Filter by industry" class="w-full h-11 px-3 text-xs sm:text-sm bg-white dark:bg-[#14213D] text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-[#263653] rounded-xl focus:outline-none focus:border-blue-500 transition">
                 <option value="">All Industries</option>
               </select>
             </div>
-            <div class="md:col-span-3">
+            <div class="ch-min-0">
               <select id="cmpLocationFilter" aria-label="Filter by headquarters location" class="w-full h-11 px-3 text-xs sm:text-sm bg-white dark:bg-[#14213D] text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-[#263653] rounded-xl focus:outline-none focus:border-blue-500 transition">
                 <option value="">All Locations</option>
               </select>
@@ -145,7 +146,7 @@
       </div>
 
       <!-- Loading State -->
-      <div id="cmpLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div id="cmpLoading" class="ch-company-grid">
         <div class="p-6 rounded-2xl border border-slate-200 dark:border-[#263653] bg-white dark:bg-[#14213D] animate-pulse space-y-3">
           <div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-slate-200 dark:bg-[#263653]"></div><div class="space-y-2 flex-1"><div class="h-4 bg-slate-200 dark:bg-[#263653] rounded w-2/3"></div><div class="h-3 bg-slate-200 dark:bg-[#263653] rounded w-1/2"></div></div></div>
           <div class="h-3 bg-slate-200 dark:bg-[#263653] rounded w-full"></div>
@@ -180,7 +181,7 @@
       </div>
 
       <!-- Company Cards Grid -->
-      <div id="cmpGrid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <div id="cmpGrid" class="hidden ch-company-grid"></div>
 
       <!-- Pagination -->
       <div id="cmpPagination" class="hidden pt-4 flex items-center justify-between gap-4 border-t border-slate-200 dark:border-[#263653]">
@@ -417,8 +418,8 @@
               <div class="flex items-start gap-3.5">
                 <img src="${esc(logoSrc)}" alt="${esc(c.officialName)} logo" onerror="this.onerror=null;this.src='${fallback}'" class="w-12 h-12 rounded-xl border border-slate-200 dark:border-[#263653] object-contain bg-white p-1 shrink-0" />
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white truncate">${esc(c.officialName)}</h2>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white ch-wrap-anywhere">${esc(c.officialName)}</h2>
                     ${c.verificationStatus === 'verified' ? '<i class="fas fa-check-circle text-emerald-500 text-xs shrink-0" title="Verified Company"></i>' : ''}
                   </div>
                   <p class="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate mt-0.5">${esc(c.industry || 'Technology')}</p>

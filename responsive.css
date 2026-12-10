@@ -1,0 +1,135 @@
+/* ====== CAREERHUB SHARED RESPONSIVE SYSTEM ====== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+/* Prevent grid/flex children from overflowing on long company names/titles */
+main,
+section,
+article,
+aside,
+.ch-min-0 {
+  min-width: 0;
+}
+
+.ch-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Fluid Typography */
+.ch-hero-title {
+  font-size: clamp(1.85rem, 4.4vw, 4rem);
+  line-height: 1.12;
+}
+
+.ch-page-title {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.2;
+}
+
+/* Company Explorer Adaptive Grid (1 col mobile/narrow -> 2 col split/tablet -> 3 col desktop) */
+.ch-company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: clamp(0.875rem, 1.8vw, 1.25rem);
+  align-items: stretch;
+}
+
+/* Company Explorer Search & Filter Controls */
+.ch-company-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .ch-company-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ch-company-controls > .ch-search-wrap {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ch-company-controls {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ch-company-controls > .ch-search-wrap {
+    grid-column: auto;
+  }
+}
+
+/* Live Jobs Adaptive Filter Grid */
+.ch-jobs-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0.75rem;
+}
+
+/* Split-screen Navbar Compaction (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  nav .max-w-7xl {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  nav .ch-nav-pills a {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    font-size: 0.74rem !important;
+    gap: 0.3rem !important;
+    white-space: nowrap;
+  }
+  #chAccountTrigger {
+    max-width: 155px;
+    padding-left: 0.45rem !important;
+    padding-right: 0.55rem !important;
+  }
+  #chAccountTrigger .truncate:nth-child(2),
+  #authContainer .ch-profile-email {
+    display: none;
+  }
+}
+
+/* Mobile Navbar Profile Compaction */
+@media (max-width: 639px) {
+  nav .max-w-7xl {
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+    gap: 0.4rem !important;
+  }
+  nav a span.tracking-tight,
+  nav a span.font-bold.text-xl {
+    font-size: 1.05rem !important;
+  }
+  #authContainer {
+    gap: 0.35rem !important;
+    min-width: 0;
+  }
+  #authContainer a,
+  #authContainer button {
+    font-size: 0.72rem !important;
+    padding: 0.38rem 0.6rem !important;
+    white-space: nowrap;
+  }
+  #chAccountTrigger {
+    max-width: 145px;
+  }
+}

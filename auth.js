@@ -1043,11 +1043,75 @@ async function initGoogleAuthFlow({
     }
 }
 
+function ensureMobileHamburgerNav() {
+    const nav = document.querySelector('nav');
+    if (!nav || document.getElementById('chMobileNavBtn')) return;
+    const desktopMenu = nav.querySelector('.hidden.md\\:flex');
+    if (!desktopMenu) return;
+    desktopMenu.classList.add('ch-nav-pills');
+
+    const links = Array.from(desktopMenu.querySelectorAll('a'));
+    if (!links.length) return;
+
+    const rightBox = nav.querySelector('#authContainer')?.parentElement || nav.querySelector('.max-w-7xl');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'chMobileNavBtn';
+    btn.setAttribute('aria-label', 'Toggle navigation menu');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.className = 'md:hidden w-9 h-9 rounded-xl border border-slate-200 dark:border-[#263653] bg-white dark:bg-[#14213D] text-slate-700 dark:text-slate-200 hover:border-blue-400 flex items-center justify-center shrink-0 transition';
+    btn.innerHTML = '<i class="fas fa-bars text-sm" aria-hidden="true"></i>';
+
+    const authContainer = nav.querySelector('#authContainer');
+    if (authContainer && authContainer.parentElement) {
+        authContainer.parentElement.insertBefore(btn, authContainer.nextSibling);
+    } else if (rightBox) {
+        rightBox.appendChild(btn);
+    }
+
+    const drawer = document.createElement('div');
+    drawer.id = 'chMobileNavDrawer';
+    drawer.className = 'hidden md:hidden border-t border-slate-200 dark:border-[#263653] bg-white dark:bg-[#0B1222] px-4 py-3 space-y-1 shadow-lg';
+    const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+
+    drawer.innerHTML = links.map((a) => {
+        const href = a.getAttribute('href') || '#';
+        const targetFile = href.replace(/^\//, '').split('?')[0];
+        const isCurrent = targetFile === currentPath || (currentPath === '' && targetFile === 'index.html');
+        const cls = isCurrent
+            ? 'flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400'
+            : 'flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#14213D]';
+        return `<a href="${href}" class="${cls}">${a.innerHTML}</a>`;
+    }).join('');
+    nav.appendChild(drawer);
+
+    const toggleDrawer = (open) => {
+        const willOpen = typeof open === 'boolean' ? open : drawer.classList.contains('hidden');
+        drawer.classList.toggle('hidden', !willOpen);
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        btn.innerHTML = willOpen
+            ? '<i class="fas fa-times text-sm" aria-hidden="true"></i>'
+            : '<i class="fas fa-bars text-sm" aria-hidden="true"></i>';
+    };
+
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDrawer();
+    });
+    document.addEventListener('click', (e) => {
+        if (!nav.contains(e.target)) toggleDrawer(false);
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') toggleDrawer(false);
+    });
+}
+
 // Apply saved theme immediately to minimize flash, then wire nav toggle on DOMContentLoaded
 applyTheme(getPreferredTheme());
 
 document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getPreferredTheme());
     ensureThemeToggleInNav();
+    ensureMobileHamburgerNav();
     initializeAuth();
 });

@@ -31,6 +31,7 @@
     
     <!-- Modern CSS -->
     <link rel="stylesheet" href="home.css">
+    <link rel="stylesheet" href="responsive.css">
     
     <style>
         * { 
@@ -109,7 +110,7 @@
     <div class="bg-white border-b border-slate-200 relative z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
             <!-- Row 1: Keyword + Primary Searchable Multi-Select Filters -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="ch-jobs-filter-grid">
                 <div>
                     <label for="titleSearch" class="block text-xs font-semibold text-slate-600 mb-1.5">Keyword / Skill</label>
                     <div class="relative">
@@ -124,7 +125,7 @@
             </div>
 
             <!-- Expandable All Filters Panel (Secondary Filters) -->
-            <div id="allFiltersPanel" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+            <div id="allFiltersPanel" class="hidden ch-jobs-filter-grid pt-1">
                 <div id="dd-employment"></div>
                 <div id="dd-workmode"></div>
                 <div id="dd-salary"></div>
@@ -172,10 +173,16 @@
     </div>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-4 py-8">
-        <div class="grid lg:grid-cols-4 gap-8">
-            <!-- Sidebar (Single Sticky Container - Zero Overlap) -->
-            <aside class="lg:col-span-1 space-y-6 lg:sticky lg:top-20 self-start" aria-label="Job filters and activity">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="lg:hidden mb-4">
+            <button type="button" onclick="const sb=document.getElementById('homeSidebarWrap'); sb.classList.toggle('hidden'); this.setAttribute('aria-expanded', sb.classList.contains('hidden')?'false':'true');" aria-expanded="false" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold flex items-center justify-between shadow-sm">
+                <span><i class="fas fa-layer-group text-blue-600 mr-2" aria-hidden="true"></i> Categories &amp; My Activity</span>
+                <i class="fas fa-chevron-down text-slate-400" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="grid lg:grid-cols-4 gap-6 lg:gap-8">
+            <!-- Sidebar (Collapsible on mobile/split-screen, sticky on desktop) -->
+            <aside id="homeSidebarWrap" class="hidden lg:block lg:col-span-1 space-y-6 lg:sticky lg:top-20 self-start" aria-label="Job filters and activity">
                 <!-- Categories -->
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
@@ -246,12 +253,12 @@
             </aside>
 
             <!-- Jobs Grid -->
-            <div class="lg:col-span-3">
+            <div class="lg:col-span-3 min-w-0">
                 <!-- SaaS Workspace Tabs & Live Feed Status -->
-                <div class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-                    <!-- Primary Single-Row Tabs + Overflow Pipeline Menu -->
+                <div class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 min-w-0">
+                    <!-- Primary Tabs + Overflow Pipeline Menu -->
                     <div class="flex flex-wrap items-center justify-between gap-2.5">
-                        <div class="flex items-center rounded-xl bg-slate-100 p-1 gap-1 overflow-x-auto max-w-full" role="tablist" aria-label="Job feed and application tracking views">
+                        <div class="flex flex-wrap items-center rounded-xl bg-slate-100 p-1 gap-1 max-w-full" role="tablist" aria-label="Job feed and application tracking views">
                             <button type="button" role="tab" data-view-tab="all" aria-selected="true" onclick="setActiveJobView('all')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-600 shadow-sm transition whitespace-nowrap">
                                 All Live Jobs (<span id="tabAllCount">0</span>)
                             </button>
